@@ -27,6 +27,14 @@ The one hook, `useReducerRunner` at `src/shared/hooks/use-reducer-runner.ts`, be
 **the trash write**:
 `src/features/trash`: `trashDesign`, the one write that moves a Design to Trash. It sets the row's deleted time and nothing else — no Event, no moved `updatedAt`, no Image or Material use touched — so the Design keeps its History and everything recorded on it. It answers the row it stored, or null when the Design is unknown or already in Trash. The Edit route injects the write into the visit, so `designs` never imports `trash`: on a confirmed move the visit flushes its drafts, waits for that write to report stored, then writes the trash, and a refused flush or a missing row writes no trash. The action is Edit's header action: one ghost trash glyph at the top right, 48×48, with the hint `Opens the move to trash question`. That question is one sheet on the shared wrapper: `Move to trash?`, the sentence `This design leaves the Library. Its History and images are kept.`, then Keep and the destructive `Move to trash` (labelled `Move this design to trash` for a screen reader). Keep, a dismiss, or a drag writes nothing; the confirm flushes and writes, and a stored removal dismisses to the Library.
 
+## The Trash screen
+
+**the Trash screen**:
+`src/features/trash/react`: the destination behind the Library's gear menu that lists removed Designs, newest removal first, each row carrying the Design's name, its Category and Collection as one mono line, and `Trashed Nov 23` in mono-small. Its one write, Restore, clears the Design's deleted time and moves its updated time, so the Design returns to the top of the Library; it writes no Event, and the live read removes the row. The screen has no Cover, density, grouping, search, count, FAB, or bulk action, and no toast announces a restore.
+
+**the trash row**:
+One removed Design on the Trash screen: its name in the title voice, the names of the Category and Collection it kept joined by a middle dot in the mono voice, and the day it was trashed in mono-small. It is a plain hairline-separated row, not a card; its trailing action is `Restore`.
+
 ## The shared controls
 
 **the two-step delete**:

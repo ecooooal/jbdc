@@ -161,6 +161,15 @@ test("the settings menu reaches Categories and collections", async () => {
   expect(router.push).toHaveBeenLastCalledWith("/taxonomy");
 });
 
+test("the settings menu reaches Trash", async () => {
+  const user = userEvent.setup();
+
+  await renderLibrary();
+  await user.press(screen.getByRole("menuitem", { name: "Trash" }));
+
+  expect(router.push).toHaveBeenLastCalledWith("/trash");
+});
+
 test("the settings menu's dark mode switch applies the scheme and persists it", async () => {
   const user = userEvent.setup();
   const first = await renderLibrary();
