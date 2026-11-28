@@ -1,5 +1,5 @@
 import type { DesignStatus } from "@/features/database";
-import { DEFAULT_LIBRARY_FILTER, type LibraryFilter } from "./filter";
+import { ALL_LIBRARY_STATUSES, DEFAULT_LIBRARY_FILTER, type LibraryFilter } from "./filter";
 
 /** How far a pressed tap target dips: slight, never a pop. */
 export const PRESS_HIGHLIGHT_SCALE = 0.98;
@@ -45,7 +45,7 @@ export type LibraryScreenEvent =
   | { type: "collection-toggled"; collectionId: string }
   | { type: "material-toggled"; materialId: string }
   | { type: "filters-cleared" }
-  | { type: "all-statuses-shown"; statuses: readonly DesignStatus[] }
+  | { type: "all-statuses-shown" }
   | { type: "pill-pressed"; facet: LibraryPillFacet }
   | { type: "facet-pill-cleared"; facet: LibraryFacet };
 
@@ -214,7 +214,7 @@ export function libraryScreenReducer(
       return {
         state: {
           ...state,
-          filter: { ...state.filter, statuses: [...event.statuses] },
+          filter: { ...state.filter, statuses: [...ALL_LIBRARY_STATUSES] },
         },
         effects: [],
       };

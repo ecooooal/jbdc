@@ -1,5 +1,14 @@
 import type { DesignStatus } from "@/features/database";
 
+/** Every Status a Design can hold, in the model's order. */
+export const ALL_LIBRARY_STATUSES: readonly DesignStatus[] = [
+  "concept",
+  "in_development",
+  "approved",
+  "produced",
+  "rejected",
+];
+
 /**
  * What narrows the Library: the submitted text, the chosen Statuses, and the
  * chosen Collections and Materials. An empty text, Collection set, or Material

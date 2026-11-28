@@ -262,7 +262,7 @@ describe("the filter sheet", () => {
   });
 
   test("Show all statuses selects five Statuses", () => {
-    const tester = library({ type: "all-statuses-shown", statuses: DESIGN_STATUSES });
+    const tester = library({ type: "all-statuses-shown" });
 
     expect(tester.getState().filter.statuses).toEqual([...DESIGN_STATUSES]);
     expect(tester.getState().filter.statuses).toHaveLength(5);
