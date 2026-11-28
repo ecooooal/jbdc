@@ -30,13 +30,13 @@ import {
 } from "../lib/library-screen-reducer";
 import type { LibraryDesign } from "../lib/query";
 import { useLibraryDesigns } from "../lib/use-library-designs";
+import { GroupControl } from "./group-control";
 import { LibraryCard } from "./library-card";
 import { FAB_SCROLL_CLEARANCE, LibraryFab } from "./library-fab";
 import type { PressHighlightHandlers } from "./press-highlight";
 import { SettingsMenu } from "./settings-menu";
 import { SingleView } from "./single-view";
 import { SingleViewPage } from "./single-view-page";
-import { ViewControl } from "./view-control";
 
 /** The heading of the trailing group for designs in no Collection. */
 const NO_COLLECTION_LABEL = "No collection";
@@ -160,20 +160,20 @@ function LibraryEmptyState() {
 }
 
 /**
- * Search and filter, drawn as one paired control until their screens exist:
- * the two actions share one outlined shell, and each says why it does nothing
- * yet.
+ * The Library's two search actions, sharing one outlined shell: Search opens the
+ * search sheet, Filter opens the filter sheet. Both act at once, so neither
+ * carries a disabled state or a hint about a screen that does not exist.
  */
-function SearchFilterActions() {
+function LibraryActions({ onSearch, onFilter }: { onSearch: () => void; onFilter: () => void }) {
   return (
-    <View className="border-input flex-row items-center overflow-hidden rounded-md border opacity-50">
+    <View className="border-input flex-row items-center overflow-hidden rounded-md border">
       <Button
         size="icon"
         variant="ghost"
-        disabled
         accessibilityLabel="Search"
-        accessibilityHint="Coming soon"
-        className="h-12 w-12 rounded-none opacity-100 sm:h-12 sm:w-12"
+        accessibilityHint="Opens the search sheet"
+        className="h-12 w-12 rounded-none sm:h-12 sm:w-12"
+        onPress={onSearch}
       >
         <Icon as={Search} />
       </Button>
@@ -181,10 +181,10 @@ function SearchFilterActions() {
       <Button
         size="icon"
         variant="ghost"
-        disabled
         accessibilityLabel="Filter"
-        accessibilityHint="Coming soon"
-        className="h-12 w-12 rounded-none opacity-100 sm:h-12 sm:w-12"
+        accessibilityHint="Opens the filter sheet"
+        className="h-12 w-12 rounded-none sm:h-12 sm:w-12"
+        onPress={onFilter}
       >
         <Icon as={SlidersHorizontal} />
       </Button>
@@ -205,7 +205,6 @@ function SearchFilterActions() {
  * with the world's quiet fade rather than cutting between two arrangements.
  */
 export function LibraryScreen() {
-  const library = useLibraryDesigns();
   const { density, setDensity } = useCardDensity();
   const { grouping, setGrouping } = useGrouping();
   const { scheme, setTheme } = useAppTheme();
@@ -240,6 +239,7 @@ export function LibraryScreen() {
     perform,
   );
 
+  const library = useLibraryDesigns(state.filter);
   const arrangement = groupLibraryDesigns(library.designs, grouping);
   const isEmpty = library.status === "ready" && library.designs.length === 0;
 
@@ -258,14 +258,17 @@ export function LibraryScreen() {
     <SafeAreaView style={{ flex: 1 }} className="bg-background" edges={["top", "left", "right"]}>
       <View testID="library-content" className="flex-1">
         <View className="pt-6" style={{ paddingHorizontal: LIBRARY_SIDE_PADDING }}>
-          {/* One row: the grouping that shapes the screen, then the controls
-              that will shape how it is read. The actions keep their right edge,
-              and the row wraps only when the system text size outgrows the
-              width; search and filter stay beside the settings gear. */}
+          {/* One row: the Group control that shapes the screen, then the
+              actions that shape how it is read. The actions keep their right
+              edge, and the row wraps only when the system text size outgrows
+              the width; search and filter stay beside the settings gear. */}
           <View className="z-10 w-full flex-row flex-wrap items-center gap-3">
-            <ViewControl grouping={grouping} onGroupingChange={setGrouping} />
+            <GroupControl grouping={grouping} onGroupingChange={setGrouping} />
             <View className="ms-auto flex-row items-center gap-3">
-              <SearchFilterActions />
+              <LibraryActions
+                onSearch={() => dispatch({ type: "search-pressed" })}
+                onFilter={() => dispatch({ type: "filter-pressed" })}
+              />
               <SettingsMenu
                 density={density}
                 onDensityChange={setDensity}

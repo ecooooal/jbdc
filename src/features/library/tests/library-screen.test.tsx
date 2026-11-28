@@ -12,8 +12,7 @@ jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 
 // The native dropdown's portal waits for a trigger measurement Jest never
 // fires. Render its rows inline, inside the real root and items, so the tests
-// reach the grouping radio and the view checkbox the way the Detail menu's
-// rows are tested.
+// reach the grouping radio the way the Detail menu's rows are tested.
 jest.mock("@/shared/components/ui/dropdown-menu", () => {
   const actual = jest.requireActual("@/shared/components/ui/dropdown-menu");
   const React = jest.requireActual<typeof import("react")>("react");
@@ -73,21 +72,43 @@ test("the menu's Group by remembers the choice", async () => {
   expect(screen.getByRole("radio", { name: "Collection" })).toBeChecked();
 });
 
-test("the header offers grouping and no view switch", async () => {
+test("the header holds the Group control, Search, Filter, and the gear, and no View control", async () => {
   await renderLibrary();
 
   expect(screen.getByRole("button", { name: "Group: Design" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Search" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Filter" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
+  expect(screen.queryByText("View")).toBeNull();
+  expect(screen.queryByRole("button", { name: /^View\b/ })).toBeNull();
   expect(screen.queryByRole("checkbox", { name: "Rejected designs" })).toBeNull();
 });
 
-test("the search and filter placeholders render disabled and say they are coming", async () => {
+test("the Group control shows Design and Collection as it changes the grouping", async () => {
+  seedCollections(database);
+
+  await renderLibrary();
+
+  expect(
+    within(screen.getByRole("button", { name: "Group: Design" })).getByText("Design"),
+  ).toBeTruthy();
+
+  await chooseGrouping("per-collection");
+
+  expect(
+    within(screen.getByRole("button", { name: "Group: Collection" })).getByText("Collection"),
+  ).toBeTruthy();
+  expect(screen.getByTestId("library-section-Spring")).toBeTruthy();
+});
+
+test("Search and Filter are enabled and carry no Coming soon hint", async () => {
   await renderLibrary();
 
   for (const name of ["Search", "Filter"]) {
     const control = screen.getByRole("button", { name });
 
-    expect(control).toBeDisabled();
-    expect(control).toHaveProp("accessibilityHint", "Coming soon");
+    expect(control).toBeEnabled();
+    expect(control.props.accessibilityHint).not.toBe("Coming soon");
   }
 });
 

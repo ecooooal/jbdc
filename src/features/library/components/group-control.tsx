@@ -26,7 +26,7 @@ const GROUPING_LABELS: Record<Grouping, string> = {
  * changes from Design to the longer Collection. Grouping is a stored
  * preference; the Library has one view.
  */
-export function ViewControl({
+export function GroupControl({
   grouping,
   onGroupingChange,
 }: {

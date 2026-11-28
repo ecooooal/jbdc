@@ -131,8 +131,11 @@ The chip under the Library's header that carries the submitted search text. It a
 
 Device-local choices the settings store keeps. The domain glossary owns Library and Collection; these are the code's names for how the Library arranges itself.
 
+**the Group control**:
+The Library header's leading control: one outlined trigger carrying `Group` above its current value, `Design` or `Collection`, and opening the menu whose `Group by` radio chooses between them. It names only the arrangement — the Library has one view — and the control no longer names a view.
+
 **grouping**:
-The Library's ordering choice, labelled "Group by" in the header control: *Design*, the flat, most recently updated first stream, or *Collection*, designs gathered under their Collection — the freshest Collection first, "No collection" last. Stored behind its own settings key, validated on read. Every filtered result keeps it.
+The Library's ordering choice, chosen inside the Group control's `Group by` radio: *Design*, the flat, most recently updated first stream, or *Collection*, designs gathered under their Collection — the freshest Collection first, "No collection" last. Stored behind its own settings key, validated on read. Every filtered result keeps it.
 
 **the settings menu**:
 The display preferences the Library's header gear opens: Density and Dark mode, one switch row each. Each switch is drawn as a pair of glyphs in one outlined shell instead of a track and thumb: for Density, one rectangle for the single view and two columns for two designs per row; for Dark mode, a sun for light and a moon for dark. The side showing the current state takes the Kraft fill, and the whole pair is one 48dp-tall switch target. Density is on for the single view and off for two designs per row; Dark mode is on for the dark scheme and off for light. Both switches keep the menu open, so both can change in one visit; the dropdown primitive owns the open state, and a tap outside or Android's Back closes it. The menu is presentational — the density and theme hooks own the values it shows.
