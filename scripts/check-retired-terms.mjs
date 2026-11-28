@@ -82,6 +82,22 @@ const RETIRED = [
     replacement: "Close image detail",
   },
   {
+    phrase: "attach failure",
+    replacement: "the attach notice",
+  },
+  {
+    phrase: "attachFailure",
+    replacement: "attachNotice",
+  },
+  {
+    phrase: "attach-failed",
+    replacement: "attach-noticed",
+  },
+  {
+    phrase: "failureMessage",
+    replacement: "noticeMessage",
+  },
+  {
     phrase: "onPhotography",
     replacement: "overPhotography",
   },

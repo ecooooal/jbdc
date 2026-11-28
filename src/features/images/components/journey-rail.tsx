@@ -17,7 +17,7 @@ import { Icon } from "@/shared/components/ui/icon";
 import { Text } from "@/shared/components/ui/text";
 import { QUIET_MOTION_DURATION_MS } from "@/shared/lib/motion";
 import { cn } from "@/shared/lib/utils";
-import type { AttachFailure, StageRowView, StageTab } from "../lib/gallery-reducer";
+import type { AttachNotice, StageRowView, StageTab } from "../lib/gallery-reducer";
 import { imageKindLabel, type Image as StoredImage, type ImageStage } from "../lib/images";
 import { useImageUri } from "../lib/image-store-context";
 
@@ -175,12 +175,12 @@ function AddImageCard({ label, onPress }: { label: string; onPress: () => void }
 }
 
 /**
- * The one line the block says when the last attach did not land. The camera's
- * refused permission is a different problem with a different fix, so it is not
- * folded into the write's own miss.
+ * The one line the block says after an attach. The camera's refused permission
+ * is a different problem with a different fix, so it is not folded into the
+ * write's own miss.
  */
-function failureMessage(failure: AttachFailure): string {
-  return failure === "camera-denied"
+function noticeMessage(notice: AttachNotice): string {
+  return notice === "camera-denied"
     ? "Camera access is off. Allow it in Settings."
     : "The images could not be added.";
 }
@@ -198,7 +198,7 @@ function failureMessage(failure: AttachFailure): string {
  * whole journey — `Final image 3 of 6` — so the row counts in the counter's
  * numbers instead of a stage-local one; the plus card attaches to the stage
  * the row shows, so its label and its write read from one derivation. When the
- * last attach did not land, one line says why — the camera's permission and the
+ * last attach left a notice, one line says it — the camera's permission and the
  * write's own miss are different problems — and the block otherwise stays as
  * it was.
  */
@@ -206,7 +206,7 @@ export function JourneyRail({
   tabs,
   row,
   rowOpen,
-  attachFailure,
+  attachNotice,
   onStagePress,
   onImagePress,
   onAddPress,
@@ -214,7 +214,7 @@ export function JourneyRail({
   tabs: readonly StageTab[];
   row: StageRowView<ImageStage>;
   rowOpen: boolean;
-  attachFailure: AttachFailure | null;
+  attachNotice: AttachNotice | null;
   onStagePress: (kind: ImageKind) => void;
   onImagePress: (imageId: string) => void;
   onAddPress: (kind: ImageKind) => void;
@@ -269,9 +269,9 @@ export function JourneyRail({
         </View>
       </View>
 
-      {attachFailure ? (
+      {attachNotice ? (
         <Text className="text-destructive mt-2" role="alert">
-          {failureMessage(attachFailure)}
+          {noticeMessage(attachNotice)}
         </Text>
       ) : null}
 

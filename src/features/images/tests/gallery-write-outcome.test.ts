@@ -44,10 +44,10 @@ function sourceFile(name: string, contents: string): string {
 }
 
 /** The one event the camera's refused permission owes: the rail says it is off. */
-const CAMERA_DENIED: GalleryEvent = { type: "attach-failed", reason: "camera-denied" };
+const CAMERA_DENIED: GalleryEvent = { type: "attach-noticed", notice: "camera-denied" };
 
 /** The one event every other missed attach owes: the rail says the images did not land. */
-const COULD_NOT_ADD: GalleryEvent = { type: "attach-failed", reason: "could-not-add" };
+const COULD_NOT_ADD: GalleryEvent = { type: "attach-noticed", notice: "could-not-add" };
 
 beforeEach(async () => {
   ({ database, dispose } = createTempDatabase());
@@ -171,7 +171,7 @@ async function removeNoteWritten(
  * ending it can reach, against a real temp database and image store; only the
  * picker's two answers are hand-built, because no write produces them. The
  * stored images and the Event ride the live read, so only the notes' own landing
- * and the attach's failure have anything to say.
+ * and the attach's notice have anything to say.
  */
 const ROWS: readonly {
   name: string;
@@ -186,7 +186,7 @@ const ROWS: readonly {
     events: () => [],
   },
   {
-    name: "a denied pick owes one failed attach naming the camera",
+    name: "a denied pick owes one attach notice naming the camera",
     attempt: async () => attachPicked({ kind: "denied" }, "denied"),
     events: () => [CAMERA_DENIED],
   },
@@ -203,12 +203,12 @@ const ROWS: readonly {
     events: () => [],
   },
   {
-    name: "a refused attach owes one failed attach",
+    name: "a refused attach owes one attach notice",
     attempt: () => attachWritten({ kind: "attach", images: [] }, { expected: "refused" }),
     events: () => [COULD_NOT_ADD],
   },
   {
-    name: "an attach whose Design row vanished owes one failed attach",
+    name: "an attach whose Design row vanished owes one attach notice",
     attempt: () =>
       attachWritten(
         {
@@ -220,7 +220,7 @@ const ROWS: readonly {
     events: () => [COULD_NOT_ADD],
   },
   {
-    name: "an attach whose copy failed owes one failed attach",
+    name: "an attach whose copy failed owes one attach notice",
     attempt: () =>
       attachWritten(
         {
@@ -234,7 +234,7 @@ const ROWS: readonly {
     events: () => [COULD_NOT_ADD],
   },
   {
-    name: "an attach with no store owes one failed attach",
+    name: "an attach with no store owes one attach notice",
     attempt: () =>
       attachWritten(
         {

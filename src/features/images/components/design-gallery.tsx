@@ -76,7 +76,7 @@ export function DesignGallery({ designId }: { designId: string }) {
         tabs={stageTabs}
         row={stageRow}
         rowOpen={state.stageRowOpen}
-        attachFailure={state.attachFailure}
+        attachNotice={state.attachNotice}
         onStagePress={(kind) => send({ type: "stage-pressed", kind })}
         onImagePress={(imageId) => send({ type: "image-pressed", imageId })}
         onAddPress={(kind) => send({ type: "attach-pressed", kind })}

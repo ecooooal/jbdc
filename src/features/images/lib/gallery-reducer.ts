@@ -48,15 +48,16 @@ export type AttachSheetState = {
 };
 
 /**
- * Why the last attach did not land: the camera's permission was refused, which
- * is worth saying exactly, or the write did not take, which is the one line
- * about the images.
+ * The one line the stage block says after an attach: the camera's permission
+ * was refused, which is worth saying exactly, or the write did not take, which
+ * is the one line about the images. A cancel says nothing, so it never becomes
+ * a notice.
  */
-export type AttachFailure = "camera-denied" | "could-not-add";
+export type AttachNotice = "camera-denied" | "could-not-add";
 
 /**
  * The gallery's decisions: which stage the stage block shows, whether its row
- * is open, which image the pager shows, why the last attach did not land,
+ * is open, which image the pager shows, the notice the last attach left,
  * whether the source sheet is open, whether the notes sheet is open, the inline
  * note composer, and the armed delete row. The selections are ids; the live
  * list derives the rows.
@@ -79,12 +80,12 @@ export type GalleryState = {
    */
   stageRowOpen: boolean;
   /**
-   * Why the last attach did not land, or null when it did or none was tried.
+   * The notice the last attach left, or null when it landed or none was tried.
    * The stage is exactly as it was, so the block says what happened rather than
    * a failed write reading as a cancel; a new attach press or a stage press
    * clears it.
    */
-  attachFailure: AttachFailure | null;
+  attachNotice: AttachNotice | null;
   /** The plus card's source sheet: its stage while it is open; null when closed. */
   attachSheet: AttachSheetState | null;
   /** Whether the current image's notes sheet is open. */
@@ -134,7 +135,7 @@ export type GalleryGesture =
 export type GalleryEvent =
   | Exclude<GalleryFact, GalleryGesture>
   | { type: "images-read"; stages: readonly GalleryStage[]; cover: string | null }
-  | { type: "attach-failed"; reason: AttachFailure }
+  | { type: "attach-noticed"; notice: AttachNotice }
   | { type: "image-note-added"; imageId: string }
   | (GalleryGesture & { stages: readonly GalleryStage[] });
 
@@ -195,7 +196,7 @@ export type GalleryWriteAttempt =
 
 /**
  * What an attach owes: a cancel and a stored write say nothing — the live read
- * carries the landing, and a change of mind is not a failure — while a denied
+ * carries the landing, and a change of mind is not a notice — while a denied
  * permission says the camera is off and every other miss says the images did
  * not land.
  */
@@ -205,11 +206,11 @@ function attachOutcome({ ending }: GalleryAttachAttempt): GalleryEvent[] {
     case "stored":
       return [];
     case "denied":
-      return [{ type: "attach-failed", reason: "camera-denied" }];
+      return [{ type: "attach-noticed", notice: "camera-denied" }];
     case "refused":
     case "design-missing":
     case "store-failed":
-      return [{ type: "attach-failed", reason: "could-not-add" }];
+      return [{ type: "attach-noticed", notice: "could-not-add" }];
   }
 }
 
@@ -273,7 +274,7 @@ export function createInitialGalleryState(designId: string): GalleryState {
     imageId: null,
     awaitingKind: null,
     stageRowOpen: true,
-    attachFailure: null,
+    attachNotice: null,
     attachSheet: null,
     notesSheetOpen: false,
     imageNoteComposer: null,
@@ -532,8 +533,8 @@ export function galleryAfterRead(
  * order, within a stage and then across the next filled one, stopping at either
  * end, and leaves the row open or closed as it was. A pager
  * settle selects the image it landed on, by the same rule as a thumb press. An
- * attach that failed is a reason the stage block reads until the owner tries
- * again or presses a stage, and it never moves the selection. The plus press
+ * attach's notice is what the stage block reads until the owner tries again or
+ * presses a stage, and it never moves the selection. The plus press
  * opens the source sheet on the stage the card sat on; a source row closes it
  * and declares the pick for that stage, so the files land where the card was
  * even if a read moved the gallery meanwhile, and closing the sheet declares
@@ -556,7 +557,7 @@ export function galleryReducer(state: GalleryState, event: GalleryEvent): Galler
       // toggles the row and leaves the selection alone; pressing another stage
       // selects its oldest image and opens the row.
       if (galleryView(event.stages, state).stage?.kind === event.kind) {
-        return only({ ...state, stageRowOpen: !state.stageRowOpen, attachFailure: null });
+        return only({ ...state, stageRowOpen: !state.stageRowOpen, attachNotice: null });
       }
 
       const stage = event.stages.find((candidate) => candidate.kind === event.kind);
@@ -566,7 +567,7 @@ export function galleryReducer(state: GalleryState, event: GalleryEvent): Galler
         ...selected(state, event.kind, first?.id ?? null),
         awaitingKind: first ? null : event.kind,
         stageRowOpen: true,
-        attachFailure: null,
+        attachNotice: null,
       });
     }
 
@@ -585,7 +586,7 @@ export function galleryReducer(state: GalleryState, event: GalleryEvent): Galler
     case "attach-pressed":
       // The plus card names the stage it sits on, so the sheet and the write
       // cannot drift apart and the stage is derived once.
-      return only({ ...state, attachFailure: null, attachSheet: { kind: event.kind } });
+      return only({ ...state, attachNotice: null, attachSheet: { kind: event.kind } });
 
     case "attach-source-pressed": {
       // The choice is made against the stage the sheet opened on. With no
@@ -610,8 +611,8 @@ export function galleryReducer(state: GalleryState, event: GalleryEvent): Galler
     case "attach-sheet-closed":
       return only(state.attachSheet ? { ...state, attachSheet: null } : state);
 
-    case "attach-failed":
-      return only({ ...state, attachFailure: event.reason });
+    case "attach-noticed":
+      return only({ ...state, attachNotice: event.notice });
 
     case "image-note-composer-opened":
       // A note needs the image it explains; with none selected there is nothing
