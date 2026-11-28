@@ -5,12 +5,9 @@
 export {
   createCategory,
   createCollection,
-  InvalidCollectionYearError,
-  InvalidTaxonomyNameError,
   listCategories,
   readTaxonomyNames,
   readTaxonomyNamesFrom,
-  TAXONOMY_NAME_MAX_LENGTH,
   taxonomyLabel,
 } from "./lib/records";
 export type { TaxonomyNames } from "./lib/records";

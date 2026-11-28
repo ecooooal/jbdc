@@ -101,7 +101,7 @@ test("choosing Edit in the header pushes the Edit route", async () => {
 });
 
 test("renaming the Design's Category re-reads the header", async () => {
-  const category = createCategory(database, { name: "Dress" });
+  const category = createCategory(database, { name: "Bridal" });
   const design = createDesign(database, {
     name: "Silk slip dress",
     categoryId: category.id,
@@ -109,7 +109,7 @@ test("renaming the Design's Category re-reads the header", async () => {
 
   await renderDetail(design.id);
 
-  expect(headerRegion().getByText("Dress")).toBeTruthy();
+  expect(headerRegion().getByText("Bridal")).toBeTruthy();
 
   database.db
     .update(categories)
@@ -144,7 +144,7 @@ test("renaming a Material re-reads Detail", async () => {
 });
 
 test("the fixed header carries the back control and the Design's place", async () => {
-  const category = createCategory(database, { name: "Dress" });
+  const category = createCategory(database, { name: "Knitwear" });
   const collection = createCollection(database, { name: "Spring" });
   const design = createDesign(
     database,
@@ -166,7 +166,7 @@ test("the fixed header carries the back control and the Design's place", async (
 
   expect(headerRegion().getByRole("button", { name: "Back to Library" })).toBeTruthy();
   expect(headerRegion().getByText("Spring")).toBeTruthy();
-  expect(headerRegion().getByText("Dress")).toBeTruthy();
+  expect(headerRegion().getByText("Knitwear")).toBeTruthy();
   expect(headerRegion().queryByText(/Jan\s5,\s2026/)).toBeNull();
   expect(headerRegion().queryByText(/Feb\s12,\s2026/)).toBeNull();
 });
@@ -205,13 +205,13 @@ test("an edited Design shows both record dates once", async () => {
 });
 
 test("a Design with no Collection names it instead of leaving the line blank", async () => {
-  const category = createCategory(database, { name: "Dress" });
+  const category = createCategory(database, { name: "Knitwear" });
   const design = createDesign(database, { name: "Silk slip dress", categoryId: category.id });
 
   await renderDetail(design.id);
 
   expect(headerRegion().getByText("No collection")).toBeTruthy();
-  expect(headerRegion().getByText("Dress")).toBeTruthy();
+  expect(headerRegion().getByText("Knitwear")).toBeTruthy();
 });
 
 test("a Design with no Category names it instead of leaving the line blank", async () => {
@@ -237,7 +237,7 @@ test("a Design with neither Collection nor Category names both", async () => {
 });
 
 test("the body carries no joined Category and Collection line", async () => {
-  const category = createCategory(database, { name: "Dress" });
+  const category = createCategory(database, { name: "Knitwear" });
   const collection = createCollection(database, { name: "Spring" });
   const design = createDesign(database, {
     name: "Silk slip dress",
@@ -247,8 +247,8 @@ test("the body carries no joined Category and Collection line", async () => {
 
   await renderDetail(design.id);
 
-  expect(screen.queryByText("Dress · Spring")).toBeNull();
-  expect(identityRegion().queryByText("Dress")).toBeNull();
+  expect(screen.queryByText("Knitwear · Spring")).toBeNull();
+  expect(identityRegion().queryByText("Knitwear")).toBeNull();
   expect(identityRegion().queryByText("Spring")).toBeNull();
 });
 

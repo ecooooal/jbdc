@@ -78,6 +78,20 @@ function normalizeYear(raw: number | null | undefined): number | null {
 }
 
 /**
+ * The year a Collection form names, or null when the Owner left it empty. Only
+ * digits are a year: anything else becomes NaN and `normalizeYear` refuses it,
+ * so a blank field never becomes year 0 and a decimal never rounds.
+ */
+export function collectionYearFromInput(input: string): number | null {
+  const trimmed = input.trim();
+
+  if (trimmed.length === 0) return null;
+  if (!/^\d+$/.test(trimmed)) return Number.NaN;
+
+  return Number(trimmed);
+}
+
+/**
  * The owner's Categories, alphabetical, without any she has removed. The live
  * hook uses this same builder, so a picker and a direct read never disagree.
  */

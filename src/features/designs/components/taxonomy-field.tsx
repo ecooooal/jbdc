@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
+import { FormField } from "@/shared/components/form-field";
 import { ChoiceSheet } from "./choice-sheet";
-import { FormField } from "./form-field";
 
 /**
  * One Taxonomy list as a form reads it: the field's name, the picker's shell,

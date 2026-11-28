@@ -9,6 +9,7 @@ import type { DesignEditableField } from "@/features/designs";
 import { DESIGN_NAME_MAX_LENGTH } from "../lib/records";
 import { taxonomyLabel } from "@/features/taxonomy";
 import { useTaxonomy } from "@/features/taxonomy/react";
+import { FieldError } from "@/shared/components/field-error";
 import { Sheet, SheetBody } from "@/shared/components/sheet";
 import { SheetHeader } from "@/shared/components/sheet-header";
 import { Button } from "@/shared/components/ui/button";
@@ -24,7 +25,6 @@ import { DESIGN_SECTIONS, isDesignSectionTab, type DesignSectionTab } from "../l
 import { useDesignDetail } from "../lib/use-design-detail";
 import { useEditVisit, type MoveToTrash } from "../lib/use-edit-visit";
 import { DesignStatusBadge } from "./design-status-badge";
-import { FieldError } from "./field-error";
 import { FieldRows } from "./field-rows";
 import { MaterialUseSheets } from "./material-use-sheets";
 import { MaterialUsesSection } from "./material-uses-section";

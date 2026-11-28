@@ -9,24 +9,23 @@ import {
 import { createTempDatabase } from "@/features/database/testing";
 import { expectLiveReadReruns } from "@/features/database/testing-live";
 import { changeStatus, createDesign, getDesignDetail } from "@/features/designs";
-import {
-  createCategory,
-  createCollection,
-  InvalidCollectionYearError,
-  InvalidTaxonomyNameError,
-  listCategories,
-  TAXONOMY_NAME_MAX_LENGTH,
-} from "@/features/taxonomy";
 import { trashDesign } from "@/features/trash";
 import {
   COLLECTION_YEAR_MAX,
   COLLECTION_YEAR_MIN,
+  collectionYearFromInput,
+  createCategory,
+  createCollection,
   deleteCategory,
   deleteCollection,
+  InvalidCollectionYearError,
+  InvalidTaxonomyNameError,
+  listCategories,
   listCollections,
   readTaxonomyManagement,
   taxonomyManagementRead,
   taxonomyRead,
+  TAXONOMY_NAME_MAX_LENGTH,
 } from "../lib/records";
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -195,6 +194,16 @@ describe("collection records", () => {
       expect(listCollections(database)).toEqual([]);
     },
   );
+
+  test("reads a typed year as digits or nothing, never zero", () => {
+    expect(collectionYearFromInput("")).toBeNull();
+    expect(collectionYearFromInput("   ")).toBeNull();
+    expect(collectionYearFromInput(" 2027 ")).toBe(2027);
+    expect(collectionYearFromInput("abc")).toBeNaN();
+    expect(collectionYearFromInput("2027.5")).toBeNaN();
+    expect(collectionYearFromInput("0x7ef")).toBeNaN();
+    expect(collectionYearFromInput("2027e0")).toBeNaN();
+  });
 });
 
 describe("removing a taxonomy entry", () => {

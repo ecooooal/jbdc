@@ -1,21 +1,21 @@
 import { Keyboard } from "react-native";
-import { SheetBody, SheetFooter } from "@/shared/components/sheet";
-import { Button } from "@/shared/components/ui/button";
-import { Input } from "@/shared/components/ui/input";
-import { Text } from "@/shared/components/ui/text";
 import { useDatabase } from "@/features/database/react";
 import {
   createMaterial,
   InvalidMaterialNameError,
   MATERIAL_NAME_MAX_LENGTH,
 } from "@/features/materials";
+import { FieldError } from "@/shared/components/field-error";
+import { SheetBody, SheetFooter } from "@/shared/components/sheet";
+import { SheetHeader } from "@/shared/components/sheet-header";
+import { Button } from "@/shared/components/ui/button";
+import { Input } from "@/shared/components/ui/input";
+import { Text } from "@/shared/components/ui/text";
 import {
   inlineCreationResult,
   type InlineCreationEvent,
   type InlineCreationState,
 } from "../lib/inline-creation-reducer";
-import { FieldError } from "./field-error";
-import { SheetHeader } from "@/shared/components/sheet-header";
 
 /**
  * The New material sheet's body: one name field, focused when the sheet opens,

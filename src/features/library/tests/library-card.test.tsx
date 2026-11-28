@@ -113,7 +113,7 @@ test("the tile names the Design in the card body, not twice in the plate", async
 });
 
 test("the tile leaves taxonomy to the single view", async () => {
-  const category = createCategory(database, { name: "Blouse" }, 1);
+  const category = createCategory(database, { name: "Knitwear" }, 1);
   const collection = createCollection(database, { name: "Summer", year: 2026 }, 2);
 
   createDesign(
@@ -124,8 +124,8 @@ test("the tile leaves taxonomy to the single view", async () => {
 
   await renderCard(libraryDesign("Wool coat"));
 
-  expect(screen.queryByText("Blouse · Summer (2026)")).toBeNull();
-  expect(screen.queryByText("Blouse")).toBeNull();
+  expect(screen.queryByText("Knitwear · Summer (2026)")).toBeNull();
+  expect(screen.queryByText("Knitwear")).toBeNull();
   expect(screen.queryByText("Summer (2026)")).toBeNull();
 });
 

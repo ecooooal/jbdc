@@ -91,7 +91,7 @@ describe("edit hero", () => {
   });
 
   test("the hero shows the Status, Category, and Collection", async () => {
-    const category = createCategory(database, { name: "Dress" });
+    const category = createCategory(database, { name: "Knitwear" });
     const collection = createCollection(database, { name: "Spring 2027", year: 2027 });
     const design = createDesign(database, {
       name: "Silk slip dress",
@@ -102,7 +102,7 @@ describe("edit hero", () => {
     await renderEdit(design.id);
 
     expect(screen.getByText("Concept")).toBeTruthy();
-    expect(screen.getByText("Dress · Spring 2027")).toBeTruthy();
+    expect(screen.getByText("Knitwear · Spring 2027")).toBeTruthy();
   });
 
   test("the edit screen holds no image block", async () => {
@@ -114,7 +114,7 @@ describe("edit hero", () => {
   });
 
   test("tapping Category · Collection opens the taxonomy sheet and Close returns to the screen", async () => {
-    const category = createCategory(database, { name: "Dress" });
+    const category = createCategory(database, { name: "Knitwear" });
     const design = createDesign(database, {
       name: "Silk slip dress",
       categoryId: category.id,

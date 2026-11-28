@@ -127,7 +127,7 @@ describe("the History live read", () => {
 
   test("keeps the names of a Category and a Collection soft-deleted after an edit", () => {
     const design = createDesign(database, { name: "Silk slip dress" }, 10);
-    const dress = createCategory(database, { name: "Dress" }, 15);
+    const dress = createCategory(database, { name: "Knitwear" }, 15);
     const spring = createCollection(database, { name: "Spring", year: 2027 }, 15);
 
     database.db.update(categories).set({ deletedAt: 20 }).where(eq(categories.id, dress.id)).run();
@@ -139,7 +139,7 @@ describe("the History live read", () => {
 
     const { taxonomy } = designHistoryRead(design.id).read(database);
 
-    expect(taxonomy.categories.get(dress.id)).toBe("Dress");
+    expect(taxonomy.categories.get(dress.id)).toBe("Knitwear");
     expect(taxonomy.collections.get(spring.id)).toEqual({
       id: spring.id,
       name: "Spring",

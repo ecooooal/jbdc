@@ -373,7 +373,7 @@ describe("the Library read's rows", () => {
   });
 
   test("carries the Category and the Collection", () => {
-    const category = createCategory(database, { name: "Dress" }, 1);
+    const category = createCategory(database, { name: "Knitwear" }, 1);
     const collection = createCollection(database, { name: "Spring 2027", year: 2027 }, 2);
 
     createDesign(
@@ -388,7 +388,7 @@ describe("the Library read's rows", () => {
     expect(bare).toMatchObject({ name: "Bare design", category: null, collection: null });
     expect(inCollection).toMatchObject({
       name: "In a collection",
-      category: "Dress",
+      category: "Knitwear",
       collection: "Spring 2027 (2027)",
     });
   });

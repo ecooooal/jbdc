@@ -7,7 +7,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useDatabase } from "@/features/database/react";
 import { createDesign } from "@/features/designs";
 import { taxonomyLabel } from "@/features/taxonomy";
-import { useTaxonomy } from "@/features/taxonomy/react";
+import { NewEntryForm, useTaxonomy } from "@/features/taxonomy/react";
+import { FormField } from "@/shared/components/form-field";
 import { Sheet, SheetBody } from "@/shared/components/sheet";
 import { SheetHeader } from "@/shared/components/sheet-header";
 import { Button } from "@/shared/components/ui/button";
@@ -21,8 +22,6 @@ import {
   newDesignFormReducer,
 } from "../lib/new-design-form-reducer";
 import { DESIGN_NAME_MAX_LENGTH, InvalidDesignNameError } from "../lib/records";
-import { FormField } from "./form-field";
-import { NewTaxonomyForm } from "./new-taxonomy-form";
 import { ReadError } from "./read-error";
 import { RowPencil } from "./row-pencil";
 import { TaxonomyField } from "./taxonomy-field";
@@ -215,12 +214,16 @@ export function NewDesignForm() {
         onClose={() => dispatch({ type: "inline-fact", fact: { type: "closed" } })}
       >
         {state.inline.open && state.inlineKind ? (
-          <NewTaxonomyForm
+          <NewEntryForm
             kind={state.inlineKind}
-            inline={state.inline}
+            name={state.inline.name}
+            error={state.inline.error}
             year={state.inlineYear}
-            onFact={(fact) => dispatch({ type: "inline-fact", fact })}
+            onNameChange={(name) =>
+              dispatch({ type: "inline-fact", fact: { type: "name-changed", name } })
+            }
             onYearChange={(year) => dispatch({ type: "inline-year-changed", year })}
+            onFact={(fact) => dispatch({ type: "inline-fact", fact })}
           />
         ) : null}
       </Sheet>

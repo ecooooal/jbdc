@@ -1,6 +1,5 @@
 import {
   canCreateDesign,
-  collectionYearFromInput,
   createInitialNewDesignFormState,
   newDesignFormReducer,
   type NewDesignFormEvent,
@@ -213,15 +212,5 @@ describe("new design form reducer", () => {
     const typed = send(refused, { type: "name-changed", name: "Wool coat" });
 
     expect(typed.error).toBeNull();
-  });
-
-  test("the year field is optional but never silently becomes zero", () => {
-    expect(collectionYearFromInput("")).toBeNull();
-    expect(collectionYearFromInput("   ")).toBeNull();
-    expect(collectionYearFromInput(" 2027 ")).toBe(2027);
-    expect(collectionYearFromInput("abc")).toBeNaN();
-    expect(collectionYearFromInput("2027.5")).toBeNaN();
-    expect(collectionYearFromInput("0x7ef")).toBeNaN();
-    expect(collectionYearFromInput("2027e0")).toBeNaN();
   });
 });

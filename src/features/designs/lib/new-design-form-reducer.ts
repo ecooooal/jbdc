@@ -59,20 +59,6 @@ export function canCreateDesign(state: NewDesignFormState): boolean {
 }
 
 /**
- * The year the collection form names, or null when the owner left it empty.
- * Only digits are a year: anything else becomes NaN and the taxonomy module
- * refuses it, so a blank field never becomes year 0 and a decimal never rounds.
- */
-export function collectionYearFromInput(input: string): number | null {
-  const trimmed = input.trim();
-
-  if (trimmed.length === 0) return null;
-  if (!/^\d+$/.test(trimmed)) return Number.NaN;
-
-  return Number(trimmed);
-}
-
-/**
  * The create form's decisions: the name draft, the one taxonomy sheet that
  * holds both optional selections, and the new-entry sheet stacked above it.
  * The slice owns the new-entry sheet's facts; this reducer only remembers which

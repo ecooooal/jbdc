@@ -41,7 +41,7 @@ describe("design updates", () => {
   }
 
   test("persists each editable field and rebuilds search text on every write", () => {
-    const oldCategory = createCategory(database, { name: "Dress" });
+    const oldCategory = createCategory(database, { name: "Bridal" });
     const category = createCategory(database, { name: "Knitwear" });
     const collection = createCollection(database, { name: "Spring 2027", year: 2027 });
     const design = createDesign(
@@ -91,7 +91,7 @@ describe("design updates", () => {
   });
 
   test("an identity write rebuilds search text and moves Updated through the write entry point", () => {
-    const category = createCategory(database, { name: "Dress" });
+    const category = createCategory(database, { name: "Knitwear" });
     const collection = createCollection(database, { name: "Spring 2027", year: 2027 });
     const design = createDesign(database, { name: "Silk slip", description: "Bias cut" }, 10);
 
@@ -115,11 +115,11 @@ describe("design updates", () => {
       updatedAt: 20,
     });
     expect(getDesign(database, design.id)).toMatchObject({ updatedAt: 20 });
-    expect(storedSearchText()).toBe("wool coat heavy twill dress spring 2027");
+    expect(storedSearchText()).toBe("wool coat heavy twill knitwear spring 2027");
   });
 
   test("a soft-deleted Category and Collection still resolve into search text on an identity write", () => {
-    const category = createCategory(database, { name: "Dress" });
+    const category = createCategory(database, { name: "Knitwear" });
     const collection = createCollection(database, { name: "Spring 2027", year: 2027 });
     const design = createDesign(
       database,
@@ -141,7 +141,7 @@ describe("design updates", () => {
     const updated = updateDesign(database, design.id, { description: " Bias cut " }, 20);
 
     expect(updated).toMatchObject({ updatedAt: 20 });
-    expect(storedSearchText()).toBe("silk slip bias cut dress spring 2027");
+    expect(storedSearchText()).toBe("silk slip bias cut knitwear spring 2027");
   });
 
   test("persists every Specification field and rebuilds search text", () => {
@@ -275,7 +275,7 @@ describe("design updates", () => {
   });
 
   test("clears the description, Category, and Collection", () => {
-    const category = createCategory(database, { name: "Dress" });
+    const category = createCategory(database, { name: "Knitwear" });
     const collection = createCollection(database, { name: "Resort", year: 2028 });
     const design = createDesign(
       database,

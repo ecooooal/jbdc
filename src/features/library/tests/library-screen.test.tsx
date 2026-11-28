@@ -131,6 +131,15 @@ test("the settings menu's density switch reflows the Library to the single view"
   expect(screen.queryByTestId("single-view")).toBeNull();
 });
 
+test("the settings menu reaches Categories and collections", async () => {
+  const user = userEvent.setup();
+
+  await renderLibrary();
+  await user.press(screen.getByRole("menuitem", { name: "Categories and collections" }));
+
+  expect(router.push).toHaveBeenLastCalledWith("/taxonomy");
+});
+
 test("the settings menu's dark mode switch applies the scheme and persists it", async () => {
   const user = userEvent.setup();
   const first = await renderLibrary();

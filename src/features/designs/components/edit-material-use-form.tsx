@@ -1,21 +1,21 @@
-import { DeleteButton } from "@/shared/components/delete-button";
 import { Keyboard } from "react-native";
+import { useMaterials } from "@/features/materials/react";
+import { DeleteButton } from "@/shared/components/delete-button";
+import { FieldError } from "@/shared/components/field-error";
+import { FormField } from "@/shared/components/form-field";
 import { SheetBody, SheetFooter } from "@/shared/components/sheet";
+import { SheetHeader } from "@/shared/components/sheet-header";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Text } from "@/shared/components/ui/text";
-import { useMaterials } from "@/features/materials/react";
 import {
   materialUseChoices,
   type EditDesignGesture,
   type EditingMaterialUse,
 } from "../lib/edit-design-reducer";
 import { ChoiceSheet } from "./choice-sheet";
-import { FieldError } from "./field-error";
-import { FormField } from "./form-field";
 import { MaterialUseRolePicker } from "./material-use-role-picker";
 import { ReadError } from "./read-error";
-import { SheetHeader } from "@/shared/components/sheet-header";
 
 /**
  * The Edit material sheet's body. Material, colour, and role each write as soon

@@ -218,7 +218,7 @@ describe("design records", () => {
   });
 
   test("joins the chosen category and collection names everywhere a design is read", () => {
-    const category = createCategory(database, { name: "Dress" });
+    const category = createCategory(database, { name: "Knitwear" });
     const collection = createCollection(database, { name: "Spring 2027", year: 2027 });
 
     const design = createDesign(
@@ -238,18 +238,18 @@ describe("design records", () => {
       collectionId: collection.id,
     });
     expect(getDesignDetail(database, design.id)).toMatchObject({
-      category: "Dress",
+      category: "Knitwear",
       collection: "Spring 2027 (2027)",
     });
     expect(listLibraryDesigns(database)[0]).toMatchObject({
       name: "Silk Slip Dress",
-      category: "Dress",
+      category: "Knitwear",
       collection: "Spring 2027 (2027)",
     });
 
     const row = database.db.select({ searchText: designs.searchText }).from(designs).get();
 
-    expect(row?.searchText).toBe("silk slip dress bias cut dress spring 2027");
+    expect(row?.searchText).toBe("silk slip dress bias cut knitwear spring 2027");
   });
 
   test("lists designs most recently updated first", () => {

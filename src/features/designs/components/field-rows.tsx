@@ -1,11 +1,11 @@
 import { useRef } from "react";
 import { Pressable, View, type TextInputInstance } from "react-native";
+import { FieldError } from "@/shared/components/field-error";
 import { Input } from "@/shared/components/ui/input";
 import { Text } from "@/shared/components/ui/text";
 import { cn } from "@/shared/lib/utils";
 import type { EditDesignState } from "../lib/edit-design-reducer";
 import type { DesignSectionField, DesignSectionFieldDefinition } from "../lib/sections";
-import { FieldError } from "./field-error";
 import { RowPencil } from "./row-pencil";
 
 /**

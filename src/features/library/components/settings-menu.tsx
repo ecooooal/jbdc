@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import {
   Columns2,
   Moon,
@@ -12,6 +13,8 @@ import { Button } from "@/shared/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
 import { Icon } from "@/shared/components/ui/icon";
@@ -95,6 +98,10 @@ function SettingsSwitch({
  * Android's Back closes it. Dark mode offers the two fixed schemes: the stored
  * follow-system choice seeds the switch on the scheme it resolves to until the
  * Owner makes a fixed choice, and is not offered afterwards.
+ *
+ * Below a separator the menu is the one global door: the row pushes the
+ * Categories and collections route. The Trash row lands beside it in its own
+ * ticket.
  */
 export function SettingsMenu({
   density,
@@ -114,7 +121,7 @@ export function SettingsMenu({
           size="icon"
           variant="outline"
           accessibilityLabel="Settings"
-          accessibilityHint="Opens density and dark mode"
+          accessibilityHint="Opens display settings and lists"
           className="h-12 w-12 sm:h-12 sm:w-12"
         >
           <Icon as={Settings} />
@@ -143,6 +150,13 @@ export function SettingsMenu({
             checkedIndex={1}
           />
         </View>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          textValue="Categories and collections"
+          onPress={() => router.push("/taxonomy")}
+        >
+          <Text>Categories and collections</Text>
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

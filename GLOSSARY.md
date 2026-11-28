@@ -43,7 +43,7 @@ A named, owner-managed group of designs, usually one season's body of work, with
 _Avoid_: season, line, drop
 
 **Taxonomy**:
-The owner-managed lists of Categories and Collections that a design picks from. The module that reads and writes those lists.
+The owner-managed lists of Categories and Collections that a design picks from, and the management screen that lists, adds, and removes their entries. The module that reads and writes those lists.
 _Avoid_: classification, tags, lookup tables
 
 **Material**:
