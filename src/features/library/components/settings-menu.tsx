@@ -99,9 +99,8 @@ function SettingsSwitch({
  * follow-system choice seeds the switch on the scheme it resolves to until the
  * Owner makes a fixed choice, and is not offered afterwards.
  *
- * Below a separator the menu is the one global door: the row pushes the
- * Categories and collections route. The Trash row lands beside it in its own
- * ticket.
+ * Below a separator the menu is the one global door: one row pushes the
+ * Categories and collections route and one pushes Trash.
  */
 export function SettingsMenu({
   density,
@@ -156,6 +155,9 @@ export function SettingsMenu({
           onPress={() => router.push("/taxonomy")}
         >
           <Text>Categories and collections</Text>
+        </DropdownMenuItem>
+        <DropdownMenuItem textValue="Trash" onPress={() => router.push("/trash")}>
+          <Text>Trash</Text>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

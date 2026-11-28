@@ -50,6 +50,7 @@ function AppNavigator() {
         <Stack.Screen name="designs/[id]/edit" />
         <Stack.Screen name="designs/[id]/history" />
         <Stack.Screen name="taxonomy" />
+        <Stack.Screen name="trash" />
       </Stack>
       <PortalHost />
     </ThemeProvider>

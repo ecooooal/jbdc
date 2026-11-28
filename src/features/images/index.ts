@@ -5,5 +5,5 @@
  */
 export { coverOf } from "./lib/images";
 export type { Image } from "./lib/images";
-export { writeImages } from "./lib/records";
-export type { ImageStore } from "./lib/image-store";
+export { releaseIfUnreferenced, writeImages } from "./lib/records";
+export type { ImageFile, ImageStore } from "./lib/image-store";
