@@ -468,6 +468,100 @@ export function materialUseChoices(
   return [...materials, { id: editor.materialId, name: editor.stored.materialName }];
 }
 
+/** One Category or Collection as Edit reads it: the value and its picker row. */
+export type TaxonomyChoice = {
+  id: string;
+  /** The read's label; a removed entry carries the marker with its name. */
+  name: string;
+  /** True for the current value only, when its row has left the picker. */
+  removed: boolean;
+};
+
+/** One Taxonomy list as Edit reads it: the chosen entry and the picker's rows. */
+export type TaxonomySelection = {
+  /** The current entry, marked when removed; null when nothing is chosen. */
+  value: TaxonomyChoice | null;
+  /** The live list, plus the current removed entry as the chosen row. */
+  items: TaxonomyChoice[];
+};
+
+/** The one suffix a removed value wears: `Dress (removed)`. */
+const REMOVED_MARKER = "(removed)";
+
+/**
+ * Resolves one Taxonomy list through both reads: `names` is the name read,
+ * which resolves a stored id even after its row left the pickers; `live` is
+ * the picker read, which never holds a removed row and decides whether the
+ * current row is removed, lending its name only when the name read has none.
+ * The current value is the one removed entry offered, and only when the row
+ * is gone from the live list but still named — so Edit stays truthful without
+ * becoming a removed-entry browser.
+ */
+export function taxonomySelection(
+  currentId: string | null,
+  names: ReadonlyMap<string, string>,
+  live: readonly { id: string; name: string }[],
+): TaxonomySelection {
+  const items: TaxonomyChoice[] = live.map(({ id, name }) => ({ id, name, removed: false }));
+
+  if (currentId === null) return { value: null, items };
+
+  const current = items.find((item) => item.id === currentId);
+  const name = names.get(currentId);
+
+  if (current) return { value: { ...current, name: name ?? current.name }, items };
+  if (!name) return { value: null, items };
+
+  const removed = { id: currentId, name: `${name} ${REMOVED_MARKER}`, removed: true };
+
+  return { value: removed, items: [...items, removed] };
+}
+
+/** One labelled part of Edit's taxonomy sentence: the label and its removal. */
+export type TaxonomyPart = {
+  label: string;
+  /** True when the part's row left the picker. */
+  removed: boolean;
+};
+
+/** The one separator between Edit's two taxonomy labels. */
+export const TAXONOMY_SEPARATOR = " · ";
+
+/**
+ * The identity row's pair of labelled parts: the Category and the Collection,
+ * each its chosen name or the field's fallback. Null when neither is chosen,
+ * so the row reads its empty sentence instead.
+ */
+export function taxonomyParts(
+  category: TaxonomySelection,
+  collection: TaxonomySelection,
+): [TaxonomyPart, TaxonomyPart] | null {
+  if (!category.value && !collection.value) return null;
+
+  return [
+    {
+      label: category.value?.name ?? "No category",
+      removed: category.value?.removed ?? false,
+    },
+    {
+      label: collection.value?.name ?? "No collection",
+      removed: collection.value?.removed ?? false,
+    },
+  ];
+}
+
+/** The identity row's one sentence: the pair's labels, or their absence. */
+export function taxonomySummary(
+  category: TaxonomySelection,
+  collection: TaxonomySelection,
+): string {
+  const parts = taxonomyParts(category, collection);
+
+  if (!parts) return "No category or collection";
+
+  return `${parts[0].label}${TAXONOMY_SEPARATOR}${parts[1].label}`;
+}
+
 /** The editor an open correction holds, or null while adding or closed. */
 function editingMaterialUse(state: EditDesignState): EditingMaterialUse | null {
   return state.materialUsePanel?.kind === "edit" ? state.materialUsePanel : null;

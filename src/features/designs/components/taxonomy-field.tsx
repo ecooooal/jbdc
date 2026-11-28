@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { FormField } from "@/shared/components/form-field";
 import { ChoiceSheet } from "./choice-sheet";
+import { TaxonomyPartText } from "./taxonomy-parts";
 
 /**
  * One Taxonomy list as a form reads it: the field's name, the picker's shell,
@@ -9,13 +10,13 @@ import { ChoiceSheet } from "./choice-sheet";
  * Collection this way, so a list is picked identically whether the owner is
  * creating a Design or editing one.
  */
-export function TaxonomyField<T extends { id: string; name: string }>({
+export function TaxonomyField<T extends { id: string; name: string; removed?: boolean }>({
   label,
   placeholder,
   value,
   items,
   disabled,
-  itemLabel,
+  itemLabel = (item) => item.name,
   error,
   children,
   onSelect,
@@ -42,6 +43,14 @@ export function TaxonomyField<T extends { id: string; name: string }>({
         items={items}
         disabled={disabled}
         itemLabel={itemLabel}
+        renderLabel={(item, chosen) => (
+          <TaxonomyPartText
+            chosen={chosen}
+            className="flex-1"
+            numberOfLines={2}
+            part={{ label: itemLabel(item), removed: item.removed ?? false }}
+          />
+        )}
         onSelect={onSelect}
       />
       {children}

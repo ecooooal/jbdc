@@ -20,7 +20,7 @@ import { Text } from "@/shared/components/ui/text";
 import { QUIET_ARRIVAL } from "@/shared/lib/motion";
 import { cn } from "@/shared/lib/utils";
 import type { DesignTextEditableField } from "../lib/fields";
-import type { EditDesignRow } from "../lib/edit-design-reducer";
+import { taxonomySelection, taxonomySummary, type EditDesignRow } from "../lib/edit-design-reducer";
 import { DESIGN_SECTIONS, isDesignSectionTab, type DesignSectionTab } from "../lib/sections";
 import { useDesignDetail } from "../lib/use-design-detail";
 import { useEditVisit, type MoveToTrash } from "../lib/use-edit-visit";
@@ -32,6 +32,7 @@ import { ReadError } from "./read-error";
 import { RowPencil } from "./row-pencil";
 import { EditSectionTabs } from "./section-tabs";
 import { TaxonomyField } from "./taxonomy-field";
+import { TaxonomyParts } from "./taxonomy-parts";
 
 /**
  * Edit for one Design. The hero holds the Design's identity, which the owner
@@ -93,14 +94,33 @@ export function EditDesignScreen({
     };
   }, [send]);
 
-  const selectedCategory =
-    categories.find((category) => category.id === state.draft.categoryId) ?? null;
-  const selectedCollection =
-    collections.find((collection) => collection.id === state.draft.collectionId) ?? null;
-  const hasTaxonomy = selectedCategory !== null || selectedCollection !== null;
-  const taxonomySummary = hasTaxonomy
-    ? `${selectedCategory?.name ?? "No category"} · ${selectedCollection?.name ?? "No collection"}`
-    : "No category or collection";
+  /**
+   * The taxonomy row resolves its stored ids through the name read (the
+   * Design's Detail read), not the picker list, so a value whose row was
+   * removed still reads its name. The picker supplies the live rows and the
+   * one removed current value rides with its choice sheet. Until that read is
+   * ready, an id missing from it is not proof the row was removed, so the name
+   * read waits with it.
+   */
+  const taxonomyNames = new Map<string, string>();
+
+  if (taxonomyStatus === "ready") {
+    if (design?.categoryId && design.category) {
+      taxonomyNames.set(design.categoryId, design.category);
+    }
+
+    if (design?.collectionId && design.collection) {
+      taxonomyNames.set(design.collectionId, design.collection);
+    }
+  }
+
+  const category = taxonomySelection(state.draft.categoryId, taxonomyNames, categories);
+  const collection = taxonomySelection(
+    state.draft.collectionId,
+    taxonomyNames,
+    collections.map((entry) => ({ id: entry.id, name: taxonomyLabel(entry) })),
+  );
+  const taxonomy = taxonomySummary(category, collection);
 
   function textRowLeft(field: DesignTextEditableField): void {
     send({ type: "text-row-left", field });
@@ -297,16 +317,10 @@ export function EditDesignScreen({
                 onPress={openTaxonomy}
                 accessibilityRole="button"
                 accessibilityLabel="Category and collection"
-                accessibilityValue={{ text: taxonomySummary }}
+                accessibilityValue={{ text: taxonomy }}
                 className="border-border active:bg-accent flex-row items-center justify-between gap-3 rounded-md border p-4"
               >
-                {hasTaxonomy ? (
-                  <Text className="flex-1 leading-6">{taxonomySummary}</Text>
-                ) : (
-                  <Text variant="muted" className="flex-1">
-                    {taxonomySummary}
-                  </Text>
-                )}
+                <TaxonomyParts category={category} collection={collection} />
                 <RowPencil />
               </Pressable>
 
@@ -419,21 +433,20 @@ export function EditDesignScreen({
                 <TaxonomyField
                   label="Category"
                   placeholder="No category"
-                  value={selectedCategory}
-                  items={categories}
+                  value={category.value}
+                  items={category.items}
                   disabled={taxonomyStatus !== "ready"}
                   error={fieldError("categoryId")}
-                  onSelect={(category) => chooseCategory(category?.id ?? null)}
+                  onSelect={(chosen) => chooseCategory(chosen?.id ?? null)}
                 />
                 <TaxonomyField
                   label="Collection"
                   placeholder="No collection"
-                  value={selectedCollection}
-                  items={collections}
+                  value={collection.value}
+                  items={collection.items}
                   disabled={taxonomyStatus !== "ready"}
-                  itemLabel={taxonomyLabel}
                   error={fieldError("collectionId")}
-                  onSelect={(collection) => chooseCollection(collection?.id ?? null)}
+                  onSelect={(chosen) => chooseCollection(chosen?.id ?? null)}
                 />
               </SheetBody>
             ) : null}
