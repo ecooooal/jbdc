@@ -86,6 +86,10 @@ const RETIRED = [
     replacement: "the attach notice",
   },
   {
+    phrase: "failed attach",
+    replacement: "the attach notice",
+  },
+  {
     phrase: "attachFailure",
     replacement: "attachNotice",
   },

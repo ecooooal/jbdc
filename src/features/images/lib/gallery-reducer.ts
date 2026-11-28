@@ -144,7 +144,7 @@ export type GalleryEvent =
 /**
  * Every fact a component can send the gallery. A gesture names what the owner
  * did; the door attaches the live journey the reducer needs. The facts only the
- * runner reports — a read, a failed attach, a stored note — are absent, so a
+ * runner reports — a read, the attach notice, a stored note — are absent, so a
  * component cannot forge one.
  */
 export type GalleryFact =
