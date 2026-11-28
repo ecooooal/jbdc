@@ -82,10 +82,10 @@ export type GalleryState = {
    */
   stageRowOpen: boolean;
   /**
-   * The notice the last attach left, or null when it landed or none was tried.
-   * The stage is exactly as it was, so the block says what happened rather than
-   * a failed write reading as a cancel; a new attach press or a stage press
-   * clears it.
+   * The notice the last attach left, or null when it left no notice or none was
+   * tried. The stage is exactly as it was, so the block says what happened
+   * rather than a failed write reading as a cancel; a new attach press or a
+   * stage press clears it.
    */
   attachNotice: AttachNotice | null;
   /** The plus card's source sheet: its stage while it is open; null when closed. */

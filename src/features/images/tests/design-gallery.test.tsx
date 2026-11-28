@@ -415,6 +415,71 @@ test("a refused camera permission says the camera is off, not that the images fa
   expect(listDesignImages(database, design.id)).toEqual([]);
 });
 
+/** A Design holding one Sketch, rendered with a picker that hands the same bytes back. */
+async function renderRepeatedPick(bytes: string) {
+  const design = galleryDesign("Wool coat");
+
+  await attach(design.id, "sketch", bytes, 1000);
+
+  const picker: ImagePicker = {
+    pick: async () => ({ kind: "picked", sourcePaths: [sourceFile("repeat.jpg", bytes)] }),
+  };
+
+  await renderGallery(design.id, picker);
+
+  return design;
+}
+
+/** Picks through the plus card on the named stage and lets the write land. */
+async function pickFromThePlusCard(stage: string) {
+  await userEvent.press(screen.getByRole("button", { name: `Add images to ${stage}` }));
+  await userEvent.press(screen.getByRole("button", { name: "Take photo" }));
+  await act(async () => {});
+}
+
+test("one skipped file says the image is already on the design", async () => {
+  const design = await renderRepeatedPick("sketch bytes");
+
+  await pickFromThePlusCard("Sketch");
+
+  expect(screen.getByText("That image is already on this design.")).toBeTruthy();
+  expect(listDesignImages(database, design.id)).toHaveLength(1);
+});
+
+test("several skipped files are counted in the sentence", async () => {
+  const design = galleryDesign("Wool coat");
+
+  await attach(design.id, "sketch", "first bytes", 1000);
+  await attach(design.id, "sketch", "second bytes", 2000);
+
+  const picker: ImagePicker = {
+    pick: async () => ({
+      kind: "picked",
+      sourcePaths: [
+        sourceFile("repeat-one.jpg", "first bytes"),
+        sourceFile("repeat-two.jpg", "second bytes"),
+      ],
+    }),
+  };
+
+  await renderGallery(design.id, picker);
+  await pickFromThePlusCard("Sketch");
+
+  expect(screen.getByText("2 of those images are already on this design.")).toBeTruthy();
+  expect(listDesignImages(database, design.id)).toHaveLength(2);
+});
+
+test("the already-added notice reads muted, never destructive", async () => {
+  await renderRepeatedPick("sketch bytes");
+
+  await pickFromThePlusCard("Sketch");
+
+  const notice = screen.getByText("That image is already on this design.");
+
+  expect(notice.props.className).toContain("text-muted-foreground");
+  expect(notice.props.className).not.toContain("text-destructive");
+});
+
 /** Opens the image detail on the pager's current image. */
 async function openImageDetail(name: string) {
   await userEvent.press(screen.getByRole("button", { name }));

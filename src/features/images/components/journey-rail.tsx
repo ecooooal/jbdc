@@ -177,17 +177,19 @@ function AddImageCard({ label, onPress }: { label: string; onPress: () => void }
 /**
  * The one line the block says after an attach. The camera's refused permission
  * is a different problem with a different fix, so it is not folded into the
- * write's own miss; the already-added notice is not a failure and draws its
- * count with the stage block's own sentence.
+ * write's own miss. The already-added notice is not a failure: it counts the
+ * picked files the Design already held instead.
  */
-function noticeMessage(notice: AttachNotice): string | null {
+function noticeMessage(notice: AttachNotice): string {
   switch (notice.kind) {
     case "camera-denied":
       return "Camera access is off. Allow it in Settings.";
     case "could-not-add":
       return "The images could not be added.";
     case "already-added":
-      return null;
+      return notice.count === 1
+        ? "That image is already on this design."
+        : `${notice.count} of those images are already on this design.`;
   }
 }
 
@@ -204,9 +206,10 @@ function noticeMessage(notice: AttachNotice): string | null {
  * whole journey — `Final image 3 of 6` — so the row counts in the counter's
  * numbers instead of a stage-local one; the plus card attaches to the stage
  * the row shows, so its label and its write read from one derivation. When the
- * last attach left a notice, one line says it — the camera's permission and the
- * write's own miss are different problems — and the block otherwise stays as
- * it was.
+ * last attach left a notice, one line says it in the muted voice — the camera's
+ * permission and the write's own miss are different problems, and a skipped
+ * duplicate is a count, not a failure — and the block otherwise stays as it
+ * was.
  */
 export function JourneyRail({
   tabs,
@@ -277,7 +280,7 @@ export function JourneyRail({
       </View>
 
       {notice ? (
-        <Text className="text-destructive mt-2" role="alert">
+        <Text className="text-muted-foreground mt-2" role="alert">
           {notice}
         </Text>
       ) : null}

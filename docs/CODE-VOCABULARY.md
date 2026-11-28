@@ -122,6 +122,9 @@ The stage row's add-images card. A press opens the picker and attaches what come
 **the picker**:
 The system image-file chooser, as a port. It answers picked files, a backed-out cancel, or a denied permission — three endings, only one worth telling the owner about.
 
+**the attach notice**:
+The stage block's one line after an attach: `camera-denied` when the camera's permission was refused, `could-not-add` when the write did not take, or `already-added` with the number of picked files whose bytes were already on the Design. A cancel says nothing. One skipped file reads `That image is already on this design.`; several read `<n> of those images are already on this design.`; a new attach press or a stage press clears it. The whole notice reads in `text-muted-foreground`, never in the destructive red.
+
 **the live read**:
 The reactive database read that re-runs whenever the tables it watches change. A write lands through it; the gallery and the notes never copy rows.
 
