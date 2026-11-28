@@ -8,6 +8,8 @@ Implement the work described by the user in the spec or tickets.
 
 If the user passes a ticket reference, fetch it from the issue tracker and state its title before starting. If the reference is ambiguous, ask.
 
+When the ticket carries a `## Parent`, fetch the parent and read its `## Implementation Decisions`. Those decisions bind beside the ticket's steps: one that no criterion repeats is still required, and a step that contradicts one is a stop-and-report, not a choice. No parent, or a parent with no decisions section, changes nothing.
+
 Capture the base at the start, before any commit that belongs to the ticket: `git rev-parse HEAD`, then comment it on the ticket as `Base: <sha>`. Pass that sha to "code-review" at the end; never let it infer the base from the branch.
 
 Call the Skill tool with "tdd" at the reducer and records seams. If no seams are pre-agreed, name up to three in one line in your first response and proceed unless the user redirects.

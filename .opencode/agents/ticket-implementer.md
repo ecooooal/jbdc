@@ -135,6 +135,7 @@ Your dispatch is always an implementation: the ticket and its `## Steps`. A repa
 Read these; do not ask the orchestrator to repeat them.
 
 - The ticket: `gh issue view <n> --json number,title,body,labels`
+- Its parent spec, when the ticket carries `## Parent`: `gh issue view <parent> --json number,title,body`, and its `## Implementation Decisions`. Those decisions bind beside the ticket's steps.
 - Repo rules: `AGENTS.md`, `CODING_STANDARDS.md`, `docs/FRONTEND_STATE.md`, `GLOSSARY.md`
 - App criteria: the user verifies them on a device. You do not run the app, the emulator, `adb`, Metro, or the
   installed build.
