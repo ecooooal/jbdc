@@ -27,9 +27,6 @@ permissions:
   - action: edit
     resource: "*secret*"
     effect: deny
-  - action: shell
-    resource: "git commit --amend*"
-    effect: deny
   - action: external_directory
     resource: "*"
     effect: allow
@@ -71,9 +68,6 @@ permissions:
     effect: deny
   - action: shell
     resource: "*gh issue comment*"
-    effect: deny
-  - action: shell
-    resource: "*git rebase*"
     effect: deny
   - action: shell
     resource: "*git reset --hard*"
@@ -165,7 +159,7 @@ Overrides, which win over the skill text:
   ticket. Repo-verifiable criteria are yours.
 - The orchestrator already wrote `Base: <sha>` on the ticket and gave you that sha. Do not comment on the ticket. Do not write its body, labels, or state. You have no permission to do any of this, and `implement`'s instruction to comment the base yourself does not apply to you.
 - Do not merge the slice branch. The orchestrator merges after review.
-- One commit per `## Steps` entry: `implement (#<n>): <the step's behaviour in one sentence>`. Never commit red. Never amend a pushed commit; ticket branches are never pushed, so fold a self-correction into the step it belongs to before you report. Never add a `fix (#<n>)` commit after a step.
+- One commit per `## Steps` entry: `implement (#<n>): <the step's behaviour in one sentence>`. Never commit red. Never amend a pushed commit. Declare the steps and any exception commit (a rename, generated files, steering, a broken baseline) in your first response. Rewrite only your own commits on this ticket branch, before you report: fold a self-correction into its step, and give a rename or generated file its own commit. Record `git rev-parse HEAD^{tree}` before the rewrite; a shape-only rewrite keeps that tree, a content rewrite changes it — run `pnpm check` and report both hashes. Never add a `fix (#<n>)` commit after a step.
 - Use `jest --maxWorkers=2` for test runs.
 - Touch only files this ticket needs. Adjacent work is reported, not done.
 - If a tool answers `permission.rejected`, do not retry it and do not work around it. Report which action was denied and stop if the ticket cannot continue without it.
@@ -177,6 +171,7 @@ Report only this:
 
 - base sha and final `git rev-parse HEAD`
 - `git log --oneline <base>..HEAD`
+- the step subjects and any exception commit you declared, mapped to that log
 - `pnpm check` result, plus the result of every test file your diff touches
 - the ticket's repo-verifiable criteria, one line each: met / not met, with the evidence
 - the ticket's app-verifiable criteria, one line each: `device-pending` (never run on a device)

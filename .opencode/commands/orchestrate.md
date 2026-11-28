@@ -54,6 +54,11 @@ gh issue view <n> --json number,title,state,body,labels,blockedBy \
 
 The body rides along in the same response: it feeds the step count (§4.1) and the path estimate (§2b), so read it from here instead of fetching the ticket again.
 
+When the body carries `## Parent`, fetch the parent's `## Implementation Decisions` with one
+`gh issue view <parent> --json body` and read each acceptance criterion against them. A criterion that
+contradicts a merged decision is a frontier stop: name the criterion and the decision, and ask before
+cutting the worktree. Keep the decisions for §4.2's review prompt.
+
 Skip, and report, any ticket that is closed, lacks `ready-for-agent`, has an open blocker, or lacks `## Steps`.
 A blocker whose work is already in the slice counts as satisfied while its issue is open: check
 `git -C /home/echo/workspace/jbdc log --oneline <slice> --grep "(#<m>)"`. Merge, not closure, is the dispatch
@@ -123,7 +128,7 @@ Do not paste skills into the prompt.
 
 ## 4. Review each report
 
-1. `git -C /home/echo/workspace/wt/<n> log --oneline <base>..HEAD` — on the first review, before any repair, commit count must equal the ticket's `## Steps` count, one commit per step, typed `implement (#<n>): behaviour`. A mismatch holds the ticket: send it back to the implementer with the count; the repairer cannot add step commits. After a repair the branch carries steps + one `review` commit; do not reapply the count to a delta review.
+1. `git -C /home/echo/workspace/wt/<n> log --oneline <base>..HEAD` — on the first review, compare the final commit list to the implementer's declared steps plus the exception commits it declared (a rename, generated files, steering, a broken baseline). Each step has one `implement (#<n>): behaviour` commit; each exception travels alone and was named in the first response. A missing step, an undeclared commit, or a step collapsed into another holds the ticket: send it back with the declared list; the repairer cannot add step commits. After a repair the branch carries the same list plus one `review` commit; do not reapply the check to a delta review.
 2. Load the `code-review` skill and run it here, against the worktree: fixed point `<base>`, diff command `git -C /home/echo/workspace/wt/<n> diff <base>...HEAD`, commit list from the same worktree, spec the ticket itself (`gh issue view <n>`), plus the parent's `## Implementation Decisions` when the ticket carries a `## Parent`. Pass the model this ticket was dispatched with; the repair reuses it. You own its step 4: start the two axis subagents yourself. The harness permits one level of subagent, so they run at level one from here; a subagent that loaded this skill would need level two, and the harness refuses it. Its Standards axis covers the `CODING_STANDARDS.md` judgement calls; its Spec axis covers each acceptance criterion and flags anything outside the ticket's scope. Give the Standards axis the ticket body too, and say that the body is spec: wording it mandates — a doc citation, a commit subject — is not a standards breach.
 3. Skim the diff for scope; do not line-read it. `git diff --stat <base>...HEAD`, `git diff --name-only <base>...HEAD`, and the step subjects. Confirm the file set matches the ticket's package and screens; anything outside the ticket is a finding, not a bonus. The axes read the lines.
 4. Record which model dispatched the ticket: the repair reuses it, and the report names it.
@@ -131,8 +136,9 @@ Do not paste skills into the prompt.
 Verdict: merge, repair, or `device-pending`.
 
 A ticket whose app-verifiable criteria the implementer did not run is `device-pending`. `pnpm check` green settles
-the repo criteria, not the app ones. A device-pending ticket may merge for the chain, but §8 must name every unrun
-criterion; never report it as done.
+the repo criteria, not the app ones. A repo-verifiable criterion without named evidence is a repair finding;
+`device-pending` covers app criteria only. A device-pending ticket may merge for the chain, but §8 must name every
+unrun criterion; never report it as done.
 
 ## 5. Merge
 
@@ -150,10 +156,10 @@ If `pnpm check` fails on the merged tree, the ticket is not green — revert the
 
 ## 6. Repair belongs to review
 
-`code-review` owns the loop: when the aggregate has `Fix` items it loads `dispatch-repair`, which writes and posts
-the brief, dispatches one `ticket-repairer` on the same branch and model, and returns the repaired SHA;
-`code-review` §6 then re-reviews the delta. Do not write a brief, dispatch a repairer, or start the delta axis
-yourself. A clean review posts a `Reviewed at <sha> — no Fix items` comment and returns.
+Load `code-review`; its `dispatch-repair` step runs in this session. When the aggregate has `Fix` items, you write
+and post the brief, then dispatch one `ticket-repairer` on the same branch and model; the skill owns the brief's
+format and the one-round rule, and you own the judgement that produced the rows. `code-review` §6 then re-reviews
+the delta. A clean review posts a `Reviewed at <sha> — no Fix items` comment and returns.
 
 After the repair returns, read the delta in full:
 
@@ -179,9 +185,9 @@ marks the ticket stalled: leave the branch, report, move on. Never attempt a thi
 
 ## 8. Report
 
-Per ticket: verdict, base sha, SHA range, commit list, model as recorded, brief link, AC status, findings, merge result.
-If you rewrote a ticket branch's history, name the pre-rewrite head, the reason, and the tree check in that
-ticket's row.
+Per ticket: verdict, base sha, SHA range, commit list, model as recorded, brief link, repo ACs met/total, app ACs
+unrun, findings, merge result. If the branch's history was rewritten, name the pre-rewrite head, the reason, and
+the tree check in that ticket's row.
 
 Read the models back once, across the whole wave:
 

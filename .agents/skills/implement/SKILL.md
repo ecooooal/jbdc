@@ -26,7 +26,7 @@ Load the stack's manual alongside `tdd` — before writing, and again when a ste
 
 `uniwind` is the class-name manual: load it when a `className` decision has no sibling component to copy. `impeccable` stays user-invoked — on every ticket it pulls the design brain two ways.
 
-State the ticket's `## Steps` (in the body or its agent brief) and their commit boundaries in that same first response. Work one step at a time: commit a step before touching the next step's files.
+State the ticket's `## Steps` (in the body or its agent brief), their commit boundaries, and any exception commit that a rename, generated files, steering, or a broken baseline needs in that same first response. Work one step at a time: commit a step before touching the next step's files.
 
 Run typechecking regularly, single test files regularly, and the full test suite once at the end.
 

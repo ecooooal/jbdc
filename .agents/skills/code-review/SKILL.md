@@ -77,7 +77,7 @@ Issue both sub-agent calls together, in the foreground, and aggregate the report
 
 - The diff command and commit list.
 - The path or fetched contents of the spec.
-- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. Under 400 words."
+- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. For every repo-verifiable acceptance criterion, name the test or command that proves it, or mark it not met; do not accept the implementer's claim without evidence. Quote the spec line for each finding. Under 400 words."
 
 If the spec is missing, skip the Spec sub-agent and note this in the final report.
 
@@ -94,7 +94,7 @@ Open the aggregate with the range the review covered, so a wrong fixed point is 
 Then take exactly one path:
 
 - **No `Fix` items** — write the one-line brief to `/tmp/opencode/repair-<n>.md` and post it anyway: `Reviewed at <sha> — no Fix items`. Then return. No dispatch, no delta. The comment is mandatory: it is the only record that the merge followed a review.
-- **`Fix` items** — call the Skill tool with "dispatch-repair". It owns the brief, the dispositions, the posting, and the dispatch. You own the judgement that produced them. Pass the model the caller named for this ticket, if any; otherwise `dispatch-repair` inherits the session's.
+- **`Fix` items** — call the Skill tool with "dispatch-repair". It turns the findings into one brief; in the orchestrator flow it runs in this session, so you own the dispositions, the posting, and the dispatch, while the skill owns the brief's format and the one-round rule. Pass the model the caller named for this ticket, if any; otherwise `dispatch-repair` inherits the session's.
 
 The clean path posts the same way `dispatch-repair` does — `--body-file`, never `--body` — and, without tracker write access or a ticket to comment on, keeps the file and returns its path.
 
