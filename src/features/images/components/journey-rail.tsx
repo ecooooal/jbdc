@@ -177,12 +177,18 @@ function AddImageCard({ label, onPress }: { label: string; onPress: () => void }
 /**
  * The one line the block says after an attach. The camera's refused permission
  * is a different problem with a different fix, so it is not folded into the
- * write's own miss.
+ * write's own miss; the already-added notice is not a failure and draws its
+ * count with the stage block's own sentence.
  */
-function noticeMessage(notice: AttachNotice): string {
-  return notice === "camera-denied"
-    ? "Camera access is off. Allow it in Settings."
-    : "The images could not be added.";
+function noticeMessage(notice: AttachNotice): string | null {
+  switch (notice.kind) {
+    case "camera-denied":
+      return "Camera access is off. Allow it in Settings.";
+    case "could-not-add":
+      return "The images could not be added.";
+    case "already-added":
+      return null;
+  }
 }
 
 /**
@@ -222,6 +228,7 @@ export function JourneyRail({
   const activeIndex = tabs.findIndex((tab) => tab.active);
   const kind = row.kind;
   const label = kind ? imageKindLabel(kind) : null;
+  const notice = attachNotice ? noticeMessage(attachNotice) : null;
   const rowWidth = useSharedValue(0);
   const position = useSharedValue(activeIndex >= 0 ? activeIndex : -1);
   const settled = useSharedValue(activeIndex >= 0 ? 1 : 0);
@@ -269,9 +276,9 @@ export function JourneyRail({
         </View>
       </View>
 
-      {attachNotice ? (
+      {notice ? (
         <Text className="text-destructive mt-2" role="alert">
-          {noticeMessage(attachNotice)}
+          {notice}
         </Text>
       ) : null}
 

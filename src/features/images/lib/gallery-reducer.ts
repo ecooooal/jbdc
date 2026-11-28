@@ -48,12 +48,14 @@ export type AttachSheetState = {
 };
 
 /**
- * The one line the stage block says after an attach: the camera's permission
- * was refused, which is worth saying exactly, or the write did not take, which
- * is the one line about the images. A cancel says nothing, so it never becomes
- * a notice.
+ * The one line the stage block reads after an attach: the camera's permission
+ * was refused, which is worth saying exactly; the write did not take, which is
+ * the one line about the images; or some picked files were already on the
+ * Design, which is a count rather than a failure. A cancel says nothing, so it
+ * never becomes a notice.
  */
-export type AttachNotice = "camera-denied" | "could-not-add";
+export type AttachNotice =
+  { kind: "camera-denied" } | { kind: "could-not-add" } | { kind: "already-added"; count: number };
 
 /**
  * The gallery's decisions: which stage the stage block shows, whether its row
@@ -195,22 +197,26 @@ export type GalleryWriteAttempt =
   GalleryAttachAttempt | GalleryAddNoteAttempt | GalleryRemoveNoteAttempt;
 
 /**
- * What an attach owes: a cancel and a stored write say nothing — the live read
- * carries the landing, and a change of mind is not a notice — while a denied
- * permission says the camera is off and every other miss says the images did
- * not land.
+ * What an attach owes: a cancel says nothing — the live read carries the
+ * landing, and a change of mind is not a notice — while a denied permission
+ * says the camera is off and every other miss says the images did not land. A
+ * stored attach that skipped files says how many the Design already had; with
+ * no skips the live read is the only news.
  */
 function attachOutcome({ ending }: GalleryAttachAttempt): GalleryEvent[] {
   switch (ending.kind) {
     case "cancelled":
-    case "stored":
       return [];
+    case "stored":
+      return ending.skipped > 0
+        ? [{ type: "attach-noticed", notice: { kind: "already-added", count: ending.skipped } }]
+        : [];
     case "denied":
-      return [{ type: "attach-noticed", notice: "camera-denied" }];
+      return [{ type: "attach-noticed", notice: { kind: "camera-denied" } }];
     case "refused":
     case "design-missing":
     case "store-failed":
-      return [{ type: "attach-noticed", notice: "could-not-add" }];
+      return [{ type: "attach-noticed", notice: { kind: "could-not-add" } }];
   }
 }
 

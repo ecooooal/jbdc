@@ -326,7 +326,7 @@ describe("the stage row", () => {
   });
 
   test("the active stage's press clears an attach notice", () => {
-    const noticed = { ...onImage("s2"), attachNotice: "could-not-add" as const };
+    const noticed = { ...onImage("s2"), attachNotice: { kind: "could-not-add" } as const };
 
     expect(
       settle(noticed, { type: "stage-pressed", kind: "sketch", stages: journey() }),
@@ -341,14 +341,17 @@ describe("an attach notice", () => {
       stages: journey(),
       cover: "f2",
     });
-    const noticed = settle(opened, { type: "attach-noticed", notice: "could-not-add" });
+    const noticed = settle(opened, {
+      type: "attach-noticed",
+      notice: { kind: "could-not-add" },
+    });
 
     expect(noticed).toEqual({
       designId: DESIGN_ID,
       kind: "final",
       imageId: "f2",
       awaitingKind: null,
-      attachNotice: "could-not-add",
+      attachNotice: { kind: "could-not-add" },
       ...noNoteUI,
     });
     expect(settle(noticed, { type: "attach-pressed", kind: "final" }).attachNotice).toBeNull();
@@ -357,16 +360,34 @@ describe("an attach notice", () => {
   test("keeps the camera's own reason apart from a write that missed", () => {
     const denied = settle(createInitialGalleryState(DESIGN_ID), {
       type: "attach-noticed",
-      notice: "camera-denied",
+      notice: { kind: "camera-denied" },
     });
 
-    expect(denied.attachNotice).toBe("camera-denied");
+    expect(denied.attachNotice).toEqual({ kind: "camera-denied" });
+  });
+
+  test("carries an already-added notice's skipped count", () => {
+    const noticed = settle(createInitialGalleryState(DESIGN_ID), {
+      type: "attach-noticed",
+      notice: { kind: "already-added", count: 2 },
+    });
+
+    expect(noticed.attachNotice).toEqual({ kind: "already-added", count: 2 });
+  });
+
+  test("an already-added notice clears on a new attach press", () => {
+    const noticed = settle(createInitialGalleryState(DESIGN_ID), {
+      type: "attach-noticed",
+      notice: { kind: "already-added", count: 1 },
+    });
+
+    expect(settle(noticed, { type: "attach-pressed", kind: "sketch" }).attachNotice).toBeNull();
   });
 
   test("clears when the owner presses a stage", () => {
     const noticed = settle(createInitialGalleryState(DESIGN_ID), {
       type: "attach-noticed",
-      notice: "could-not-add",
+      notice: { kind: "could-not-add" },
     });
 
     expect(settle(noticed, { type: "stage-pressed", kind: "sketch", stages: journey() })).toEqual({

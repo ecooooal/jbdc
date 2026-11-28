@@ -44,10 +44,16 @@ function sourceFile(name: string, contents: string): string {
 }
 
 /** The one event the camera's refused permission owes: the rail says it is off. */
-const CAMERA_DENIED: GalleryEvent = { type: "attach-noticed", notice: "camera-denied" };
+const CAMERA_DENIED: GalleryEvent = {
+  type: "attach-noticed",
+  notice: { kind: "camera-denied" },
+};
 
 /** The one event every other missed attach owes: the rail says the images did not land. */
-const COULD_NOT_ADD: GalleryEvent = { type: "attach-noticed", notice: "could-not-add" };
+const COULD_NOT_ADD: GalleryEvent = {
+  type: "attach-noticed",
+  notice: { kind: "could-not-add" },
+};
 
 beforeEach(async () => {
   ({ database, dispose } = createTempDatabase());
@@ -178,8 +184,8 @@ const ROWS: readonly {
   attempt: () => Promise<AttemptExpectation>;
   events: () => GalleryEvent[];
 }[] = [
-  // Attach: a cancel and a stored write say nothing; the other four say the
-  // images did not land.
+  // Attach: a cancel says nothing and a stored write says only what it
+  // skipped; the other four say the images did not land.
   {
     name: "a cancelled pick owes nothing",
     attempt: async () => attachPicked({ kind: "cancelled" }, "cancelled"),
@@ -201,6 +207,60 @@ const ROWS: readonly {
         { expected: "stored" },
       ),
     events: () => [],
+  },
+  {
+    name: "a stored attach that skipped one file says it is already there",
+    attempt: () =>
+      attachWritten(
+        {
+          kind: "attach",
+          images: [{ sourcePath: sourceFile("repeat.jpg", "sketch bytes"), kind: "final" }],
+        },
+        { expected: "stored" },
+      ),
+    events: () => [{ type: "attach-noticed", notice: { kind: "already-added", count: 1 } }],
+  },
+  {
+    name: "a stored attach that skipped several files carries their count",
+    attempt: async () => {
+      await writeImages(
+        database,
+        store,
+        designId,
+        {
+          kind: "attach",
+          images: [{ sourcePath: sourceFile("second.jpg", "second bytes"), kind: "sketch" }],
+        },
+        NOW,
+      );
+
+      return attachWritten(
+        {
+          kind: "attach",
+          images: [
+            { sourcePath: sourceFile("repeat-one.jpg", "sketch bytes"), kind: "final" },
+            { sourcePath: sourceFile("repeat-two.jpg", "second bytes"), kind: "final" },
+          ],
+        },
+        { expected: "stored" },
+      );
+    },
+    events: () => [{ type: "attach-noticed", notice: { kind: "already-added", count: 2 } }],
+  },
+  {
+    name: "a partial attach still says how many files it skipped",
+    attempt: () =>
+      attachWritten(
+        {
+          kind: "attach",
+          images: [
+            { sourcePath: sourceFile("repeat.jpg", "sketch bytes"), kind: "inspiration" },
+            { sourcePath: sourceFile("fresh.jpg", "fresh bytes"), kind: "final" },
+          ],
+        },
+        { expected: "stored" },
+      ),
+    events: () => [{ type: "attach-noticed", notice: { kind: "already-added", count: 1 } }],
   },
   {
     name: "a refused attach owes one attach notice",
