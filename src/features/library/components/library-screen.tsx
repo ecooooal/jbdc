@@ -28,7 +28,7 @@ import {
 import {
   createInitialLibraryScreenState,
   libraryEmptyState,
-  libraryNoMatchAction,
+  libraryNoMatchActionLabel,
   libraryPills,
   libraryScreenReducer,
   PRESS_HIGHLIGHT_HOLD_MS,
@@ -172,13 +172,13 @@ const EMPTY_STATE_COPY: Record<LibraryEmptyState, { title: string; body: string 
  */
 function LibraryEmptyView({
   state,
-  noMatchAction,
+  noMatchActionLabel,
   onCreate,
   onShowAllStatuses,
   onClearNoMatch,
 }: {
   state: LibraryEmptyState;
-  noMatchAction: string;
+  noMatchActionLabel: string;
   onCreate: () => void;
   onShowAllStatuses: () => void;
   onClearNoMatch: () => void;
@@ -189,7 +189,7 @@ function LibraryEmptyView({
       ? { label: "Create a design", onPress: onCreate, withIcon: true }
       : state === "no-active"
         ? { label: "Show all statuses", onPress: onShowAllStatuses, withIcon: false }
-        : { label: noMatchAction, onPress: onClearNoMatch, withIcon: false };
+        : { label: noMatchActionLabel, onPress: onClearNoMatch, withIcon: false };
 
   return (
     <View
@@ -381,7 +381,7 @@ export function LibraryScreen() {
             {emptyState !== null ? (
               <LibraryEmptyView
                 state={emptyState}
-                noMatchAction={libraryNoMatchAction(state.filter)}
+                noMatchActionLabel={libraryNoMatchActionLabel(state.filter)}
                 onCreate={() => router.push("/designs/new")}
                 onShowAllStatuses={() => dispatch({ type: "all-statuses-shown" })}
                 onClearNoMatch={() => dispatch({ type: "no-match-action-pressed" })}

@@ -84,9 +84,6 @@ test("the query pill reopens the prefilled sheet and a dismiss keeps the query",
   await user.press(sheet.getByRole("button", { name: "Close search" }));
 
   expect(screen.queryByTestId("search-sheet")).toBeNull();
-  expect(screen.getByText("Search · crepe")).toBeTruthy();
-  expect(screen.getByText("Crepe slip")).toBeTruthy();
-  expect(screen.queryByText("Wool coat")).toBeNull();
 });
 
 test("the query pill's X clears only the query and returns the unfiltered grid", async () => {

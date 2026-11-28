@@ -255,18 +255,21 @@ function sameStatuses(left: readonly DesignStatus[], right: readonly DesignStatu
   return left.length === right.length && left.every((status) => right.includes(status));
 }
 
-/**
- * Whether the filter still sits on its defaults. The text must be empty, the
- * Statuses must be the default four, and no Collection or Material may be
- * chosen.
- */
-export function isDefaultLibraryFilter(filter: LibraryFilter): boolean {
+/** Whether the Statuses, Collections, and Materials all sit on their defaults. */
+function hasDefaultFacets(filter: LibraryFilter): boolean {
   return (
-    filter.text.length === 0 &&
     sameStatuses(filter.statuses, DEFAULT_LIBRARY_FILTER.statuses) &&
     filter.collectionIds.length === 0 &&
     filter.materialIds.length === 0
   );
+}
+
+/**
+ * Whether the filter still sits on its defaults. The text must be empty, and
+ * the Statuses, Collections, and Materials must all sit on their defaults.
+ */
+export function isDefaultLibraryFilter(filter: LibraryFilter): boolean {
+  return filter.text.length === 0 && hasDefaultFacets(filter);
 }
 
 /** The owner-facing names a facet pill resolves from the live lists. */
@@ -336,17 +339,13 @@ export type LibraryReadSummary = {
 };
 
 /**
- * The one action a no-match result offers, named by what it clears: the query
- * alone, the facets alone, or both.
+ * The label of the one action a no-match result offers, named by what it
+ * clears: the query alone, the facets alone, or both.
  */
-export function libraryNoMatchAction(filter: LibraryFilter): string {
+export function libraryNoMatchActionLabel(filter: LibraryFilter): string {
   const hasText = filter.text.length > 0;
-  const facetsAreDefault =
-    sameStatuses(filter.statuses, DEFAULT_LIBRARY_FILTER.statuses) &&
-    filter.collectionIds.length === 0 &&
-    filter.materialIds.length === 0;
 
-  if (hasText && !facetsAreDefault) return "Clear filters and search";
+  if (hasText && !hasDefaultFacets(filter)) return "Clear filters and search";
 
   return hasText ? "Clear search" : "Clear filters";
 }

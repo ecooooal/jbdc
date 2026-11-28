@@ -5,7 +5,7 @@ import { DEFAULT_LIBRARY_FILTER, type LibraryFilter } from "../lib/filter";
 import {
   createInitialLibraryScreenState,
   libraryEmptyState,
-  libraryNoMatchAction,
+  libraryNoMatchActionLabel,
   libraryPills,
   libraryScreenReducer,
   type LibraryPillNames,
@@ -388,9 +388,9 @@ describe("the empty state", () => {
   });
 
   test("the no-match action names what it clears", () => {
-    expect(libraryNoMatchAction(filter({ text: "silk" }))).toBe("Clear search");
-    expect(libraryNoMatchAction(filter({ statuses: ["rejected"] }))).toBe("Clear filters");
-    expect(libraryNoMatchAction(filter({ text: "silk", materialIds: [SILK] }))).toBe(
+    expect(libraryNoMatchActionLabel(filter({ text: "silk" }))).toBe("Clear search");
+    expect(libraryNoMatchActionLabel(filter({ statuses: ["rejected"] }))).toBe("Clear filters");
+    expect(libraryNoMatchActionLabel(filter({ text: "silk", materialIds: [SILK] }))).toBe(
       "Clear filters and search",
     );
   });
