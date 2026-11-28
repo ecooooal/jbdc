@@ -236,6 +236,27 @@ test("a scrolling body keeps the plate around rows that move inside it", async (
   expect(screen.getByText("Widened the shoulder.")).toBeTruthy();
 });
 
+test("a scrolling body pins its header and footer outside the rows", async () => {
+  await renderSheet(
+    <Sheet open onClose={jest.fn()}>
+      <SheetBody
+        testID="form-sheet"
+        scroll
+        header={<Text>Sheet title</Text>}
+        footer={<Text>Sheet decision</Text>}
+      >
+        <Text>Widened the shoulder.</Text>
+      </SheetBody>
+    </Sheet>,
+  );
+
+  const rows = screen.getByTestId("sheet-body-scroll");
+
+  expect(rows).toContainElement(screen.getByText("Widened the shoulder."));
+  expect(rows).not.toContainElement(screen.getByText("Sheet title"));
+  expect(rows).not.toContainElement(screen.getByText("Sheet decision"));
+});
+
 test("a body that does not ask to scroll keeps its rows in place", async () => {
   await renderSheet(
     <Sheet open onClose={jest.fn()}>

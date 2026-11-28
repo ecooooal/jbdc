@@ -186,7 +186,10 @@ export function Sheet({
  * rows move: the plate and the gutter stay where they are, and the sheet hugs
  * the rows until they reach the card's edge. That is what keeps a form's first
  * field and its footer reachable at the largest text scale, on the shortest
- * screen, with the keys up. The notes sheet keeps its own arrangement — only
+ * screen, with the keys up. The title and the closing row take `header` and
+ * `footer`, which pin them above and below the rows, so a long list never
+ * carries the way out off the top and the decision never sits below the fold
+ * behind the last row. The notes sheet keeps its own arrangement — only
  * its list scrolls, under a header that stays put — and so does not ask for it.
  *
  * The rows are a scroll view that shrinks to the card, never one that fills it:
@@ -202,26 +205,35 @@ export function SheetBody({
   testID,
   className,
   scroll = false,
+  header,
+  footer,
   children,
 }: {
   testID?: string;
   className?: string;
   /** Let the rows scroll inside the plate when they outgrow the card. */
   scroll?: boolean;
+  /** The title row, pinned above the rows that scroll. */
+  header?: ReactNode;
+  /** The closing row, pinned below the rows that scroll. */
+  footer?: ReactNode;
   children?: ReactNode;
 }) {
   if (!scroll) {
     return (
       <View testID={testID} className={cn("gap-4 p-6", className)}>
         <SheetFrame />
+        {header}
         {children}
+        {footer}
       </View>
     );
   }
 
   return (
-    <View testID={testID} className={cn("shrink p-6", className)}>
+    <View testID={testID} className={cn("shrink gap-4 p-6", className)}>
       <SheetFrame />
+      {header}
       <ScrollView
         testID="sheet-body-scroll"
         className="shrink"
@@ -230,6 +242,7 @@ export function SheetBody({
       >
         {children}
       </ScrollView>
+      {footer}
     </View>
   );
 }

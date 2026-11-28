@@ -14,7 +14,8 @@ import { ALL_LIBRARY_STATUSES, type LibraryFilter } from "../lib/filter";
 import type { LibraryScreenEvent } from "../lib/library-screen-reducer";
 
 /** One row of a facet's hairline box: the whole row is the multi-select target. */
-const ROW = "flex min-h-11 flex-row items-center justify-between gap-3 px-4 py-3";
+const ROW =
+  "active:scale-[0.98] flex min-h-11 flex-row items-center justify-between gap-3 px-4 py-3";
 const CHOSEN_ROW = "bg-selection active:bg-selection/90";
 
 /** The line a facet with no live entries reads. */
@@ -105,61 +106,70 @@ export function FilterSheet({
   return (
     <Sheet open={open} onClose={dismiss}>
       {open ? (
-        <SheetBody testID="filter-sheet" scroll>
-          <SheetHeader title="Filter" closeLabel="Close filter" onClose={dismiss} />
-
-          <FacetSection title="Status" testID="filter-statuses">
-            {ALL_LIBRARY_STATUSES.map((status, index) => (
-              <FacetRow
-                key={status}
-                label={designStatusLabel(status)}
-                checked={filter.statuses.includes(status)}
-                divided={index > 0}
-                onPress={() => send({ type: "status-toggled", status })}
-              />
-            ))}
-          </FacetSection>
-
-          <FacetSection title="Collection" testID="filter-collections">
-            {collections.length === 0 ? (
-              <Text className={EMPTY_FACET}>No collections yet.</Text>
-            ) : (
-              collections.map((collection, index) => (
+        <SheetBody
+          testID="filter-sheet"
+          scroll
+          header={<SheetHeader title="Filter" closeLabel="Close filter" onClose={dismiss} />}
+          footer={
+            <SheetFooter className="justify-between">
+              <Button variant="ghost" onPress={() => send({ type: "filters-cleared" })}>
+                <Text>Clear filters</Text>
+              </Button>
+              <Button onPress={dismiss}>
+                <Text>Done</Text>
+              </Button>
+            </SheetFooter>
+          }
+        >
+          {/* Three facets are three sections, not three fields: a section's
+              24 points apart, and a facet's label eight above its own box. */}
+          <View className="gap-6">
+            <FacetSection title="Status" testID="filter-statuses">
+              {ALL_LIBRARY_STATUSES.map((status, index) => (
                 <FacetRow
-                  key={collection.id}
-                  label={taxonomyLabel(collection)}
-                  checked={filter.collectionIds.includes(collection.id)}
+                  key={status}
+                  label={designStatusLabel(status)}
+                  checked={filter.statuses.includes(status)}
                   divided={index > 0}
-                  onPress={() => send({ type: "collection-toggled", collectionId: collection.id })}
+                  onPress={() => send({ type: "status-toggled", status })}
                 />
-              ))
-            )}
-          </FacetSection>
+              ))}
+            </FacetSection>
 
-          <FacetSection title="Material" testID="filter-materials">
-            {materials.length === 0 ? (
-              <Text className={EMPTY_FACET}>No materials yet.</Text>
-            ) : (
-              materials.map((material, index) => (
-                <FacetRow
-                  key={material.id}
-                  label={material.name}
-                  checked={filter.materialIds.includes(material.id)}
-                  divided={index > 0}
-                  onPress={() => send({ type: "material-toggled", materialId: material.id })}
-                />
-              ))
-            )}
-          </FacetSection>
+            <FacetSection title="Collection" testID="filter-collections">
+              {collections.length === 0 ? (
+                <Text className={EMPTY_FACET}>No collections yet.</Text>
+              ) : (
+                collections.map((collection, index) => (
+                  <FacetRow
+                    key={collection.id}
+                    label={taxonomyLabel(collection)}
+                    checked={filter.collectionIds.includes(collection.id)}
+                    divided={index > 0}
+                    onPress={() =>
+                      send({ type: "collection-toggled", collectionId: collection.id })
+                    }
+                  />
+                ))
+              )}
+            </FacetSection>
 
-          <SheetFooter className="justify-between">
-            <Button variant="ghost" onPress={() => send({ type: "filters-cleared" })}>
-              <Text>Clear filters</Text>
-            </Button>
-            <Button onPress={dismiss}>
-              <Text>Done</Text>
-            </Button>
-          </SheetFooter>
+            <FacetSection title="Material" testID="filter-materials">
+              {materials.length === 0 ? (
+                <Text className={EMPTY_FACET}>No materials yet.</Text>
+              ) : (
+                materials.map((material, index) => (
+                  <FacetRow
+                    key={material.id}
+                    label={material.name}
+                    checked={filter.materialIds.includes(material.id)}
+                    divided={index > 0}
+                    onPress={() => send({ type: "material-toggled", materialId: material.id })}
+                  />
+                ))
+              )}
+            </FacetSection>
+          </View>
         </SheetBody>
       ) : null}
     </Sheet>
