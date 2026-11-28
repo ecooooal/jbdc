@@ -96,7 +96,7 @@ Then take exactly one path:
 - **No `Fix` items** — write the one-line brief to `/tmp/opencode/repair-<n>.md` and post it anyway: `Reviewed at <sha> — no Fix items`. Then return. No dispatch, no delta. The comment is mandatory: it is the only record that the merge followed a review.
 - **`Fix` items** — call the Skill tool with "dispatch-repair". It owns the brief, the dispositions, the posting, and the dispatch. You own the judgement that produced them. Pass the model the caller named for this ticket, if any; otherwise `dispatch-repair` inherits the session's.
 
-The clean path posts the same way `dispatch-repair` does — `--body-file`, never `--body` — and, without tracker write access, keeps the file and returns its path.
+The clean path posts the same way `dispatch-repair` does — `--body-file`, never `--body` — and, without tracker write access or a ticket to comment on, keeps the file and returns its path.
 
 ### 6. Re-review only the delta
 
