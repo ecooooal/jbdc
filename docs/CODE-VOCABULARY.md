@@ -25,7 +25,7 @@ The one hook, `useReducerRunner` at `src/shared/hooks/use-reducer-runner.ts`, be
 ## The Trash
 
 **the trash write**:
-`src/features/trash`: `trashDesign`, the one write that moves a Design to Trash. It sets the row's deleted time and nothing else — no Event, no moved `updatedAt`, no Image or Material use touched — so the Design keeps its History and everything recorded on it. It answers the row it stored, or null when the Design is unknown or already in Trash.
+`src/features/trash`: `trashDesign`, the one write that moves a Design to Trash. It sets the row's deleted time and nothing else — no Event, no moved `updatedAt`, no Image or Material use touched — so the Design keeps its History and everything recorded on it. It answers the row it stored, or null when the Design is unknown or already in Trash. The Edit route injects the write into the visit, so `designs` never imports `trash`: on a Move to trash press the visit flushes its drafts, waits for that write to report stored, then writes the trash, and a refused flush or a missing row writes no trash.
 
 ## The shared controls
 

@@ -22,7 +22,7 @@ import type { DesignTextEditableField } from "../lib/fields";
 import type { EditDesignRow } from "../lib/edit-design-reducer";
 import { DESIGN_SECTIONS, isDesignSectionTab, type DesignSectionTab } from "../lib/sections";
 import { useDesignDetail } from "../lib/use-design-detail";
-import { useEditVisit } from "../lib/use-edit-visit";
+import { useEditVisit, type MoveToTrash } from "../lib/use-edit-visit";
 import { DesignStatusBadge } from "./design-status-badge";
 import { FieldError } from "./field-error";
 import { FieldRows } from "./field-rows";
@@ -48,11 +48,21 @@ import { TaxonomyField } from "./taxonomy-field";
  * the exception — a pill on its own line, outside every group, with no
  * affordance. Category and Collection open in one sheet.
  */
-export function EditDesignScreen({ designId }: { designId: string }) {
+export function EditDesignScreen({
+  designId,
+  moveToTrash,
+}: {
+  designId: string;
+  /**
+   * The trash module's write, injected by the route so `designs` never imports
+   * `trash`. The visit performs it when the header's Move to trash is pressed.
+   */
+  moveToTrash: MoveToTrash;
+}) {
   const insets = useSafeAreaInsets();
   const { design, error: readError, status: readStatus } = useDesignDetail(designId);
   const { categories, collections, error: taxonomyError, status: taxonomyStatus } = useTaxonomy();
-  const [state, send] = useEditVisit(designId);
+  const [state, send] = useEditVisit(designId, moveToTrash);
   const nameInput = useRef<TextInputInstance | null>(null);
   const descriptionInput = useRef<TextInputInstance | null>(null);
 

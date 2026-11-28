@@ -158,7 +158,7 @@ describe("field refusals", () => {
     tester.send({ type: "field-refused", field: "name", message: "A design needs a name." });
     expect(tester.getState().closing).toEqual({ at: NOW, writesOwed: 1 });
 
-    tester.send({ type: "write-settled", designId: DESIGN_ID });
+    tester.send({ type: "write-settled", designId: DESIGN_ID, stored: false });
 
     const recording = tester.getEffects().filter((effect) => effect.type === "record-visit");
 

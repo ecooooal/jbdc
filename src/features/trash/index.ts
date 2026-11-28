@@ -4,3 +4,4 @@
  * Images, and its Material uses, and the write records no Event. The screen
  * that lists, restores, and purges removed Designs is its own ticket.
  */
+export { trashDesign } from "./lib/records";

@@ -53,7 +53,7 @@ describe("the visit keeps the Material uses its writes store", () => {
       fact: { type: "use-missing", useId: WOOL_USE.id },
       now: LATER,
     });
-    tester.send({ type: "write-settled", designId: DESIGN_ID });
+    tester.send({ type: "write-settled", designId: DESIGN_ID, stored: true });
 
     // The use is gone, but the Design row is not: the visit records its Event.
     expect(tester.getState().storedUses).toEqual([]);
@@ -103,7 +103,7 @@ describe("the visit keeps the Material uses its writes store", () => {
     expect(tester.getState().closing).toEqual({ at: LATER, writesOwed: 1 });
     expect(tester.getEffects()).toEqual(declared);
 
-    tester.send({ type: "write-settled", designId: DESIGN_ID });
+    tester.send({ type: "write-settled", designId: DESIGN_ID, stored: true });
 
     const recording = tester.getEffects().filter((effect) => effect.type === "record-visit");
 

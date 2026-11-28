@@ -53,6 +53,8 @@ describe("seeding the visit", () => {
       materialUsePanel: null,
       tab: "specification",
       error: null,
+      trashing: null,
+      trashError: null,
     });
   });
 
@@ -89,6 +91,8 @@ describe("seeding the visit", () => {
       materialUsePanel: null,
       tab: "specification",
       error: null,
+      trashing: null,
+      trashError: null,
     });
   });
 

@@ -84,7 +84,7 @@ describe("the visit settles its writes and records one Event", () => {
       },
     ]);
 
-    tester.send({ type: "write-settled", designId: DESIGN_ID });
+    tester.send({ type: "write-settled", designId: DESIGN_ID, stored: true });
 
     expect(tester.getEffects().slice(-1)).toEqual([
       {
@@ -212,7 +212,7 @@ describe("the visit settles its writes and records one Event", () => {
       design: { ...DESIGN, name: "Wool coat" },
       patch: { name: "Wool coat" },
     });
-    tester.send({ type: "write-settled", designId: DESIGN_ID });
+    tester.send({ type: "write-settled", designId: DESIGN_ID, stored: true });
 
     expect(tester.getEffects().slice(-1)).toEqual([
       {
@@ -238,7 +238,7 @@ describe("the visit settles its writes and records one Event", () => {
       design: { ...DESIGN, silhouette: "Relaxed A-line", measurements: "Bust 96, waist 104" },
       patch: { silhouette: " Relaxed A-line ", measurements: "Bust 96, waist 104" },
     });
-    tester.send({ type: "write-settled", designId: DESIGN_ID });
+    tester.send({ type: "write-settled", designId: DESIGN_ID, stored: true });
 
     expect(tester.getEffects().slice(-1)).toEqual([
       {
@@ -265,7 +265,7 @@ describe("the visit settles its writes and records one Event", () => {
       design: DESIGN,
       patch: { neckline: "   " },
     });
-    tester.send({ type: "write-settled", designId: DESIGN_ID });
+    tester.send({ type: "write-settled", designId: DESIGN_ID, stored: true });
 
     expect(tester.getEffects().slice(-1)).toEqual([
       {
@@ -424,7 +424,7 @@ describe("the visit settles its writes and records one Event", () => {
       design: { ...DESIGN, description: "Heavy twill" },
       patch: { description: "Heavy twill" },
     });
-    tester.send({ type: "write-settled", designId: DESIGN_ID });
+    tester.send({ type: "write-settled", designId: DESIGN_ID, stored: true });
 
     expect(tester.getEffects().slice(-1)).toEqual([
       {
@@ -449,7 +449,7 @@ describe("the visit settles its writes and records one Event", () => {
       design: { ...DESIGN, description: "Heavy twill" },
       patch: { description: "  Heavy twill  " },
     });
-    tester.send({ type: "write-settled", designId: DESIGN_ID });
+    tester.send({ type: "write-settled", designId: DESIGN_ID, stored: true });
 
     expect(tester.getEffects().slice(-1)).toEqual([
       {

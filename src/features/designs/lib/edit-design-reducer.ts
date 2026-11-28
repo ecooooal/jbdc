@@ -101,6 +101,14 @@ export type EditDesignState = {
   tab: DesignSectionTab;
   error: { field: DesignEditableField; message: string } | null;
   /**
+   * Set by Move to trash while its write is unanswered, carrying the time the
+   * Owner pressed. A flush the press owes reports back first; only a stored
+   * flush lets the trash write follow.
+   */
+  trashing: { at: number } | null;
+  /** The one sentence a failed trash leaves on Edit; null until one fails. */
+  trashError: string | null;
+  /**
    * Set once the visit closes, with the number of writes it still owes. The
    * visit records its one Event when the last of them reports back, so the
    * Event describes the rows the writes stored, not the drafts that asked.
@@ -147,8 +155,14 @@ export type EditDesignEvent =
   | { type: "field-refused"; field: DesignEditableField; message: string }
   /** A write found no Design row to store into: the row is no longer in the catalog. */
   | { type: "design-missing"; designId: string }
-  /** One declared write reports back. The only event that settles the visit. */
-  | { type: "write-settled"; designId: string }
+  /** One declared write reports back, and whether it stored. The only event that settles the visit. */
+  | { type: "write-settled"; designId: string; stored: boolean }
+  /** The Owner pressed Move to trash; the flush it owes comes first. */
+  | { type: "trash-pressed"; now: number }
+  /** The injected trash write stored the Design's deleted time. */
+  | { type: "design-trashed"; designId: string }
+  /** The injected trash write found no live row to move. */
+  | { type: "trash-failed"; designId: string }
   | { type: "app-backgrounded"; now: number }
   | { type: "visit-closed"; now: number };
 
@@ -166,6 +180,7 @@ const TIMED_GESTURES = [
   "material-use-panel-fact",
   "row-opened",
   "tab-changed",
+  "trash-pressed",
   "app-backgrounded",
   "visit-closed",
 ] as const satisfies readonly Extract<EditDesignEvent, { now: number }>["type"][];
@@ -179,6 +194,9 @@ type Clockless<Event> = Event extends { type: TimedGestureType } ? Omit<Event, "
 export type EditDesignGesture = Clockless<EditDesignEvent>;
 
 const TIMED = new Set<string>(TIMED_GESTURES);
+
+/** The one sentence a trash press that found no live row leaves on Edit. */
+const TRASH_FAILED_MESSAGE = "This design could not be removed.";
 
 /**
  * The visit's one clock: the gesture the screen sends becomes the event the
@@ -197,8 +215,11 @@ export function stampedEvent(gesture: EditDesignGesture, now: number): EditDesig
  * flush owes — fields and Material uses together — so the visit names what the
  * owner changed, not which record function to call. `record-visit` is separate
  * because leaving the app flushes a draft but records nothing, while a close
- * does both. The runner makes one write call per effect and dispatches the
- * outcome back as events; the screen calls no record module itself.
+ * does both. `trash-design` is the route-injected write that moves the Design
+ * to Trash; it follows the flush's stored answer and, when it stores, asks the
+ * screen to dismiss to the Library. The runner makes one call per effect and
+ * dispatches the outcome back as events; the screen calls no record module
+ * itself.
  */
 export type EditDesignEffect =
   | {
@@ -216,7 +237,14 @@ export type EditDesignEffect =
       /** The uses before and after the visit; History decides whether they differ. */
       materialUses: MaterialUsesPair;
       now: number;
-    };
+    }
+  | {
+      type: "trash-design";
+      designId: string;
+      /** The time the Owner pressed Move to trash, which becomes the deleted time. */
+      now: number;
+    }
+  | { type: "dismiss-to-library" };
 
 export type EditDesignResult = {
   state: EditDesignState;
@@ -278,7 +306,8 @@ function refusalEvents(
 /**
  * The one place a write's answer becomes the events the visit handles. Each
  * declared change gets one event, in declared order, and the answer ends with
- * one `write-settled` — the only event that decrements the close's debt. A
+ * one `write-settled` carrying whether it stored — the only event that
+ * decrements the close's debt or lets a trash press follow its flush. A
  * refusal names only what it refused; a missing Design row ends the visit.
  * The runner calls this once per write and dispatches whatever comes back.
  */
@@ -289,7 +318,11 @@ export function writeOutcome(attempt: WriteAttempt): EditDesignEvent[] {
   // nothing left to record against, so no write can settle it.
   if (result.kind === "design-missing") return [{ type: "design-missing", designId }];
 
-  const settled: EditDesignEvent = { type: "write-settled", designId };
+  const settled: EditDesignEvent = {
+    type: "write-settled",
+    designId,
+    stored: result.kind === "stored",
+  };
 
   if (result.kind === "refused") return [...refusalEvents(changes, result, now), settled];
 
@@ -345,6 +378,8 @@ export function createInitialEditDesignState(designId: string): EditDesignState 
     materialUsePanel: null,
     tab: DESIGN_SECTIONS[0].tab,
     error: null,
+    trashing: null,
+    trashError: null,
     closing: null,
   };
 }
@@ -457,6 +492,11 @@ function writeEffect(
   now: number,
 ): EditDesignEffect {
   return { type: "write-design", designId: state.designId, changes, now };
+}
+
+/** The one effect that asks the route-injected write to move the Design to Trash. */
+function trashEffect(state: EditDesignState, now: number): EditDesignEffect {
+  return { type: "trash-design", designId: state.designId, now };
 }
 
 /** The Material use change an open editor still owes, if any. */
@@ -990,6 +1030,40 @@ export function editDesignReducer(
     }
     case "row-closed":
       return only({ ...state, editing: null });
+    case "trash-pressed": {
+      // One press removes the Design, but not before the drafts this visit
+      // still owes are written: the row keeps them when it is restored.
+      if (!state.isSeeded || state.closing || state.trashing) return only(state);
+
+      const flushed = flush(state, event.now, { writesDrafts: true, records: false });
+      const next: EditDesignState = {
+        ...flushed.state,
+        trashing: { at: event.now },
+        trashError: null,
+      };
+
+      // With nothing to flush the trash is the whole press; otherwise it waits
+      // for the flush's stored answer in `write-settled`.
+      return flushed.effects.length === 0
+        ? { state: next, effects: [trashEffect(next, event.now)] }
+        : { state: next, effects: flushed.effects };
+    }
+    case "design-trashed":
+      if (event.designId !== state.designId || !state.trashing) return only(state);
+
+      // The removal is stored, so the Owner lands where the Design came from.
+      return {
+        state: { ...state, trashing: null, trashError: null },
+        effects: [{ type: "dismiss-to-library" }],
+      };
+    case "trash-failed":
+      if (event.designId !== state.designId || !state.trashing) return only(state);
+
+      return only({
+        ...state,
+        trashing: null,
+        trashError: TRASH_FAILED_MESSAGE,
+      });
     case "drafts-written":
       // The row the write stored becomes the visit's record, and the drafts it
       // wrote follow it so a trimmed name shows as it was stored. The write is
@@ -1019,13 +1093,31 @@ export function editDesignReducer(
       // visit's own row being gone ends it.
       if (event.designId !== state.designId) return only(state);
 
+      // A flush that found no row leaves nothing to trash, so the press fails
+      // on Edit with the same sentence a failed trash says.
+      if (state.trashing) {
+        return only({ ...state, trashing: null, trashError: TRASH_FAILED_MESSAGE });
+      }
+
       return settledWithoutRow(state);
-    case "write-settled":
+    case "write-settled": {
       // One write reports back, whether it stored, refused, or missed a use.
       // Only this event decrements the close's debt and records the visit.
       if (event.designId !== state.designId) return only(state);
 
+      const trashing = state.trashing;
+
+      // A trash press waits for the flush it owes: only a stored flush lets
+      // the trash write follow, and a refused one leaves its refusal on Edit.
+      // The press stays marked until the trash write itself answers.
+      if (trashing) {
+        if (!event.stored) return only({ ...state, trashing: null });
+
+        return { state, effects: [trashEffect(state, trashing.at)] };
+      }
+
       return settled(state);
+    }
     case "app-backgrounded":
       // Leaving the foreground flushes a draft; only a close records the visit.
       return state.closing
