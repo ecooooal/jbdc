@@ -124,6 +124,9 @@ The domain glossary owns Library and Rejected; these are the code's names for ho
 **the search sheet**:
 The sheet the Library's Search action opens on the shared wrapper, titled `Search`, with one focused field holding the submitted query. Return, or the footer's `Search`, trims the draft into the filter and closes the sheet; an empty submit clears the query. A dismiss leaves the submitted query unchanged and drops the draft.
 
+**the filter sheet**:
+The sheet the Library's Filter action opens on the shared wrapper, titled `Filter`, with three scrolling sections — Status, Collection, Material — each a hairline box of multi-select rows that apply live and take the chosen fill. Status offers all five; Collection and Material read the live lists. `Clear filters` resets the three facets and keeps the query, and `Done` closes.
+
 **the filter pill**:
 The chip under the Library's header that names one active facet or counts several: `Status · Rejected`, `Status · 3`, and the same for Collection and Material. It appears only when its facet differs from that facet's default, so the four active Statuses show no pill. One value is named; several are counted. Its X resets that facet — Status returns to the four active Statuses, and Collection and Material clear — and pressing its body opens the filter sheet. Pills are derived from the filter, never stored, and they wrap at large text.
 

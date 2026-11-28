@@ -5,6 +5,7 @@ import { DEFAULT_LIBRARY_FILTER, type LibraryFilter } from "../lib/filter";
 import {
   createInitialLibraryScreenState,
   libraryEmptyState,
+  libraryNoMatchAction,
   libraryPills,
   libraryScreenReducer,
   type LibraryPillNames,
@@ -384,5 +385,26 @@ describe("the empty state", () => {
         catalogHasDesigns: true,
       }),
     ).toBeNull();
+  });
+
+  test("the no-match action names what it clears", () => {
+    expect(libraryNoMatchAction(filter({ text: "silk" }))).toBe("Clear search");
+    expect(libraryNoMatchAction(filter({ statuses: ["rejected"] }))).toBe("Clear filters");
+    expect(libraryNoMatchAction(filter({ text: "silk", materialIds: [SILK] }))).toBe(
+      "Clear filters and search",
+    );
+  });
+
+  test("the no-match action returns the default filter and drops the draft", () => {
+    const tester = library(
+      { type: "search-pressed" },
+      { type: "query-changed", text: "silk" },
+      { type: "query-submitted" },
+      { type: "collection-toggled", collectionId: SPRING },
+      { type: "no-match-action-pressed" },
+    );
+
+    expect(tester.getState().filter).toEqual(DEFAULT_LIBRARY_FILTER);
+    expect(tester.getState().queryDraft).toBe("");
   });
 });

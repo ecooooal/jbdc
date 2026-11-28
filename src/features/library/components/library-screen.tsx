@@ -27,14 +27,18 @@ import {
 } from "../lib/grouping";
 import {
   createInitialLibraryScreenState,
+  libraryEmptyState,
+  libraryNoMatchAction,
   libraryPills,
   libraryScreenReducer,
   PRESS_HIGHLIGHT_HOLD_MS,
+  type LibraryEmptyState,
   type LibraryScreenEffect,
   type LibraryScreenEvent,
 } from "../lib/library-screen-reducer";
 import type { LibraryDesign } from "../lib/query";
 import { useLibraryDesigns } from "../lib/use-library-designs";
+import { FilterSheet } from "./filter-sheet";
 import { GroupControl } from "./group-control";
 import { LibraryCard } from "./library-card";
 import { FAB_SCROLL_CLEARANCE, LibraryFab } from "./library-fab";
@@ -145,22 +149,63 @@ function DesignGrid<T extends LibraryDesign>({
   );
 }
 
-/** The active Library's empty state: the way to add the first Design. */
-function LibraryEmptyState() {
+/** The quiet copy each empty result carries. */
+const EMPTY_STATE_COPY: Record<LibraryEmptyState, { title: string; body: string }> = {
+  "empty-library": {
+    title: "The library is empty",
+    body: "Designs you add will appear here.",
+  },
+  "no-active": {
+    title: "No active designs",
+    body: "Rejected designs are hidden.",
+  },
+  "no-match": {
+    title: "No designs match",
+    body: "Try a different search or filter.",
+  },
+};
+
+/**
+ * The Library's empty state: one quiet line, its support, and the one action
+ * that result offers — add the first Design, reveal every Status, or clear what
+ * narrowed the result. The FAB keeps its corner above this.
+ */
+function LibraryEmptyView({
+  state,
+  noMatchAction,
+  onCreate,
+  onShowAllStatuses,
+  onClearNoMatch,
+}: {
+  state: LibraryEmptyState;
+  noMatchAction: string;
+  onCreate: () => void;
+  onShowAllStatuses: () => void;
+  onClearNoMatch: () => void;
+}) {
+  const copy = EMPTY_STATE_COPY[state];
+  const action =
+    state === "empty-library"
+      ? { label: "Create a design", onPress: onCreate, withIcon: true }
+      : state === "no-active"
+        ? { label: "Show all statuses", onPress: onShowAllStatuses, withIcon: false }
+        : { label: noMatchAction, onPress: onClearNoMatch, withIcon: false };
+
   return (
     <View
+      testID={`library-empty-${state}`}
       className="flex-1 items-center justify-center gap-5 pb-16"
       style={{ paddingHorizontal: LIBRARY_SIDE_PADDING }}
     >
       <View className="items-center gap-2">
-        <Text variant="h4">The library is empty</Text>
+        <Text variant="h4">{copy.title}</Text>
         <Text variant="muted" className="text-center">
-          Designs you add will appear here.
+          {copy.body}
         </Text>
       </View>
-      <Button onPress={() => router.push("/designs/new")}>
-        <Icon as={Plus} />
-        <Text>Create a design</Text>
+      <Button onPress={action.onPress}>
+        {action.withIcon ? <Icon as={Plus} /> : null}
+        <Text>{action.label}</Text>
       </Button>
     </View>
   );
@@ -250,7 +295,13 @@ export function LibraryScreen() {
 
   const library = useLibraryDesigns(state.filter);
   const arrangement = groupLibraryDesigns(library.designs, grouping);
-  const isEmpty = library.status === "ready" && library.designs.length === 0;
+  const emptyState =
+    library.status === "ready"
+      ? libraryEmptyState(state.filter, {
+          designCount: library.designs.length,
+          catalogHasDesigns: library.catalogHasDesigns,
+        })
+      : null;
 
   // The pills name their values from the live lists, so a renamed Collection or
   // Material reads back correctly without the filter storing anything but ids.
@@ -320,15 +371,21 @@ export function LibraryScreen() {
 
         {library.status === "loading" ? null : (
           <Animated.View
-            // A different grouping, a different density, or the first (or
-            // last) Design replaces the whole body, so it arrives with the
-            // world's quiet fade instead of cutting between two arrangements.
-            key={`${density}:${grouping}:${isEmpty}`}
+            // A different grouping, a different density, or a different empty
+            // result replaces the whole body, so it arrives with the world's
+            // quiet fade instead of cutting between two arrangements.
+            key={`${density}:${grouping}:${emptyState ?? "filled"}`}
             entering={QUIET_ARRIVAL}
             className="flex-1"
           >
-            {isEmpty ? (
-              <LibraryEmptyState />
+            {emptyState !== null ? (
+              <LibraryEmptyView
+                state={emptyState}
+                noMatchAction={libraryNoMatchAction(state.filter)}
+                onCreate={() => router.push("/designs/new")}
+                onShowAllStatuses={() => dispatch({ type: "all-statuses-shown" })}
+                onClearNoMatch={() => dispatch({ type: "no-match-action-pressed" })}
+              />
             ) : density === 1 ? (
               <SingleView
                 designs={orderedLibraryDesigns(arrangement)}
@@ -362,6 +419,13 @@ export function LibraryScreen() {
       <LibraryFab bottom={fabBottom} onAdd={() => router.push("/designs/new")} />
 
       <SearchSheet open={state.sheet === "search"} draft={state.queryDraft} send={dispatch} />
+      <FilterSheet
+        open={state.sheet === "filter"}
+        filter={state.filter}
+        collections={taxonomy.collections}
+        materials={materials.materials}
+        send={dispatch}
+      />
     </SafeAreaView>
   );
 }

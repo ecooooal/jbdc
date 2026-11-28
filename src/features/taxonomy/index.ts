@@ -11,4 +11,4 @@ export {
   readTaxonomyNamesFrom,
   taxonomyLabel,
 } from "./lib/records";
-export type { TaxonomyNames } from "./lib/records";
+export type { Collection, TaxonomyNames } from "./lib/records";

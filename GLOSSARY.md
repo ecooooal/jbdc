@@ -103,7 +103,7 @@ Every design the owner has ever documented, in any status, including rejected an
 _Avoid_: archive, vault, library, database
 
 **Library**:
-The screen showing the designs the owner is actively working on. A view over the catalog, not a separate store.
+The screen for browsing the catalog, filtered and grouped, opening on the designs the owner is actively working on. A view over the catalog, not a separate store.
 _Avoid_: gallery, home, dashboard
 
 ## Operations

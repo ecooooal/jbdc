@@ -276,6 +276,7 @@ Don't:
 - Don't add a second pure white or a black fill to the paper world; Warm Paper is its one white.
 Do:
 - Do resolve every color through the slot table in Colors — wood is `primary`, sage is `secondary`, Kraft is `muted`/`accent`.
+- Do read the Library's active filter back as one wrapping row of pills under the control band — one value named, several counted; the default four Statuses show none.
 - (+8 more)
 Map: src/global.css
 Map: docs/design-token.md

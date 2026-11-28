@@ -45,6 +45,7 @@ export type LibraryScreenEvent =
   | { type: "collection-toggled"; collectionId: string }
   | { type: "material-toggled"; materialId: string }
   | { type: "filters-cleared" }
+  | { type: "no-match-action-pressed" }
   | { type: "all-statuses-shown" }
   | { type: "pill-pressed"; facet: LibraryPillFacet }
   | { type: "facet-pill-cleared"; facet: LibraryFacet };
@@ -210,6 +211,12 @@ export function libraryScreenReducer(
         effects: [],
       };
 
+    case "no-match-action-pressed":
+      return {
+        state: { ...state, filter: DEFAULT_LIBRARY_FILTER, queryDraft: "" },
+        effects: [],
+      };
+
     case "all-statuses-shown":
       return {
         state: {
@@ -327,6 +334,22 @@ export type LibraryReadSummary = {
   designCount: number;
   catalogHasDesigns: boolean;
 };
+
+/**
+ * The one action a no-match result offers, named by what it clears: the query
+ * alone, the facets alone, or both.
+ */
+export function libraryNoMatchAction(filter: LibraryFilter): string {
+  const hasText = filter.text.length > 0;
+  const facetsAreDefault =
+    sameStatuses(filter.statuses, DEFAULT_LIBRARY_FILTER.statuses) &&
+    filter.collectionIds.length === 0 &&
+    filter.materialIds.length === 0;
+
+  if (hasText && !facetsAreDefault) return "Clear filters and search";
+
+  return hasText ? "Clear search" : "Clear filters";
+}
 
 /**
  * Why the Library is empty: nothing in the catalog, the default filter hiding
