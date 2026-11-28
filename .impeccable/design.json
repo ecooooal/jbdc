@@ -157,7 +157,7 @@
       { "name": "overlay-enter", "value": "fade 200ms ease-out", "purpose": "Overlays, dialogs, and menus arriving; honors Reduce Motion." },
       { "name": "overlay-exit", "value": "fade 150ms ease-in", "purpose": "Overlays leaving; honors Reduce Motion." },
       { "name": "reveal", "value": "200ms linear", "purpose": "The stage row opening and closing beneath the journey tabs." },
-      { "name": "press", "value": "instant tonal shift; card 0.98 dip + 5% ink wash held 120ms", "purpose": "The press itself never animates; the held beat lets the Owner see it before the route opens. Edit's editable rows take the Kraft tint alone on the system press state, with no dip and no held timer." },
+      { "name": "press", "value": "instant tonal shift; card 0.98 dip + 5% ink wash held 120ms", "purpose": "The press itself never animates; the held beat lets the Owner see it before the route opens. Edit's editable rows take the Kraft tint alone on the system press state, with no dip and no held timer. A sheet's choice rows add a 0.98 dip to their tint, and the card closes on press-out." },
       { "name": "stage-tab-fill", "value": "180ms strong ease-out", "purpose": "The journey rail's Deep Wood fill travelling to the chosen stage tab; honors Reduce Motion." },
       { "name": "stage-tab-press", "value": "scale 0.96, 110ms", "purpose": "A stage tab's content dipping on press; the fill never moves; honors Reduce Motion." },
       { "name": "delete-swap", "value": "160ms cross-fade + width settle", "purpose": "The delete control's trash becoming the confirm word, inside the Quiet Turn budget; reduced motion resolves it on the spot." },

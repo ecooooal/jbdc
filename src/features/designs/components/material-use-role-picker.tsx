@@ -40,7 +40,7 @@ export function MaterialUseRolePicker({
             value={role}
             accessibilityLabel={label}
             className={cn(
-              "active:bg-accent flex min-h-11 flex-row items-center justify-between gap-3 px-4 py-3",
+              "active:bg-accent active:scale-[0.98] flex min-h-11 flex-row items-center justify-between gap-3 px-4 py-3",
               index > 0 && "border-border border-t",
             )}
           >

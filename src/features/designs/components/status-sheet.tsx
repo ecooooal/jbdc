@@ -20,9 +20,11 @@ const ONWARD_STATUSES = DESIGN_STATUSES.filter((status) => status !== "rejected"
 /**
  * One row of the sheet's hairline lists. Each row is the whole 44dp target, and
  * the chosen one takes the same Deep Wood fill the choice sheets give their
- * chosen option, with Unbleached Paper ink.
+ * chosen option, with Unbleached Paper ink. A press dips the row to 0.98 in
+ * place over its Kraft tint.
  */
-const ROW = "flex min-h-11 flex-row items-center justify-between gap-3 px-4 py-3";
+const ROW =
+  "active:scale-[0.98] flex min-h-11 flex-row items-center justify-between gap-3 px-4 py-3";
 const CHOSEN_ROW = "bg-selection active:bg-selection/90";
 
 /**

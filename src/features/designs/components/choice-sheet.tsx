@@ -25,6 +25,9 @@ type Entry = {
  * shared wrapper, one tone deeper than the sheet beneath, so the stack reads
  * without a second popover.
  *
+ * A row answers a press by dipping to 0.98 in place over the Kraft tint, the
+ * same press a Library card takes, so the list is felt as well as seen.
+ *
  * Opening dismisses the keyboard first. A Material picker sits beside a Colour
  * field that may already hold the keys, and a sheet that slides up under them
  * would push its own list off the card.
@@ -136,7 +139,7 @@ export function ChoiceSheet<T extends { id: string; name: string }>({
                     accessibilityState={{ selected: entry.chosen }}
                     onPress={entry.onPress}
                     className={cn(
-                      "flex min-h-11 flex-row items-center gap-3 px-4 py-3",
+                      "flex min-h-11 flex-row items-center gap-3 px-4 py-3 active:scale-[0.98]",
                       index > 0 && "border-border border-t",
                       entry.chosen ? "bg-selection active:bg-selection/90" : "active:bg-accent",
                     )}
