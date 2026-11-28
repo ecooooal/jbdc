@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
+import { ChevronLeft, Trash2 } from "lucide-react-native";
 import { useEffect, useRef } from "react";
 import { AppState, Keyboard, Pressable, View, type TextInputInstance } from "react-native";
 import Animated from "react-native-reanimated";
@@ -180,7 +180,26 @@ export function EditDesignScreen({
         <Text variant="h4" className="flex-1 leading-tight">
           Edit design
         </Text>
+        {state.isSeeded ? (
+          <Button
+            size="icon"
+            variant="ghost"
+            accessibilityLabel="Move to trash"
+            accessibilityHint="Moves this design to Trash"
+            className="h-12 w-12 sm:h-12 sm:w-12"
+            hitSlop={4}
+            onPress={() => send({ type: "trash-pressed" })}
+          >
+            <Icon as={Trash2} />
+          </Button>
+        ) : null}
       </View>
+
+      {state.trashError ? (
+        <Text accessibilityRole="alert" className="text-destructive px-6 pt-2 text-sm">
+          {state.trashError}
+        </Text>
+      ) : null}
 
       {readError ? (
         <View className="px-6 pt-4">
