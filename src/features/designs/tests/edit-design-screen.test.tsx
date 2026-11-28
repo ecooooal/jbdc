@@ -102,7 +102,7 @@ describe("edit hero", () => {
     await renderEdit(design.id);
 
     expect(screen.getByText("Concept")).toBeTruthy();
-    expect(screen.getByText("Knitwear · Spring 2027")).toBeTruthy();
+    expect(screen.getByText("Knitwear · Spring 2027 (2027)")).toBeTruthy();
   });
 
   test("the edit screen holds no image block", async () => {
