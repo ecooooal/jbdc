@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useDatabase } from "@/features/database/react";
 import { useImageStore } from "@/features/images/react";
 import { useReducerRunner } from "@/shared/hooks/use-reducer-runner";
-import { purgeDesign } from "./records";
+import { purgeDesign, restoreDesign } from "./records";
 import {
   createInitialTrashScreenState,
   trashScreenReducer,
@@ -12,11 +12,11 @@ import {
 } from "./trash-screen-reducer";
 
 /**
- * Runs the Trash screen's reducer and the one write it asks for. The purge is
- * synchronous and silent: the live read observes the row leave, so the
- * question closes first and the row disappears without an outcome to fold. A
- * surface rendered without an Image store cannot release the Design's files,
- * so it skips the purge rather than orphaning them.
+ * Runs the Trash screen's reducer and the writes it asks for. Both writes are
+ * synchronous and silent: the live read observes the row leave, so the question
+ * closes first and the row disappears without an outcome to fold. A surface
+ * rendered without an Image store leaves the Design's files in the store, like
+ * a release the store refused, rather than blocking the purge.
  */
 export function useTrashScreen(): readonly [TrashScreenState, (event: TrashScreenEvent) => void] {
   const database = useDatabase();
@@ -24,9 +24,15 @@ export function useTrashScreen(): readonly [TrashScreenState, (event: TrashScree
 
   const perform = useCallback(
     (effect: TrashScreenEffect) => {
-      if (!store) return;
+      switch (effect.type) {
+        case "restore-design":
+          restoreDesign(database, effect.designId);
+          return;
 
-      purgeDesign(database, effect.designId, store);
+        case "purge-design":
+          purgeDesign(database, effect.designId, store);
+          return;
+      }
     },
     [database, store],
   );

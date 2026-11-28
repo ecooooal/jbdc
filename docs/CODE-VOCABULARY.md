@@ -30,7 +30,7 @@ The one hook, `useReducerRunner` at `src/shared/hooks/use-reducer-runner.ts`, be
 ## The Trash screen
 
 **the Trash screen**:
-`src/features/trash/react`: the destination behind the Library's gear menu that lists removed Designs, newest removal first, each row carrying the Design's name, its Category and Collection as one mono line, and `Trashed Nov 23` in mono-small. Its one write, Restore, clears the Design's deleted time and moves its updated time, so the Design returns to the top of the Library; it writes no Event, and the live read removes the row. The screen has no Cover, density, grouping, search, count, FAB, or bulk action, and no toast announces a restore.
+`src/features/trash/react`: the destination behind the Library's gear menu that lists removed Designs, newest removal first, each row carrying the Design's name, its Category and Collection as one mono line, and `Trashed Nov 23` in mono-small. Its two writes are Restore and the purge question's purge. Restore clears the Design's deleted time and moves its updated time, so the Design returns to the top of the Library; it writes no Event, and the live read removes the row. The screen has no Cover, density, grouping, search, count, FAB, or bulk action, and no toast announces a restore.
 
 **the trash row**:
 One removed Design on the Trash screen: its name in the title voice, the names of the Category and Collection it kept joined by a middle dot in the mono voice, and the day it was trashed in mono-small. It is a plain hairline-separated row, not a card; its trailing controls are `Restore` and a trash control labelled `Delete permanently`.

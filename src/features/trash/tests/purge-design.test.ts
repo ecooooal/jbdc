@@ -255,4 +255,12 @@ describe("purging a trashed Design", () => {
     expect(getDesignDetail(database, design.id)).toBeNull();
     expect(storedFiles()).toHaveLength(1);
   });
+
+  test("a missing store still purges and leaks the file", async () => {
+    const design = await trashedDesignWithRecords();
+
+    expect(purgeDesign(database, design.id, null)).toEqual({ kind: "purged" });
+    expect(getDesignDetail(database, design.id)).toBeNull();
+    expect(storedFiles()).toHaveLength(1);
+  });
 });

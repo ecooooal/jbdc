@@ -11,6 +11,9 @@ const DRESS = "design-linen-dress";
 /** The one effect a confirmed purge declares. */
 const PURGE_COAT = { type: "purge-design", designId: COAT } as const;
 
+/** The one effect a Restore declares. */
+const RESTORE_COAT = { type: "restore-design", designId: COAT } as const;
+
 function ask(designId: string): TrashScreenState {
   return trashScreenReducer(createInitialTrashScreenState(), {
     type: "delete-requested",
@@ -74,5 +77,16 @@ describe("the Trash screen's purge question", () => {
     tester.send({ type: "delete-confirmed" });
 
     expect(tester.getEffects()).toEqual([PURGE_COAT]);
+  });
+});
+
+describe("the Trash screen's Restore", () => {
+  test("one press declares the one restore and changes no state", () => {
+    const tester = createReducerTester(trashScreenReducer, createInitialTrashScreenState());
+
+    tester.send({ type: "restore-requested", designId: COAT });
+
+    expect(tester.getState()).toEqual({ confirming: null });
+    expect(tester.getEffects()).toEqual([RESTORE_COAT]);
   });
 });

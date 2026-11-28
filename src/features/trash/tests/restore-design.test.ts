@@ -29,9 +29,12 @@ describe("restoring a Design", () => {
     trashDesign(database, design.id, 50);
 
     expect(restoreDesign(database, design.id, 70)).toMatchObject({
-      id: design.id,
-      deletedAt: null,
-      updatedAt: 70,
+      kind: "stored",
+      design: {
+        id: design.id,
+        deletedAt: null,
+        updatedAt: 70,
+      },
     });
     expect(storedDesign(design.id)).toMatchObject({ deletedAt: null, updatedAt: 70 });
   });
@@ -71,11 +74,11 @@ describe("restoring a Design", () => {
     );
   });
 
-  test("answers null for an unknown Design or one that is not in Trash", () => {
+  test("answers design-missing for an unknown Design or one that is not in Trash", () => {
     const live = createDesign(database, { name: "Wool coat" }, 10);
 
-    expect(restoreDesign(database, "design-gone", 70)).toBeNull();
-    expect(restoreDesign(database, live.id, 70)).toBeNull();
+    expect(restoreDesign(database, "design-gone", 70)).toEqual({ kind: "design-missing" });
+    expect(restoreDesign(database, live.id, 70)).toEqual({ kind: "design-missing" });
     expect(storedDesign(live.id)).toMatchObject({ deletedAt: null, updatedAt: 10 });
   });
 });

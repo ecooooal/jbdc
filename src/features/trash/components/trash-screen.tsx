@@ -2,13 +2,12 @@ import { router } from "expo-router";
 import { ChevronLeft, Trash2 } from "lucide-react-native";
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useDatabase } from "@/features/database/react";
 import { Sheet, SheetBody, SheetFooter } from "@/shared/components/sheet";
 import { SheetHeader } from "@/shared/components/sheet-header";
 import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";
 import { Text } from "@/shared/components/ui/text";
-import { restoreDesign, type TrashedDesign } from "../lib/records";
+import type { TrashedDesign } from "../lib/records";
 import { formatTrashedDate } from "../lib/trash-date";
 import { useTrashScreen } from "../lib/use-trash-screen";
 import { useTrashedDesigns } from "../lib/use-trashed-designs";
@@ -99,7 +98,6 @@ function TrashEmpty({ onViewLibrary }: { onViewLibrary: () => void }) {
  * action here, and no toast announces either write.
  */
 export function TrashScreen() {
-  const database = useDatabase();
   const { designs, error, status } = useTrashedDesigns();
   const [state, send] = useTrashScreen();
 
@@ -135,7 +133,7 @@ export function TrashScreen() {
               <TrashRow
                 key={row.id}
                 row={row}
-                onRestore={(designId) => restoreDesign(database, designId)}
+                onRestore={(designId) => send({ type: "restore-requested", designId })}
                 onDelete={(designId) => send({ type: "delete-requested", designId })}
               />
             ))}

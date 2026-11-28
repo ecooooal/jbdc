@@ -206,8 +206,14 @@ function references(db: DatabaseHandle, file: ImageFile): number {
  * Deletes a stored file only when no image row, on any Design, still holds it.
  * The row write is the truth: a store that cannot delete the file leaves it
  * behind, which is the store's problem, so no release can make the write fail.
+ * The purge uses the same rule after its transaction, so a file shared with
+ * another Design survives.
  */
-function releaseIfUnreferenced(db: DatabaseHandle, store: ImageStore, file: ImageFile): void {
+export function releaseIfUnreferenced(
+  db: DatabaseHandle,
+  store: ImageStore,
+  file: ImageFile,
+): void {
   if (references(db, file) !== 0) return;
 
   try {

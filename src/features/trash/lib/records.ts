@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
 import {
   categories,
   collections,
@@ -12,7 +12,7 @@ import {
   type LiveReadDeclaration,
 } from "@/features/database";
 import { getDesign, type Design } from "@/features/designs";
-import type { ImageStore } from "@/features/images";
+import { releaseIfUnreferenced, type ImageFile, type ImageStore } from "@/features/images";
 import { readTaxonomyNames, taxonomyLabel } from "@/features/taxonomy";
 
 /**
@@ -36,24 +36,28 @@ export function trashDesign(
   return { ...design, deletedAt: now };
 }
 
+/** What one restore answered: the Design it stored, or a row it could not find. */
+export type RestoreDesignResult = { kind: "stored"; design: Design } | { kind: "design-missing" };
+
 /**
  * Returns one Design from Trash: it clears the deleted time and moves the
  * updated time, so the Design returns to the top of the Library. It writes no
  * Event and touches nothing else, so the Design keeps its History and images.
- * A row that is unknown or not in Trash is not a restore, so it answers null.
+ * A row that is unknown or not in Trash is not a restore, so it answers
+ * `design-missing`.
  */
 export function restoreDesign(
   database: Database,
   designId: string,
   now: number = Date.now(),
-): Design | null {
+): RestoreDesignResult {
   const trashed = database.db
     .select({ id: designs.id })
     .from(designs)
     .where(and(eq(designs.id, designId), isNotNull(designs.deletedAt)))
     .get();
 
-  if (!trashed) return null;
+  if (!trashed) return { kind: "design-missing" };
 
   database.db
     .update(designs)
@@ -61,7 +65,11 @@ export function restoreDesign(
     .where(eq(designs.id, designId))
     .run();
 
-  return getDesign(database, designId);
+  const design = getDesign(database, designId);
+
+  if (!design) return { kind: "design-missing" };
+
+  return { kind: "stored", design };
 }
 
 /** One removed Design as the Trash screen reads it: its name and taxonomy. */
@@ -131,46 +139,14 @@ export const trashedDesignsRead: LiveReadDeclaration<TrashRows> = declareLiveRea
 /** What permanently deleting one Design answered. */
 export type PurgeResult = { kind: "purged" } | { kind: "design-missing" } | { kind: "not-trashed" };
 
-/** One stored image file's key: the bytes' hash and the file's extension. */
-type StoredFile = {
-  contentHash: string;
-  extension: string;
-};
-
-/** Whether any Image row in the catalog still holds one stored file. */
-function fileIsReferenced(db: DatabaseHandle, file: StoredFile): boolean {
-  return (
-    (db
-      .select({ count: count() })
-      .from(images)
-      .where(and(eq(images.contentHash, file.contentHash), eq(images.extension, file.extension)))
-      .get()?.count ?? 0) > 0
-  );
-}
-
-/**
- * Releases a stored file only when no Image row, on any Design, still holds it.
- * The row write is the truth: a store that cannot delete the file leaves it
- * behind, which is the store's problem, so no release can make the purge fail.
- */
-function releaseIfUnreferenced(db: DatabaseHandle, store: ImageStore, file: StoredFile): void {
-  if (fileIsReferenced(db, file)) return;
-
-  try {
-    store.remove(file);
-  } catch {
-    // An unreleased file leaks; it never turns a purge into a failure.
-  }
-}
-
 /** The distinct stored files one Design's Images hold, read before the purge. */
-function filesOf(db: DatabaseHandle, designId: string): StoredFile[] {
+function filesOf(db: DatabaseHandle, designId: string): ImageFile[] {
   const rows = db
     .select({ contentHash: images.contentHash, extension: images.extension })
     .from(images)
     .where(eq(images.designId, designId))
     .all();
-  const unique = new Map<string, StoredFile>();
+  const unique = new Map<string, ImageFile>();
 
   for (const row of rows) unique.set(`${row.contentHash}.${row.extension}`, row);
 
@@ -183,11 +159,15 @@ function filesOf(db: DatabaseHandle, designId: string): StoredFile[] {
  * then the Design row itself. The image files are collected before that
  * transaction and released after it commits, each only when no remaining Image
  * row holds the same hash and extension, so a file shared with another Design
- * survives. It writes no Event, and a store that cannot release a file leaks
- * it without failing the purge. A Design that is not in Trash is refused; an
- * unknown one has nothing to delete.
+ * survives. It writes no Event, and a store that is missing or cannot release
+ * a file leaks the file without failing the purge. A Design that is not in
+ * Trash is refused; an unknown one has nothing to delete.
  */
-export function purgeDesign(database: Database, designId: string, store: ImageStore): PurgeResult {
+export function purgeDesign(
+  database: Database,
+  designId: string,
+  store: ImageStore | null,
+): PurgeResult {
   const design = database.db
     .select({ id: designs.id, deletedAt: designs.deletedAt })
     .from(designs)
@@ -206,7 +186,9 @@ export function purgeDesign(database: Database, designId: string, store: ImageSt
     tx.delete(designs).where(eq(designs.id, designId)).run();
   });
 
-  for (const file of files) releaseIfUnreferenced(database.db, store, file);
+  if (store) {
+    for (const file of files) releaseIfUnreferenced(database.db, store, file);
+  }
 
   return { kind: "purged" };
 }
