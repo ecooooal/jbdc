@@ -159,7 +159,7 @@ a list you read is not an answer. Call the Skill tool with `tdd` at the ticket's
 
 Overrides, which win over the skill text:
 
-- Stop after the last step commit and a green `pnpm check`. Your brief is the exception `implement` names: the orchestrator owns review and repair, and runs `code-review` itself. Do not run it, and do not dispatch a repair.
+- Stop after the last step commit and a green `pnpm check`. Your brief is the exception `implement` names: review and repair stay with the caller, which runs `code-review` itself. Do not run it, and do not dispatch a repair.
 - Never run a criterion the ticket marks verifiable in the app, and never touch the device, emulator, `adb`, Metro,
   or the installed build. Report each app criterion as `device-pending`; the user runs the build before closing the
   ticket. Repo-verifiable criteria are yours.

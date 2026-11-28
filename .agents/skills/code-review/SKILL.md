@@ -10,6 +10,8 @@ Two-axis review of the diff between `HEAD` and a fixed point the user supplies:
 
 Both axes run as **parallel sub-agents** so they don't pollute each other's context, then this skill aggregates their findings. Start every sub-agent with a fresh context window.
 
+The skill judges; it does not edit. A finding is closed by `dispatch-repair`, and the delta comes back here.
+
 The issue tracker should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
 
 ## Process
@@ -32,6 +34,8 @@ Look for the originating spec, in this order:
 2. A path the user passed as an argument.
 3. A spec file under `docs/`, `specs/`, or `.scratch/` matching the branch name or feature.
 4. If nothing is found, ask the user where the spec is. If they say there isn't one, the **Spec** sub-agent will skip and report "no spec available".
+
+When the ticket carries a `## Parent`, fetch the parent too and read its `## Implementation Decisions`. Those decisions are spec beside the ticket: the implementer was given the same input, and the Spec axis checks the same contract. A decision no criterion repeats is still a requirement.
 
 ### 3. Identify the standards sources
 
@@ -77,7 +81,7 @@ Issue both sub-agent calls together, in the foreground, and aggregate the report
 
 If the spec is missing, skip the Spec sub-agent and note this in the final report.
 
-### 5. Aggregate
+### 5. Aggregate, then close the findings
 
 Present the two reports under `## Standards` and `## Spec` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings, because the two axes are deliberately separate (see _Why two axes_).
 
@@ -87,11 +91,18 @@ State the reviewed SHA (`git rev-parse HEAD`) in the aggregate, so step 6 has th
 
 Open the aggregate with the range the review covered, so a wrong fixed point is visible rather than silent: `Range: <sha>..<HEAD> — <n> commits — #<refs>`. Use short SHAs, the count from `git rev-list --count <fixed-point>..HEAD`, and the distinct ticket refs found in the commit messages.
 
+Then take exactly one path:
+
+- **No `Fix` items** — write the one-line brief to `/tmp/opencode/repair-<n>.md` and post it anyway: `Reviewed at <sha> — no Fix items`. Then return. No dispatch, no delta. The comment is mandatory: it is the only record that the merge followed a review.
+- **`Fix` items** — call the Skill tool with "dispatch-repair". It owns the brief, the dispositions, the posting, and the dispatch. You own the judgement that produced them. Pass the model the caller named for this ticket, if any; otherwise `dispatch-repair` inherits the session's.
+
+The clean path posts the same way `dispatch-repair` does — `--body-file`, never `--body` — and, without tracker write access, keeps the file and returns its path.
+
 ### 6. Re-review only the delta
 
-After fixes, do not repeat both axes. Re-run only the axis (or axes) that reported a **hard** violation, against `git diff <reviewed-sha>..HEAD`, with the same spec/standards sources but a delta-sized brief. Cosmetic findings need no second review; the implementation agent checks those itself.
+After the repair returns, do not repeat both axes. Re-run only the axis (or axes) that reported a **hard** violation, against `git diff <reviewed-sha>..HEAD`, with the same spec/standards sources but a delta-sized brief. Cosmetic findings are `Skip`: not re-reviewed and not repaired.
 
-Two review rounds is the normal ceiling. A third round is a signal that the first review's brief was too vague, not that the diff needs more reviewers.
+Two review rounds is the normal ceiling. A third round is a signal that the first review's brief was too vague, not that the diff needs more reviewers. A still-broken Fix marks the ticket stalled: report it, do not dispatch a second repair.
 
 ## Why two axes
 

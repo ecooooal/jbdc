@@ -1,0 +1,3 @@
+interface:
+  display_name: "Dispatch Repair"
+  short_description: "Brief, post, and dispatch one repair"
