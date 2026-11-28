@@ -1,8 +1,14 @@
 import { eq } from "drizzle-orm";
-import { categories, collections, type Database, type LiveReadTable } from "@/features/database";
+import {
+  categories,
+  collections,
+  designs,
+  type Database,
+  type LiveReadTable,
+} from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
 import { expectLiveReadReruns } from "@/features/database/testing-live";
-import { createDesign, getDesignDetail } from "@/features/designs";
+import { changeStatus, createDesign, getDesignDetail } from "@/features/designs";
 import {
   createCategory,
   createCollection,
@@ -11,12 +17,15 @@ import {
   listCategories,
   TAXONOMY_NAME_MAX_LENGTH,
 } from "@/features/taxonomy";
+import { trashDesign } from "@/features/trash";
 import {
   COLLECTION_YEAR_MAX,
   COLLECTION_YEAR_MIN,
   deleteCategory,
   deleteCollection,
   listCollections,
+  readTaxonomyManagement,
+  taxonomyManagementRead,
   taxonomyRead,
 } from "../lib/records";
 
@@ -50,6 +59,31 @@ describe("the Taxonomy live read", () => {
 
     for (const [table, write] of writes) {
       await expectLiveReadReruns(taxonomyRead, table, database, write);
+    }
+  });
+});
+
+describe("the Taxonomy management live read", () => {
+  let database: ReturnType<typeof createTempDatabase>["database"];
+  let dispose: () => void;
+
+  beforeEach(() => {
+    ({ database, dispose } = createTempDatabase());
+  });
+
+  afterEach(() => {
+    dispose();
+  });
+
+  test("re-runs when a Design, a Category, or a Collection changes", async () => {
+    const writes = new Map<LiveReadTable, (db: Database) => void>([
+      [designs, (db) => createDesign(db, { name: "Silk slip dress" })],
+      [categories, (db) => createCategory(db, { name: "Knitwear" })],
+      [collections, (db) => createCollection(db, { name: "Spring", year: 2027 })],
+    ]);
+
+    for (const [table, write] of writes) {
+      await expectLiveReadReruns(taxonomyManagementRead, table, database, write);
     }
   });
 });
@@ -220,6 +254,94 @@ describe("removing a taxonomy entry", () => {
   test("removing an entry that is not there answers that it is missing", () => {
     expect(deleteCategory(database, "no-such-category", 1)).toEqual({ kind: "entry-missing" });
     expect(deleteCollection(database, "no-such-collection", 1)).toEqual({ kind: "entry-missing" });
+  });
+});
+
+describe("the taxonomy management read", () => {
+  let database: ReturnType<typeof createTempDatabase>["database"];
+  let dispose: () => void;
+
+  beforeEach(() => {
+    ({ database, dispose } = createTempDatabase());
+  });
+
+  afterEach(() => {
+    dispose();
+  });
+
+  function usageOf(kind: "category" | "collection", id: string): number | undefined {
+    const rows = readTaxonomyManagement(database);
+
+    return kind === "category"
+      ? rows.categories.find((row) => row.id === id)?.usage
+      : rows.collections.find((row) => row.id === id)?.usage;
+  }
+
+  test("lists live entries alphabetically with how many Designs use each", () => {
+    const dress = listCategories(database).find((category) => category.name === "Dress");
+    if (!dress) throw new Error("the Dress seed should be listed");
+    const knitwear = createCategory(database, { name: "Knitwear" });
+    const spring = createCollection(database, { name: "Spring", year: 2027 });
+
+    createDesign(database, {
+      name: "Silk slip dress",
+      categoryId: dress.id,
+      collectionId: spring.id,
+    });
+    createDesign(database, { name: "Wool dress", categoryId: dress.id });
+    createDesign(database, { name: "Ribbed top", categoryId: knitwear.id });
+
+    const rows = readTaxonomyManagement(database);
+
+    expect(rows.categories.map((category) => category.name)).toEqual([
+      "Blouse",
+      "Dress",
+      "Knitwear",
+      "Other",
+      "Outerwear",
+      "Pants",
+      "Skirt",
+      "Two-piece set",
+    ]);
+    expect(rows.categories.find((category) => category.id === dress.id)?.usage).toBe(2);
+    expect(rows.categories.find((category) => category.id === knitwear.id)?.usage).toBe(1);
+    expect(rows.categories.find((category) => category.name === "Skirt")?.usage).toBe(0);
+    expect(rows.collections).toEqual([{ id: spring.id, name: "Spring", year: 2027, usage: 1 }]);
+  });
+
+  test("does not count a trashed Design", () => {
+    const knitwear = createCategory(database, { name: "Knitwear" });
+    const design = createDesign(database, { name: "Ribbed top", categoryId: knitwear.id });
+
+    expect(usageOf("category", knitwear.id)).toBe(1);
+
+    trashDesign(database, design.id);
+
+    expect(usageOf("category", knitwear.id)).toBe(0);
+  });
+
+  test("counts a rejected Design", () => {
+    const knitwear = createCategory(database, { name: "Knitwear" });
+    const design = createDesign(database, { name: "Ribbed top", categoryId: knitwear.id });
+
+    changeStatus(database, design.id, {
+      status: "rejected",
+      reason: null,
+      potentialImprovements: null,
+    });
+
+    expect(usageOf("category", knitwear.id)).toBe(1);
+  });
+
+  test("counts a Collection's Designs the same way", () => {
+    const spring = createCollection(database, { name: "Spring", year: 2027 });
+    const design = createDesign(database, { name: "Silk slip dress", collectionId: spring.id });
+
+    expect(usageOf("collection", spring.id)).toBe(1);
+
+    trashDesign(database, design.id);
+
+    expect(usageOf("collection", spring.id)).toBe(0);
   });
 });
 

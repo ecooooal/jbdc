@@ -1,6 +1,6 @@
-import { asc, eq, isNull } from "drizzle-orm";
+import { and, asc, count, eq, isNull } from "drizzle-orm";
 import type { Database, DatabaseHandle } from "@/features/database";
-import { categories, collections, declareLiveRead } from "@/features/database";
+import { categories, collections, declareLiveRead, designs } from "@/features/database";
 
 /** A name is trimmed and must survive trimming; this is the only cap. */
 export const TAXONOMY_NAME_MAX_LENGTH = 120;
@@ -121,6 +121,78 @@ export const taxonomyRead = declareLiveRead<TaxonomyRows>({
     categories: categoriesQuery(database).all(),
     collections: collectionsQuery(database).all(),
   }),
+  empty: { categories: [], collections: [] },
+});
+
+/** A live Category with how many Designs use it. */
+export type CategoryWithUsage = {
+  id: string;
+  name: string;
+  usage: number;
+};
+
+/** A live Collection with its optional year and how many Designs use it. */
+export type CollectionWithUsage = {
+  id: string;
+  name: string;
+  year: number | null;
+  usage: number;
+};
+
+/** The management read's row shape: both live lists, each with its usage. */
+export type TaxonomyManagement = {
+  categories: CategoryWithUsage[];
+  collections: CollectionWithUsage[];
+};
+
+/**
+ * The Categories the management screen lists: live rows only, alphabetical,
+ * each counting the Designs that chose it in any Status while not in Trash. A
+ * removed Category is not a row; the Designs that still reference it keep the
+ * name through `readTaxonomyNames`.
+ */
+function categoriesWithUsageQuery(database: Database) {
+  return database.db
+    .select({ id: categories.id, name: categories.name, usage: count(designs.id) })
+    .from(categories)
+    .leftJoin(designs, and(eq(designs.categoryId, categories.id), isNull(designs.deletedAt)))
+    .where(isNull(categories.deletedAt))
+    .groupBy(categories.id)
+    .orderBy(asc(categories.name));
+}
+
+/** The management screen's Collections, under the same rules as its Categories. */
+function collectionsWithUsageQuery(database: Database) {
+  return database.db
+    .select({
+      id: collections.id,
+      name: collections.name,
+      year: collections.year,
+      usage: count(designs.id),
+    })
+    .from(collections)
+    .leftJoin(designs, and(eq(designs.collectionId, collections.id), isNull(designs.deletedAt)))
+    .where(isNull(collections.deletedAt))
+    .groupBy(collections.id)
+    .orderBy(asc(collections.name));
+}
+
+/** Runs the management read once. A screen uses the live hook instead. */
+export function readTaxonomyManagement(database: Database): TaxonomyManagement {
+  return {
+    categories: categoriesWithUsageQuery(database).all(),
+    collections: collectionsWithUsageQuery(database).all(),
+  };
+}
+
+/**
+ * The Taxonomy management read: both live lists with their counts. It watches
+ * `designs` as well as the two lists, because creating, trashing, restoring, or
+ * reclassifying a Design moves a count.
+ */
+export const taxonomyManagementRead = declareLiveRead<TaxonomyManagement>({
+  tables: [categories, collections, designs],
+  read: readTaxonomyManagement,
   empty: { categories: [], collections: [] },
 });
 
