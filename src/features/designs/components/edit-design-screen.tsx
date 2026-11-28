@@ -196,9 +196,9 @@ export function EditDesignScreen({
       </View>
 
       {state.trashError ? (
-        <Text accessibilityRole="alert" className="text-destructive px-6 pt-2 text-sm">
-          {state.trashError}
-        </Text>
+        <View className="px-6 pt-2">
+          <FieldError message={state.trashError} />
+        </View>
       ) : null}
 
       {readError ? (

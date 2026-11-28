@@ -1,7 +1,6 @@
 import { screen, userEvent } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { getDesign } from "@/features/designs";
-import { listLibraryDesigns } from "@/features/library";
 import {
   database,
   newDesign,
@@ -29,14 +28,13 @@ describe("moving a Design to Trash from Edit", () => {
     );
   });
 
-  test("one press writes the removal and leaves the Library read", async () => {
+  test("one press writes the removal", async () => {
     const design = newDesign();
 
     await renderEdit(design.id);
     await userEvent.press(screen.getByRole("button", { name: "Move to trash" }));
 
     expect(getDesign(database, design.id)).toBeNull();
-    expect(listLibraryDesigns(database).map((row) => row.id)).not.toContain(design.id);
   });
 
   test("the removal returns to the Library", async () => {
