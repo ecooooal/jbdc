@@ -251,6 +251,35 @@ describe("database migrations", () => {
     }
   });
 
+  test("a deleted seeded category stays deleted after a relaunch", () => {
+    const directory = mkdtempSync(join(tmpdir(), "jbdc-seed-delete-"));
+    const file = join(directory, "jbdc.db");
+
+    try {
+      const first = openTestDatabase(file);
+      const dress = first.db.select().from(categories).where(eq(categories.seedKey, "dress")).get();
+      if (!dress) throw new Error("the Dress seed should exist");
+
+      first.db.update(categories).set({ deletedAt: 123 }).where(eq(categories.id, dress.id)).run();
+      first.close();
+
+      // A relaunch: migrations and the seed run again on the same file. The seed
+      // guards on `seed_key` regardless of the deleted time, so it never
+      // re-inserts the row the Owner removed.
+      const second = openTestDatabase(file);
+      const seeded = second.db
+        .select()
+        .from(categories)
+        .where(eq(categories.seedKey, "dress"))
+        .get();
+      second.close();
+
+      expect(seeded?.deletedAt).toBe(123);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   const migrationsDirectory = join(__dirname, "..", "migrations");
   const migrationFolders = readdirSync(migrationsDirectory, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())

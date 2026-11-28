@@ -1,6 +1,8 @@
+import { eq } from "drizzle-orm";
 import { categories, collections, type Database, type LiveReadTable } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
 import { expectLiveReadReruns } from "@/features/database/testing-live";
+import { createDesign, getDesignDetail } from "@/features/designs";
 import {
   createCategory,
   createCollection,
@@ -12,6 +14,8 @@ import {
 import {
   COLLECTION_YEAR_MAX,
   COLLECTION_YEAR_MIN,
+  deleteCategory,
+  deleteCollection,
   listCollections,
   taxonomyRead,
 } from "../lib/records";
@@ -157,4 +161,64 @@ describe("collection records", () => {
       expect(listCollections(database)).toEqual([]);
     },
   );
+});
+
+describe("removing a taxonomy entry", () => {
+  let database: ReturnType<typeof createTempDatabase>["database"];
+  let dispose: () => void;
+
+  beforeEach(() => {
+    ({ database, dispose } = createTempDatabase());
+  });
+
+  afterEach(() => {
+    dispose();
+  });
+
+  test("deleting a Category sets its deleted time and leaves the picker", () => {
+    const dress = listCategories(database).find((category) => category.name === "Dress");
+    if (!dress) throw new Error("the Dress seed should be listed");
+
+    expect(deleteCategory(database, dress.id, 500)).toEqual({ kind: "removed" });
+
+    expect(listCategories(database).map((category) => category.name)).not.toContain("Dress");
+    expect(
+      database.db.select().from(categories).where(eq(categories.id, dress.id)).get()?.deletedAt,
+    ).toBe(500);
+  });
+
+  test("deleting a Collection sets its deleted time and leaves the picker", () => {
+    const spring = createCollection(database, { name: "Spring", year: 2027 });
+
+    expect(deleteCollection(database, spring.id, 600)).toEqual({ kind: "removed" });
+
+    expect(listCollections(database)).toEqual([]);
+    expect(
+      database.db.select().from(collections).where(eq(collections.id, spring.id)).get()?.deletedAt,
+    ).toBe(600);
+  });
+
+  test("a deleted Category still resolves for an existing Design", () => {
+    const dress = listCategories(database).find((category) => category.name === "Dress");
+    if (!dress) throw new Error("the Dress seed should be listed");
+    const design = createDesign(database, { name: "Silk slip dress", categoryId: dress.id });
+
+    deleteCategory(database, dress.id, 500);
+
+    expect(getDesignDetail(database, design.id)?.category).toBe("Dress");
+  });
+
+  test("a deleted Collection still resolves for an existing Design", () => {
+    const spring = createCollection(database, { name: "SS24", year: 2022 });
+    const design = createDesign(database, { name: "Silk slip dress", collectionId: spring.id });
+
+    deleteCollection(database, spring.id, 600);
+
+    expect(getDesignDetail(database, design.id)?.collection).toBe("SS24 (2022)");
+  });
+
+  test("removing an entry that is not there answers that it is missing", () => {
+    expect(deleteCategory(database, "no-such-category", 1)).toEqual({ kind: "entry-missing" });
+    expect(deleteCollection(database, "no-such-collection", 1)).toEqual({ kind: "entry-missing" });
+  });
 });

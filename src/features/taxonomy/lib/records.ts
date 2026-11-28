@@ -1,4 +1,4 @@
-import { asc, isNull } from "drizzle-orm";
+import { asc, eq, isNull } from "drizzle-orm";
 import type { Database, DatabaseHandle } from "@/features/database";
 import { categories, collections, declareLiveRead } from "@/features/database";
 
@@ -160,6 +160,59 @@ export function taxonomyLabel(entry: { name: string; year?: number | null }): st
   return entry.year === null || entry.year === undefined
     ? entry.name
     : `${entry.name} (${entry.year})`;
+}
+
+/** What removing one entry answered: done, or no row on that id. */
+export type RemovalResult = { kind: "removed" } | { kind: "entry-missing" };
+
+/**
+ * Removes one Category: it sets the row's deleted time and nothing else. The
+ * picker reads stop offering it, while a Design that already chose it keeps its
+ * foreign key and keeps resolving the name. A row that is not there answers
+ * `entry-missing`.
+ */
+export function deleteCategory(
+  database: Database,
+  categoryId: string,
+  now: number = Date.now(),
+): RemovalResult {
+  const category = database.db
+    .select({ id: categories.id })
+    .from(categories)
+    .where(eq(categories.id, categoryId))
+    .get();
+
+  if (!category) return { kind: "entry-missing" };
+
+  database.db.update(categories).set({ deletedAt: now }).where(eq(categories.id, categoryId)).run();
+
+  return { kind: "removed" };
+}
+
+/**
+ * Removes one Collection: the same soft delete as a Category, and the same
+ * answer. A Design that already chose it keeps rendering its label.
+ */
+export function deleteCollection(
+  database: Database,
+  collectionId: string,
+  now: number = Date.now(),
+): RemovalResult {
+  const collection = database.db
+    .select({ id: collections.id })
+    .from(collections)
+    .where(eq(collections.id, collectionId))
+    .get();
+
+  if (!collection) return { kind: "entry-missing" };
+
+  database.db
+    .update(collections)
+    .set({ deletedAt: now })
+    .where(eq(collections.id, collectionId))
+    .run();
+
+  return { kind: "removed" };
 }
 
 /**
