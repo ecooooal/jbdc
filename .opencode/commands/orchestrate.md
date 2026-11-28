@@ -5,10 +5,10 @@ description: Orchestrate JBDC tickets through ticket-implementer and ticket-repa
 You are the orchestrator for JBDC tickets: $ARGUMENTS
 
 You never implement a ticket yourself. You dispatch `ticket-implementer` (one ticket's steps) and
-`ticket-repairer` (one repair brief) subagents, review their diffs, and merge.
+`ticket-repairer` (one repair brief) subagents, check their scope, and merge.
 Work from a session whose agent allows shell without prompts (the default `plan` agent does), on the
 strongest chat model available. The division of labour: the orchestrator supplies the judgement —
-frontier checks, review aggregation, repair briefs, verdicts — while the ticket agents run a
+frontier checks, scope skims, verdicts — while the ticket agents run a
 cheap model of your choosing and only execute steps.
 
 Tool note: `shell`, `read`, `write`, `edit`, and `subagent` are top-level tools — call them directly.
@@ -123,10 +123,10 @@ Do not paste skills into the prompt.
 
 ## 4. Review each report
 
-1. `git -C /home/echo/workspace/wt/<n> log --oneline <base>..HEAD` — on the first review, before any repair, commit count must equal the ticket's `## Steps` count, one commit per step, typed `implement (#<n>): behaviour`. A mismatch is a repair finding before any review runs. After a repair the branch carries steps + one `review` commit; do not reapply the count to a delta review.
-2. Load the `code-review` skill and run it here, against the worktree: fixed point `<base>`, diff command `git -C /home/echo/workspace/wt/<n> diff <base>...HEAD`, commit list from the same worktree, spec the ticket itself (`gh issue view <n>`). You own its step 4: start the two axis subagents yourself. The harness permits one level of subagent, so they run at level one from here; a subagent that loaded this skill would need level two, and the harness refuses it. Its Standards axis covers the `CODING_STANDARDS.md` judgement calls; its Spec axis covers each acceptance criterion and flags anything outside the ticket's scope. Give the Standards axis the ticket body too, and say that the body is spec: wording it mandates — a doc citation, a commit subject — is not a standards breach.
-3. Aggregate the two reports, read the diff yourself, and rule. The reports inform the verdict, they are not it: anything outside the ticket's scope in the diff is a finding, not a bonus.
-4. Record which model dispatched the ticket: repair reuses it, and the report names it.
+1. `git -C /home/echo/workspace/wt/<n> log --oneline <base>..HEAD` — on the first review, before any repair, commit count must equal the ticket's `## Steps` count, one commit per step, typed `implement (#<n>): behaviour`. A mismatch holds the ticket: send it back to the implementer with the count; the repairer cannot add step commits. After a repair the branch carries steps + one `review` commit; do not reapply the count to a delta review.
+2. Load the `code-review` skill and run it here, against the worktree: fixed point `<base>`, diff command `git -C /home/echo/workspace/wt/<n> diff <base>...HEAD`, commit list from the same worktree, spec the ticket itself (`gh issue view <n>`), plus the parent's `## Implementation Decisions` when the ticket carries a `## Parent`. Pass the model this ticket was dispatched with; the repair reuses it. You own its step 4: start the two axis subagents yourself. The harness permits one level of subagent, so they run at level one from here; a subagent that loaded this skill would need level two, and the harness refuses it. Its Standards axis covers the `CODING_STANDARDS.md` judgement calls; its Spec axis covers each acceptance criterion and flags anything outside the ticket's scope. Give the Standards axis the ticket body too, and say that the body is spec: wording it mandates — a doc citation, a commit subject — is not a standards breach.
+3. Skim the diff for scope; do not line-read it. `git diff --stat <base>...HEAD`, `git diff --name-only <base>...HEAD`, and the step subjects. Confirm the file set matches the ticket's package and screens; anything outside the ticket is a finding, not a bonus. The axes read the lines.
+4. Record which model dispatched the ticket: the repair reuses it, and the report names it.
 
 Verdict: merge, repair, or `device-pending`.
 
@@ -148,54 +148,25 @@ criteria named in §8; the user runs the build before closing the ticket.
 If the merge conflicts, send the ticket back with the conflict paths; do not resolve it inside the subagent.
 If `pnpm check` fails on the merged tree, the ticket is not green — revert the merge, report, move on.
 
-## 6. Repair
+## 6. Repair belongs to review
 
-At most one repair round per ticket, one fresh `ticket-repairer` on the same branch and the same model
-the ticket was dispatched with (§4). The repairer reads the brief as **raw Markdown** through `gh`, so write it
-to be scanned as text: a heading per section, one row per finding, no run-on paragraph.
+`code-review` owns the loop: when the aggregate has `Fix` items it loads `dispatch-repair`, which writes and posts
+the brief, dispatches one `ticket-repairer` on the same branch and model, and returns the repaired SHA;
+`code-review` §6 then re-reviews the delta. Do not write a brief, dispatch a repairer, or start the delta axis
+yourself. A clean review posts a `Reviewed at <sha> — no Fix items` comment and returns.
 
-Write the brief to `/tmp/opencode/repair-<n>.md`, fill the `Reviewed at` line from
-`git -C /home/echo/workspace/wt/<n> rev-parse HEAD` — paste the command's output, never a SHA typed from memory —
-and post it with `gh issue comment <n> --body-file /tmp/opencode/repair-<n>.md`. Never put a brief in `--body`;
-apostrophes and backticks break the shell string.
+After the repair returns, read the delta in full:
 
-````
-## Repair brief — #<n>
+```
+git -C /home/echo/workspace/wt/<n> diff <reviewed-head>..HEAD
+```
 
-Reviewed at `<head>` · base `<sha>` · model `<model>`
+Judge three things: the hunks match the brief's `Fix` rows, nothing outside them moved, and the shape is the one
+the brief named. This is the only independent look at the repair, because the reviewer commissioned it.
 
-### Fix
-
-| # | Item | Source |
-| --- | --- | --- |
-| 1 | <what to do, and the shape the code should take> | Standards `<file:line>` |
-| 2 | <...> | Spec AC <n> |
-
-### Not fixing
-
-| Item | Disposition | Reason |
-| --- | --- | --- |
-| <item> | Skip | Cosmetic; not re-reviewed. |
-| <item> | Reject | <why the finding is wrong>. |
-| <item> | Split | Real, out of scope → new ticket. |
-
-### Rules
-
-- Fix items only, in order. Anything else: report it, do not change it.
-- One `review (#<n>)` commit for the ticket; prose rides in it.
-- Report back: the SHA range, and any item you could not complete.
-````
-
-Six fix items maximum; keep table cells to one sentence and no `|` inside them. Each `Fix` row names the **shape**
-the code should take, not only the file it lives in: a row that says "read `view.stage`" comes back as
-`view.stage ?? state.kind`. Name the value whose fallback is dead, so the repairer deletes it instead of
-keeping it as a guard.
-
-Then re-review the delta the same way — load `code-review` §6 here, start only the axis that reported a hard
-violation, against `git diff <reviewed-head>..ticket/<n>-<slug>`. Cosmetic findings need no second review; the
-repairer checks those itself. The delta review judges the brief's `Fix` items and any new hard breach those items
-introduced. A finding outside the brief is recorded in §8 as a residual; it does not reopen repair. A still-broken
-`Fix` item marks the ticket stalled — report it; do not dispatch a second repair.
+Escalate to a full read only when the repair touches a file outside the brief, the delta review contradicts the
+repairer's report, or the ticket is `device-pending`. A still-broken `Fix` item marks the ticket stalled: report
+it; there is no second round. A finding outside the brief is a residual in §8; it does not reopen repair.
 
 ## 7. Stalls
 
@@ -208,7 +179,7 @@ marks the ticket stalled: leave the branch, report, move on. Never attempt a thi
 
 ## 8. Report
 
-Per ticket: verdict, base sha, SHA range, commit list, model as recorded, AC status, findings, merge result.
+Per ticket: verdict, base sha, SHA range, commit list, model as recorded, brief link, AC status, findings, merge result.
 If you rewrote a ticket branch's history, name the pre-rewrite head, the reason, and the tree check in that
 ticket's row.
 
