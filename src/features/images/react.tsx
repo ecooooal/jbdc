@@ -5,4 +5,4 @@
  */
 export { DesignGallery } from "./components/design-gallery";
 export { ImagePickerProvider } from "./lib/image-picker-context";
-export { ImageStoreProvider, useImageUri } from "./lib/image-store-context";
+export { ImageStoreProvider, useImageStore, useImageUri } from "./lib/image-store-context";

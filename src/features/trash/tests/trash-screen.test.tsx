@@ -1,13 +1,24 @@
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { act, render, screen, userEvent, within } from "@testing-library/react-native";
+import { eq } from "drizzle-orm";
+import { router } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { designEvents, designs } from "@/features/database";
 import { DatabaseProvider } from "@/features/database/react";
 import { createSyncSubscribe, createTempDatabase } from "@/features/database/testing";
 import { createDesign, getDesign } from "@/features/designs";
+import { writeImages, type ImageStore } from "@/features/images";
+import { ImageStoreProvider } from "@/features/images/react";
+import { createTempImageStore } from "@/features/images/testing";
 import { createCategory, createCollection } from "@/features/taxonomy";
 import { TrashScreen } from "../react";
 import { trashDesign } from "../lib/records";
 
-jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
+jest.mock("expo-router", () => ({
+  router: { back: jest.fn(), dismissTo: jest.fn() },
+}));
 
 const INITIAL_METRICS = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -19,13 +30,22 @@ const live = createSyncSubscribe();
 
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;
+let store: ImageStore;
+let storeDirectory: string;
+let disposeStore: () => void;
+let sourceDirectory: string;
 
 beforeEach(() => {
   ({ database, dispose } = createTempDatabase());
+  sourceDirectory = mkdtempSync(join(tmpdir(), "jbdc-trash-screen-sources-"));
+  ({ store, directory: storeDirectory, dispose: disposeStore } = createTempImageStore());
+  jest.clearAllMocks();
 });
 
 afterEach(() => {
   dispose();
+  disposeStore();
+  rmSync(sourceDirectory, { recursive: true, force: true });
 });
 
 /** The Trash screen inside the provider seams a real launch supplies. */
@@ -33,10 +53,26 @@ async function renderTrash() {
   return render(
     <SafeAreaProvider initialMetrics={INITIAL_METRICS}>
       <DatabaseProvider database={database} subscribe={live.subscribe}>
-        <TrashScreen />
+        <ImageStoreProvider store={store}>
+          <TrashScreen />
+        </ImageStoreProvider>
       </DatabaseProvider>
     </SafeAreaProvider>,
   );
+}
+
+/** A source file on disk, the way a picked image arrives. */
+function sourceFile(): string {
+  const path = join(sourceDirectory, "sketch.jpg");
+
+  writeFileSync(path, "sketch bytes");
+
+  return path;
+}
+
+/** The names of the files the store holds. */
+function storedFiles(): string[] {
+  return readdirSync(storeDirectory);
 }
 
 /** One Design in Trash, with the Category and Collection it chose. */
@@ -49,6 +85,22 @@ function trashedDesign(now = 10) {
     now,
   );
 
+  trashDesign(database, design.id, Date.UTC(2026, 10, 23));
+
+  return design;
+}
+
+/** One Design in Trash carrying an Image, so a purge has a file to release. */
+async function trashedDesignWithImage() {
+  const design = createDesign(database, { name: "Wool coat" }, 10);
+
+  await writeImages(
+    database,
+    store,
+    design.id,
+    { kind: "attach", images: [{ sourcePath: sourceFile(), kind: "sketch" }] },
+    15,
+  );
   trashDesign(database, design.id, Date.UTC(2026, 10, 23));
 
   return design;
@@ -77,4 +129,86 @@ test("Restore removes the row and returns the Design to the Library", async () =
 
   expect(screen.queryByTestId(`trash-row-${design.id}`)).toBeNull();
   expect(getDesign(database, design.id)).not.toBeNull();
+});
+
+test("Delete permanently opens the purge question", async () => {
+  trashedDesign();
+  const user = userEvent.setup();
+
+  await renderTrash();
+  await user.press(screen.getByRole("button", { name: "Delete permanently" }));
+
+  expect(screen.getByText("Delete permanently?")).toBeTruthy();
+  expect(
+    screen.getByText(
+      "This deletes the design, its History, and its images. This cannot be undone.",
+    ),
+  ).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Delete this design permanently" })).toBeTruthy();
+});
+
+test("the purge question names the History", async () => {
+  trashedDesign();
+  const user = userEvent.setup();
+
+  await renderTrash();
+  await user.press(screen.getByRole("button", { name: "Delete permanently" }));
+
+  expect(within(screen.getByTestId("purge-sheet")).getByText(/its History/)).toBeTruthy();
+});
+
+test("the purge question names the images", async () => {
+  trashedDesign();
+  const user = userEvent.setup();
+
+  await renderTrash();
+  await user.press(screen.getByRole("button", { name: "Delete permanently" }));
+
+  expect(within(screen.getByTestId("purge-sheet")).getByText(/its images/)).toBeTruthy();
+});
+
+test("Keep closes the question and leaves the Design in Trash", async () => {
+  const design = trashedDesign();
+  const user = userEvent.setup();
+
+  await renderTrash();
+  await user.press(screen.getByRole("button", { name: "Delete permanently" }));
+  await user.press(screen.getByRole("button", { name: "Keep" }));
+
+  expect(screen.queryByTestId("purge-sheet")).toBeNull();
+  expect(database.db.select().from(designs).where(eq(designs.id, design.id)).get()).toBeDefined();
+});
+
+test("Delete permanently purges the row, its History, and its file", async () => {
+  const design = await trashedDesignWithImage();
+  const user = userEvent.setup();
+
+  await renderTrash();
+
+  expect(storedFiles()).toHaveLength(1);
+
+  await user.press(screen.getByRole("button", { name: "Delete permanently" }));
+  await user.press(screen.getByRole("button", { name: "Delete this design permanently" }));
+  await act(async () => live.notify("designs"));
+
+  expect(screen.queryByTestId(`trash-row-${design.id}`)).toBeNull();
+  expect(database.db.select().from(designs).all()).toEqual([]);
+  expect(
+    database.db.select().from(designEvents).where(eq(designEvents.designId, design.id)).all(),
+  ).toEqual([]);
+  expect(storedFiles()).toEqual([]);
+});
+
+test("an empty Trash says so and offers the Library", async () => {
+  const user = userEvent.setup();
+
+  await renderTrash();
+
+  expect(screen.getByText("Trash is empty")).toBeTruthy();
+  expect(screen.getByText("Designs you remove will appear here.")).toBeTruthy();
+
+  await user.press(screen.getByRole("button", { name: "View the library" }));
+
+  expect(router.dismissTo).toHaveBeenCalledWith("/");
 });
