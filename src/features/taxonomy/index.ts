@@ -5,6 +5,7 @@
 export {
   createCategory,
   createCollection,
+  deleteCategory,
   listCategories,
   readTaxonomyNames,
   readTaxonomyNamesFrom,

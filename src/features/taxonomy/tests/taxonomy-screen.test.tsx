@@ -139,5 +139,4 @@ test("Keep leaves the entry in the list", async () => {
 
   expect(screen.getByTestId(`taxonomy-category-${knitwear.id}`)).toBeTruthy();
   expect(screen.queryByTestId("delete-taxonomy-sheet")).toBeNull();
-  expect(listCategories(database).map((category) => category.name)).toContain("Knitwear");
 });

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { categories, DESIGN_STATUSES, designs, IMAGE_KINDS, images } from "@/features/database";
 import { createTempDatabase, openTestDatabase } from "@/features/database/testing";
+import { deleteCategory } from "@/features/taxonomy";
 
 describe("database migrations", () => {
   let database: ReturnType<typeof createTempDatabase>["database"];
@@ -260,7 +261,7 @@ describe("database migrations", () => {
       const dress = first.db.select().from(categories).where(eq(categories.seedKey, "dress")).get();
       if (!dress) throw new Error("the Dress seed should exist");
 
-      first.db.update(categories).set({ deletedAt: 123 }).where(eq(categories.id, dress.id)).run();
+      deleteCategory(first, dress.id, 123);
       first.close();
 
       // A relaunch: migrations and the seed run again on the same file. The seed
