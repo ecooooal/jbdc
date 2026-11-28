@@ -42,12 +42,12 @@ function eventOf(fact: GalleryFact, stages: readonly GalleryStage[]): GalleryEve
  * one door — `send` — which carries the journey a gesture happened against,
  * because a pure reducer cannot read the catalog.
  *
- * The plus press declares one pick-and-attach, so the perform body opens the
- * picker and attaches what it picked to the declared stage. Each attempt
- * carries the write path's own answer for that change kind; the picker's
- * answer is one ending like any other, folded by the same rule, so this bridge
- * carries no policy and no catch of its own. The notes' writes need no Image
- * store; they copy and release nothing.
+ * The plus card's source sheet declares one pick-and-attach, so the perform
+ * body opens the source the owner chose and attaches what it picked to the
+ * declared stage. Each attempt carries the write path's own answer for that
+ * change kind; the picker's answer is one ending like any other, folded by the
+ * same rule, so this bridge carries no policy and no catch of its own. The
+ * notes' writes need no Image store; they copy and release nothing.
  */
 export function useGallery(designId: string) {
   const database = useDatabase();
@@ -71,7 +71,7 @@ export function useGallery(designId: string) {
           // ending the owner sees, so it says nothing on the rail.
           if (!store || !picker) return;
 
-          const picked = await picker.pick();
+          const picked = await picker.pick(effect.source);
 
           if (picked.kind === "picked") {
             const ending = await writeImages(database, store, effect.designId, {

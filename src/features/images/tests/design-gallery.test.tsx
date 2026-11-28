@@ -320,6 +320,31 @@ test("an empty stage on a design with images keeps the dashed frame and drops th
   expect(screen.queryByLabelText("Notes (0)")).toBeNull();
 });
 
+test("the plus card opens the source sheet on the stage it sits on, and picks nothing yet", async () => {
+  const design = galleryDesign("Wool coat");
+  const picker: ImagePicker = {
+    pick: jest.fn(async (): Promise<ImagePickResult> => ({ kind: "cancelled" })),
+  };
+
+  await renderGallery(design.id, picker);
+
+  await userEvent.press(stageTab("Sketch"));
+  await userEvent.press(screen.getByRole("button", { name: "Add images to Sketch" }));
+
+  const sheet = within(screen.getByTestId("attach-sheet"));
+
+  expect(sheet.getByText("Add images to Sketch")).toBeTruthy();
+  expect(sheet.getByRole("button", { name: "Take photo" })).toBeTruthy();
+  expect(sheet.getByRole("button", { name: "Choose from library" })).toBeTruthy();
+  expect(picker.pick).not.toHaveBeenCalled();
+
+  // Closing the sheet is a change of mind, not an attach.
+  await userEvent.press(sheet.getByRole("button", { name: "Close add images" }));
+
+  expect(screen.queryByTestId("attach-sheet")).toBeNull();
+  expect(picker.pick).not.toHaveBeenCalled();
+});
+
 test("the plus card attaches the picked files to the stage the owner chose", async () => {
   const design = galleryDesign("Wool coat");
   const frontPath = sourceFile("front.jpg", "front bytes");
@@ -335,13 +360,14 @@ test("the plus card attaches the picked files to the stage the owner chose", asy
 
   await userEvent.press(stageTab("Sketch"));
   await userEvent.press(screen.getByRole("button", { name: "Add images to Sketch" }));
+  await userEvent.press(screen.getByRole("button", { name: "Choose from library" }));
 
   // Let the picked files land, then report the write the way the app's change
   // listener does, so the live read re-runs without a manual refresh.
   await act(async () => {});
   await act(async () => live.notify("images"));
 
-  expect(picker.pick).toHaveBeenCalledWith();
+  expect(picker.pick).toHaveBeenCalledWith("library");
   expect(screen.getByRole("button", { name: "Sketch image 1 of 2" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Sketch image 2 of 2" })).toBeTruthy();
   expect(listDesignImages(database, design.id).map((image) => image.kind)).toEqual([
@@ -366,10 +392,26 @@ test("a copy that fails leaves the stage unchanged and says so", async () => {
   await renderGallery(design.id, picker, failing);
 
   await userEvent.press(screen.getByRole("button", { name: "Add images to Final" }));
+  await userEvent.press(screen.getByRole("button", { name: "Take photo" }));
   await act(async () => {});
 
   expect(screen.getByText("The images could not be added.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Final image 1 of 1" })).toBeNull();
+  expect(listDesignImages(database, design.id)).toEqual([]);
+});
+
+test("a refused camera permission says the camera is off, not that the images failed", async () => {
+  const design = galleryDesign("Wool coat");
+  const picker: ImagePicker = { pick: async () => ({ kind: "denied" }) };
+
+  await renderGallery(design.id, picker);
+
+  await userEvent.press(screen.getByRole("button", { name: "Add images to Final" }));
+  await userEvent.press(screen.getByRole("button", { name: "Take photo" }));
+  await act(async () => {});
+
+  expect(screen.getByText("Camera access is off. Allow it in Settings.")).toBeTruthy();
+  expect(screen.queryByText("The images could not be added.")).toBeNull();
   expect(listDesignImages(database, design.id)).toEqual([]);
 });
 

@@ -4,6 +4,7 @@ import type { ImageDetailEvent } from "../lib/image-detail-reducer";
 import { imageNotesOf } from "../lib/image-notes";
 import { useGallery } from "../lib/use-gallery";
 import { useImageDetail } from "../lib/use-image-detail";
+import { AttachSheet } from "./attach-sheet";
 import { GalleryLoading } from "./gallery-loading";
 import { GalleryPager } from "./gallery-pager";
 import { ImageDetail } from "./image-detail";
@@ -15,8 +16,9 @@ import { NotesSheet } from "./notes-sheet";
  * the notes button at the bottom right; then the stage block's four equal tabs
  * and the active stage's images. The images and notes
  * live read feeds the gallery reducer, so a write anywhere re-runs this without
- * a manual refresh. The plus card attaches to the active stage, so the stage the
- * owner picked is the kind the picked files get.
+ * a manual refresh. The plus card opens the source sheet on the active stage, so
+ * the stage the owner picked is the kind the picked files get; the camera and
+ * library that follow are the system's own screens.
  * The notes button opens the one notes sheet, where Add note expands the inline
  * composer and every note reads with the two-step delete; its open state stays
  * in the gallery reducer. A tap on a page opens the image detail, whose own
@@ -68,11 +70,13 @@ export function DesignGallery({ designId }: { designId: string }) {
         send={send}
       />
 
+      <AttachSheet sheet={state.attachSheet} send={send} />
+
       <JourneyRail
         tabs={stageTabs}
         row={stageRow}
         rowOpen={state.stageRowOpen}
-        attachFailed={state.attachFailed}
+        attachFailure={state.attachFailure}
         onStagePress={(kind) => send({ type: "stage-pressed", kind })}
         onImagePress={(imageId) => send({ type: "image-pressed", imageId })}
         onAddPress={(kind) => send({ type: "attach-pressed", kind })}

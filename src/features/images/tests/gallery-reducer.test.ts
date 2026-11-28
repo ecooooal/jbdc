@@ -23,7 +23,7 @@ describe("opening the gallery", () => {
       kind: "final",
       imageId: "f2",
       awaitingKind: null,
-      attachFailed: false,
+      attachFailure: null,
       ...noNoteUI,
     });
   });
@@ -38,7 +38,7 @@ describe("opening the gallery", () => {
       kind: "final",
       imageId: null,
       awaitingKind: null,
-      attachFailed: false,
+      attachFailure: null,
       ...noNoteUI,
     });
   });
@@ -67,7 +67,7 @@ describe("an images change", () => {
       kind: "final",
       imageId: "f2",
       awaitingKind: null,
-      attachFailed: false,
+      attachFailure: null,
       ...noNoteUI,
     });
   });
@@ -96,7 +96,7 @@ describe("an images change", () => {
       kind: "final",
       imageId: "f2",
       awaitingKind: null,
-      attachFailed: false,
+      attachFailure: null,
       ...noNoteUI,
     });
   });
@@ -133,7 +133,7 @@ describe("an images change", () => {
       kind: "sketch",
       imageId: "s1",
       awaitingKind: null,
-      attachFailed: false,
+      attachFailure: null,
       ...noNoteUI,
     });
   });
@@ -152,7 +152,7 @@ describe("an images change", () => {
       kind: "final",
       imageId: "f2",
       awaitingKind: null,
-      attachFailed: false,
+      attachFailure: null,
       ...noNoteUI,
     });
   });
@@ -181,7 +181,7 @@ describe("an images change", () => {
       kind: "prototype",
       imageId: "s1",
       awaitingKind: null,
-      attachFailed: false,
+      attachFailure: null,
       ...noNoteUI,
     });
   });
@@ -200,7 +200,7 @@ describe("the journey rail", () => {
       kind: "sketch",
       imageId: "s1",
       awaitingKind: null,
-      attachFailed: false,
+      attachFailure: null,
       ...noNoteUI,
     });
   });
@@ -217,7 +217,7 @@ describe("the journey rail", () => {
       kind: "prototype",
       imageId: null,
       awaitingKind: "prototype",
-      attachFailed: false,
+      attachFailure: null,
       ...noNoteUI,
     });
   });
@@ -234,7 +234,7 @@ describe("the journey rail", () => {
       kind: "inspiration",
       imageId: "i2",
       awaitingKind: null,
-      attachFailed: false,
+      attachFailure: null,
       ...noNoteUI,
     });
   });
@@ -326,11 +326,11 @@ describe("the stage row", () => {
   });
 
   test("the active stage's press clears a failed attach", () => {
-    const failed = { ...onImage("s2"), attachFailed: true };
+    const failed = { ...onImage("s2"), attachFailure: "could-not-add" as const };
 
     expect(
       settle(failed, { type: "stage-pressed", kind: "sketch", stages: journey() }),
-    ).toMatchObject({ kind: "sketch", imageId: "s2", attachFailed: false });
+    ).toMatchObject({ kind: "sketch", imageId: "s2", attachFailure: null });
   });
 });
 
@@ -341,59 +341,42 @@ describe("a failed attach", () => {
       stages: journey(),
       cover: "f2",
     });
-    const failed = settle(opened, { type: "attach-failed" });
+    const failed = settle(opened, { type: "attach-failed", reason: "could-not-add" });
 
     expect(failed).toEqual({
       designId: DESIGN_ID,
       kind: "final",
       imageId: "f2",
       awaitingKind: null,
-      attachFailed: true,
+      attachFailure: "could-not-add",
       ...noNoteUI,
     });
-    expect(settle(failed, { type: "attach-pressed", kind: "final" }).attachFailed).toBe(false);
+    expect(settle(failed, { type: "attach-pressed", kind: "final" }).attachFailure).toBeNull();
+  });
+
+  test("keeps the camera's own reason apart from a write that missed", () => {
+    const denied = settle(createInitialGalleryState(DESIGN_ID), {
+      type: "attach-failed",
+      reason: "camera-denied",
+    });
+
+    expect(denied.attachFailure).toBe("camera-denied");
   });
 
   test("clears when the owner presses a stage", () => {
-    const failed = settle(createInitialGalleryState(DESIGN_ID), { type: "attach-failed" });
+    const failed = settle(createInitialGalleryState(DESIGN_ID), {
+      type: "attach-failed",
+      reason: "could-not-add",
+    });
 
     expect(settle(failed, { type: "stage-pressed", kind: "sketch", stages: journey() })).toEqual({
       designId: DESIGN_ID,
       kind: "sketch",
       imageId: "s1",
       awaitingKind: null,
-      attachFailed: false,
+      attachFailure: null,
       ...noNoteUI,
     });
-  });
-});
-
-describe("the plus press", () => {
-  test("clears a stale failure and declares the pick to the stage it names", () => {
-    const failed = settle(
-      createInitialGalleryState(DESIGN_ID),
-      { type: "stage-pressed", kind: "sketch", stages: journey() },
-      { type: "attach-failed" },
-    );
-
-    expect(send(failed, { type: "attach-pressed", kind: "sketch" })).toEqual({
-      state: {
-        designId: DESIGN_ID,
-        kind: "sketch",
-        imageId: "s1",
-        awaitingKind: null,
-        attachFailed: false,
-        ...noNoteUI,
-      },
-      effects: [{ type: "attach-images", designId: DESIGN_ID, kind: "sketch" }],
-    });
-  });
-
-  test("names the stage the plus card sits on, not the one state happens to hold", () => {
-    expect(
-      send(createInitialGalleryState(DESIGN_ID), { type: "attach-pressed", kind: "sketch" })
-        .effects,
-    ).toEqual([{ type: "attach-images", designId: DESIGN_ID, kind: "sketch" }]);
   });
 });
 
@@ -404,7 +387,7 @@ describe("swiping the hero", () => {
       kind: "sketch",
       imageId,
       awaitingKind: null,
-      attachFailed: false,
+      attachFailure: null,
       ...noNoteUI,
     };
   }
@@ -417,7 +400,7 @@ describe("swiping the hero", () => {
       kind: "sketch",
       imageId: "s2",
       awaitingKind: null,
-      attachFailed: false,
+      attachFailure: null,
       ...noNoteUI,
     });
     expect(
@@ -427,7 +410,7 @@ describe("swiping the hero", () => {
       kind: "sketch",
       imageId: "s1",
       awaitingKind: null,
-      attachFailed: false,
+      attachFailure: null,
       ...noNoteUI,
     });
   });
@@ -440,7 +423,7 @@ describe("swiping the hero", () => {
       kind: "final",
       imageId: "f1",
       awaitingKind: null,
-      attachFailed: false,
+      attachFailure: null,
       ...noNoteUI,
     });
     expect(
@@ -450,7 +433,7 @@ describe("swiping the hero", () => {
       kind: "inspiration",
       imageId: "i2",
       awaitingKind: null,
-      attachFailed: false,
+      attachFailure: null,
       ...noNoteUI,
     });
   });
@@ -463,7 +446,7 @@ describe("swiping the hero", () => {
           kind: "final",
           imageId: "f2",
           awaitingKind: null,
-          attachFailed: false,
+          attachFailure: null,
           ...noNoteUI,
         },
         {
@@ -477,7 +460,7 @@ describe("swiping the hero", () => {
       kind: "final",
       imageId: "f2",
       awaitingKind: null,
-      attachFailed: false,
+      attachFailure: null,
       ...noNoteUI,
     });
     expect(
@@ -487,7 +470,7 @@ describe("swiping the hero", () => {
           kind: "inspiration",
           imageId: "i1",
           awaitingKind: null,
-          attachFailed: false,
+          attachFailure: null,
           ...noNoteUI,
         },
         {
@@ -501,7 +484,7 @@ describe("swiping the hero", () => {
       kind: "inspiration",
       imageId: "i1",
       awaitingKind: null,
-      attachFailed: false,
+      attachFailure: null,
       ...noNoteUI,
     });
   });
@@ -514,7 +497,7 @@ describe("swiping the hero", () => {
           kind: "prototype",
           imageId: null,
           awaitingKind: null,
-          attachFailed: false,
+          attachFailure: null,
           ...noNoteUI,
         },
         {
@@ -528,7 +511,7 @@ describe("swiping the hero", () => {
       kind: "prototype",
       imageId: null,
       awaitingKind: null,
-      attachFailed: false,
+      attachFailure: null,
       ...noNoteUI,
     });
   });

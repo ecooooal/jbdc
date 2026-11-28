@@ -1,24 +1,5 @@
 import * as ExpoImagePicker from "expo-image-picker";
-import { Alert } from "react-native";
 import type { ImagePicker, ImagePickResult } from "./image-picker";
-
-type Source = "camera" | "library";
-
-/** Which way the owner is attaching: the camera, the library, or neither. */
-function sourceOf(): Promise<Source | null> {
-  return new Promise((resolve) => {
-    Alert.alert(
-      "Add images",
-      undefined,
-      [
-        { text: "Take photo", onPress: () => resolve("camera") },
-        { text: "Choose from library", onPress: () => resolve("library") },
-        { text: "Cancel", style: "cancel", onPress: () => resolve(null) },
-      ],
-      { cancelable: true, onDismiss: () => resolve(null) },
-    );
-  });
-}
 
 /**
  * The picked files, or the fact the owner backed out of the system picker. A
@@ -32,17 +13,15 @@ function pickResultOf(result: ExpoImagePicker.ImagePickerResult): ImagePickResul
 }
 
 /**
- * The app adapter for the Image picker port: the system picker, offering the
- * camera and the multi-select library. Mechanical — it asks which source, asks
- * for the camera's permission, and answers what happened. A refused permission
- * is a denial, not a cancel, so the caller can tell the owner. The kind is the
- * caller's stage, so the picker never asks for one.
+ * The app adapter for the Image picker port: the system picker for the source
+ * the caller named — the camera, or the multi-select library. Mechanical — it
+ * asks for the camera's permission and answers what happened. A refused
+ * permission is a denial, not a cancel, so the caller can tell the owner. The
+ * source and the kind are the caller's, so the picker asks for neither.
  */
 export function createExpoImagePicker(): ImagePicker {
   return {
-    async pick() {
-      const source = await sourceOf();
-
+    async pick(source) {
       if (source === "camera") {
         const permission = await ExpoImagePicker.requestCameraPermissionsAsync();
 
@@ -56,20 +35,16 @@ export function createExpoImagePicker(): ImagePicker {
         return pickResultOf(result);
       }
 
-      if (source === "library") {
-        // The library picker needs no permission of its own; iOS asks when an
-        // original has to be downloaded, using the configured string.
-        const result = await ExpoImagePicker.launchImageLibraryAsync({
-          mediaTypes: ["images"],
-          allowsMultipleSelection: true,
-          selectionLimit: 0,
-          quality: 1,
-        });
+      // The library picker needs no permission of its own; iOS asks when an
+      // original has to be downloaded, using the configured string.
+      const result = await ExpoImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsMultipleSelection: true,
+        selectionLimit: 0,
+        quality: 1,
+      });
 
-        return pickResultOf(result);
-      }
-
-      return { kind: "cancelled" };
+      return pickResultOf(result);
     },
   };
 }

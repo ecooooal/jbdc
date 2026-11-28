@@ -48,11 +48,12 @@ export function send(state: GalleryState, ...events: GalleryEvent[]): GalleryRes
 }
 
 /**
- * A gallery state's untouched chrome: no note UI open, and the stage row in its
- * initial open state.
+ * A gallery state's untouched chrome: no sheet open, no note UI, and the stage
+ * row in its initial open state.
  */
 export const noNoteUI = {
   stageRowOpen: true,
+  attachSheet: null,
   imageNoteComposer: null,
   notesSheetOpen: false,
   armedNoteId: null,

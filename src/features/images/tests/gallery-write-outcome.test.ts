@@ -43,8 +43,11 @@ function sourceFile(name: string, contents: string): string {
   return path;
 }
 
-/** The one event a failed attach owes: the rail says the images did not land. */
-const FAILED: GalleryEvent = { type: "attach-failed" };
+/** The one event the camera's refused permission owes: the rail says it is off. */
+const CAMERA_DENIED: GalleryEvent = { type: "attach-failed", reason: "camera-denied" };
+
+/** The one event every other missed attach owes: the rail says the images did not land. */
+const COULD_NOT_ADD: GalleryEvent = { type: "attach-failed", reason: "could-not-add" };
 
 beforeEach(async () => {
   ({ database, dispose } = createTempDatabase());
@@ -183,9 +186,9 @@ const ROWS: readonly {
     events: () => [],
   },
   {
-    name: "a denied pick owes one failed attach",
+    name: "a denied pick owes one failed attach naming the camera",
     attempt: async () => attachPicked({ kind: "denied" }, "denied"),
-    events: () => [FAILED],
+    events: () => [CAMERA_DENIED],
   },
   {
     name: "a stored attach owes nothing: the live read carries the landing",
@@ -202,7 +205,7 @@ const ROWS: readonly {
   {
     name: "a refused attach owes one failed attach",
     attempt: () => attachWritten({ kind: "attach", images: [] }, { expected: "refused" }),
-    events: () => [FAILED],
+    events: () => [COULD_NOT_ADD],
   },
   {
     name: "an attach whose Design row vanished owes one failed attach",
@@ -214,7 +217,7 @@ const ROWS: readonly {
         },
         { design: MISSING_ID, expected: "design-missing" },
       ),
-    events: () => [FAILED],
+    events: () => [COULD_NOT_ADD],
   },
   {
     name: "an attach whose copy failed owes one failed attach",
@@ -228,7 +231,7 @@ const ROWS: readonly {
         },
         { imageStore: failingStore(), expected: "store-failed" },
       ),
-    events: () => [FAILED],
+    events: () => [COULD_NOT_ADD],
   },
   {
     name: "an attach with no store owes one failed attach",
@@ -240,7 +243,7 @@ const ROWS: readonly {
         },
         { imageStore: null, expected: "store-failed" },
       ),
-    events: () => [FAILED],
+    events: () => [COULD_NOT_ADD],
   },
 
   // Add-note: only the stored note is an event; every other ending leaves the
