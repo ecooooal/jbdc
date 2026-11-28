@@ -57,31 +57,6 @@ describe("attaching images", () => {
     });
   });
 
-  test("the same file attached twice is stored once", async () => {
-    const designId = createWoolCoat();
-    const sourcePath = sourceFile("sketch.jpg", "the same bytes");
-
-    await writeImages(
-      database,
-      store,
-      designId,
-      { kind: "attach", images: [{ sourcePath, kind: "sketch" }] },
-      1000,
-    );
-    await writeImages(
-      database,
-      store,
-      designId,
-      { kind: "attach", images: [{ sourcePath, kind: "final" }] },
-      2000,
-    );
-
-    const [first, second] = listDesignImages(database, designId);
-
-    expect(first.contentHash).toBe(second.contentHash);
-    expect(storedFiles()).toHaveLength(1);
-  });
-
   test("a design with no images has no Cover", async () => {
     const designId = createWoolCoat();
 
@@ -196,7 +171,8 @@ describe("reclassifying an image", () => {
 describe("removing an image", () => {
   test("garbage-collects the stored file when its last reference goes", async () => {
     const designId = createWoolCoat();
-    const sourcePath = sourceFile("final.jpg", "the same bytes");
+    const firstSource = sourceFile("final.jpg", "final bytes");
+    const secondSource = sourceFile("sketch.jpg", "sketch bytes");
 
     await writeImages(
       database,
@@ -205,8 +181,8 @@ describe("removing an image", () => {
       {
         kind: "attach",
         images: [
-          { sourcePath, kind: "final" },
-          { sourcePath, kind: "sketch" },
+          { sourcePath: firstSource, kind: "final" },
+          { sourcePath: secondSource, kind: "sketch" },
         ],
       },
       1000,
@@ -229,42 +205,48 @@ describe("removing an image", () => {
     ]);
   });
 
-  test("counts references by bytes and extension, so a sibling extension survives", async () => {
-    const designId = createWoolCoat();
+  test("counts references by bytes and extension, so a sibling extension's file survives", async () => {
+    const firstDesign = createWoolCoat();
+    const secondDesign = createDesign(database, { name: "Silk slip" }, 500).id;
     const jpeg = sourceFile("a.jpg", "the same bytes");
     const png = sourceFile("a.png", "the same bytes");
 
     await writeImages(
       database,
       store,
-      designId,
-      {
-        kind: "attach",
-        images: [
-          { sourcePath: jpeg, kind: "final" },
-          { sourcePath: png, kind: "sketch" },
-        ],
-      },
+      firstDesign,
+      { kind: "attach", images: [{ sourcePath: jpeg, kind: "final" }] },
       1000,
     );
+    await writeImages(
+      database,
+      store,
+      secondDesign,
+      { kind: "attach", images: [{ sourcePath: png, kind: "sketch" }] },
+      1100,
+    );
 
-    const images = listDesignImages(database, designId);
-    const jpegImage = images.find((image) => image.extension === "jpg");
-    const pngImage = images.find((image) => image.extension === "png");
+    const [jpegImage] = listDesignImages(database, firstDesign);
+    const [pngImage] = listDesignImages(database, secondDesign);
 
-    expect(jpegImage?.contentHash).toBe(pngImage?.contentHash);
+    expect(jpegImage.contentHash).toBe(pngImage.contentHash);
     expect(storedFiles().sort()).toEqual([
-      `${pngImage?.contentHash}.jpg`,
-      `${pngImage?.contentHash}.png`,
+      `${jpegImage.contentHash}.jpg`,
+      `${jpegImage.contentHash}.png`,
     ]);
 
-    await writeImages(database, store, designId, { kind: "remove", imageId: jpegImage!.id }, 2000);
+    await writeImages(
+      database,
+      store,
+      firstDesign,
+      { kind: "remove", imageId: jpegImage.id },
+      2000,
+    );
 
-    expect(storedFiles()).toEqual([`${pngImage!.contentHash}.png`]);
-
-    await writeImages(database, store, designId, { kind: "remove", imageId: pngImage!.id }, 3000);
-
-    expect(storedFiles()).toEqual([]);
+    // The release matches the whole key, so the file a sibling extension still
+    // references survives even though the bytes are the same.
+    expect(storedFiles()).toEqual([`${pngImage.contentHash}.png`]);
+    expect(listDesignImages(database, secondDesign)).toHaveLength(1);
   });
 
   test("keeps a file another design still references", async () => {

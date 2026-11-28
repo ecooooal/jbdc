@@ -67,6 +67,16 @@ export type ImageStoredResult = {
 };
 
 /**
+ * What one attach stored: the Design's images after it, the one Event it
+ * recorded (null when it stored nothing), and how many files it skipped because
+ * their bytes were already on the Design.
+ */
+export type ImageAttachStoredResult = ImageStoredResult & {
+  /** Files whose bytes a row on this Design already held. */
+  skipped: number;
+};
+
+/**
  * A structural write the Image store could not complete: there was no store to
  * copy into or to release from, or copying one picked file failed. Attach and
  * remove both need a store — one to copy the files in, one to release the last
@@ -78,7 +88,7 @@ type ImageStoreFailure = { kind: "store-failed" };
 
 /** What one attach answered: what it stored, the rule that refused it, a store that could not take it, or a missing Design row. */
 export type ImageAttachResult =
-  | ImageStoredResult
+  | ImageAttachStoredResult
   | { kind: "refused"; field: "images" | "kind"; message: string }
   | { kind: "design-missing" }
   | ImageStoreFailure;
@@ -226,9 +236,11 @@ export function releaseIfUnreferenced(
 /**
  * The one write path for a Design's images. A caller declares one change; this
  * function copies the files it needs into the catalog's image directory, stores
- * the image rows or the note row, moves the Design's `updatedAt`, and — for a
- * structural action only — hands History the facts for one `image_change`
- * Event, in one transaction. The file of an image whose last reference goes is
+ * the image rows or the note row — skipping an attach's file when its bytes are
+ * already on the Design, and storing the first kind a repeated pick gives it —
+ * moves the Design's `updatedAt`, and — for a structural action that stored
+ * something — hands History the facts for one `image_change` Event, in one
+ * transaction. The file of an image whose last reference goes is
  * deleted, and a removed image takes its notes with it. It answers once with
  * only the endings the declared change can produce: what it stored, the rule
  * that refused it, the store that could not take a file, or the row it could
@@ -335,8 +347,34 @@ export async function writeImages(
         return { kind: "design-missing" };
       }
 
-      const stored = change.images.map((attach, index): Image => {
+      // A file's identity is the SHA-256 of its bytes: the extension is how the
+      // store reads it, never how the Design tells two files apart. The rows
+      // already on this Design seed the set, so a file anywhere in the journey
+      // is a duplicate and reclassifying the Image is the fix; each stored hash
+      // joins it, so repeated bytes inside one pick keep one row and the first
+      // pick's kind.
+      const seen = new Set(
+        tx
+          .select({ contentHash: images.contentHash })
+          .from(images)
+          .where(eq(images.designId, designId))
+          .all()
+          .map((row) => row.contentHash),
+      );
+      const stored: Image[] = [];
+      const skippedFiles: ImageFile[] = [];
+
+      change.images.forEach((attach, index) => {
         const file = files[index];
+
+        if (seen.has(file.contentHash)) {
+          skippedFiles.push(file);
+
+          return;
+        }
+
+        seen.add(file.contentHash);
+
         const image: Image = {
           id: database.newId(),
           designId,
@@ -347,9 +385,24 @@ export async function writeImages(
         };
 
         tx.insert(images).values(image).run();
-
-        return image;
+        stored.push(image);
       });
+
+      // A skipped file may have landed as a sibling extension's copy; release
+      // it when no row references that key. The duplicate's own file is still
+      // referenced, so this leaves it in place.
+      for (const file of skippedFiles) releaseIfUnreferenced(tx, imageStore, file);
+
+      if (stored.length === 0) {
+        // Every file was already there: the Design and its history are exactly
+        // as they were, and only the skipped count is news.
+        return {
+          kind: "stored",
+          images: imagesFrom(tx, designId),
+          event: null,
+          skipped: skippedFiles.length,
+        };
+      }
 
       tx.update(designs).set({ updatedAt: now }).where(eq(designs.id, designId)).run();
 
@@ -360,7 +413,12 @@ export async function writeImages(
         createdAt: now,
       });
 
-      return { kind: "stored", images: imagesFrom(tx, designId), event };
+      return {
+        kind: "stored",
+        images: imagesFrom(tx, designId),
+        event,
+        skipped: skippedFiles.length,
+      };
     });
   }
 
