@@ -22,6 +22,11 @@ What a reducer's result asks a runner to perform, carried beside the state it re
 **runner**:
 The one hook, `useReducerRunner` at `src/shared/hooks/use-reducer-runner.ts`, behind the visit, the gallery and the image detail. It owns the state, the latest ref, the state-then-latest ordering, and the effect loop; each surface keeps only its perform body, which performs the effect and folds the ending. It carries no policy: reviewing a write's behaviour means reading the surface's perform body and the fold.
 
+## The Trash
+
+**the trash write**:
+`src/features/trash`: `trashDesign`, the one write that moves a Design to Trash. It sets the row's deleted time and nothing else — no Event, no moved `updatedAt`, no Image or Material use touched — so the Design keeps its History and everything recorded on it. It answers the row it stored, or null when the Design is unknown or already in Trash.
+
 ## The shared controls
 
 **the two-step delete**:

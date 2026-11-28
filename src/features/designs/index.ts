@@ -8,7 +8,7 @@ export { DESIGN_EDITABLE_FIELDS, DESIGN_IDENTITY_FIELDS, designFieldLabel } from
 export type { DesignEditableField } from "./lib/fields";
 export { DESIGN_SECTIONS } from "./lib/sections";
 export type { DesignSectionTab } from "./lib/sections";
-export { createDesign, getDesign, writeDesign } from "./lib/records";
-export type { DesignFields, MaterialUse, MaterialUsesPair } from "./lib/records";
+export { createDesign, getDesign, getDesignDetail, writeDesign } from "./lib/records";
+export type { Design, DesignFields, MaterialUse, MaterialUsesPair } from "./lib/records";
 export { designStatusLabel } from "./lib/status";
 export { changeStatus, recordDecision } from "./lib/status-writes";
