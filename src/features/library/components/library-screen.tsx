@@ -4,7 +4,11 @@ import { useCallback, type ReactNode } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { designStatusLabel } from "@/features/designs";
+import { useMaterials } from "@/features/materials/react";
 import { useAppTheme, useCardDensity, useGrouping } from "@/features/settings/react";
+import { taxonomyLabel } from "@/features/taxonomy";
+import { useTaxonomy } from "@/features/taxonomy/react";
 import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";
 import { Text } from "@/shared/components/ui/text";
@@ -23,6 +27,7 @@ import {
 } from "../lib/grouping";
 import {
   createInitialLibraryScreenState,
+  libraryPills,
   libraryScreenReducer,
   PRESS_HIGHLIGHT_HOLD_MS,
   type LibraryScreenEffect,
@@ -33,7 +38,9 @@ import { useLibraryDesigns } from "../lib/use-library-designs";
 import { GroupControl } from "./group-control";
 import { LibraryCard } from "./library-card";
 import { FAB_SCROLL_CLEARANCE, LibraryFab } from "./library-fab";
+import { LibraryPills } from "./library-pills";
 import type { PressHighlightHandlers } from "./press-highlight";
+import { SearchSheet } from "./search-sheet";
 import { SettingsMenu } from "./settings-menu";
 import { SingleView } from "./single-view";
 import { SingleViewPage } from "./single-view-page";
@@ -208,6 +215,8 @@ export function LibraryScreen() {
   const { density, setDensity } = useCardDensity();
   const { grouping, setGrouping } = useGrouping();
   const { scheme, setTheme } = useAppTheme();
+  const taxonomy = useTaxonomy();
+  const materials = useMaterials();
   const { width: viewportWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const screenWidth = Math.max(0, viewportWidth - insets.left - insets.right);
@@ -243,6 +252,20 @@ export function LibraryScreen() {
   const arrangement = groupLibraryDesigns(library.designs, grouping);
   const isEmpty = library.status === "ready" && library.designs.length === 0;
 
+  // The pills name their values from the live lists, so a renamed Collection or
+  // Material reads back correctly without the filter storing anything but ids.
+  const collectionNames = new Map(
+    taxonomy.collections.map((collection) => [collection.id, taxonomyLabel(collection)]),
+  );
+  const materialNames = new Map(
+    materials.materials.map((material) => [material.id, material.name]),
+  );
+  const pills = libraryPills(state.filter, {
+    status: designStatusLabel,
+    collection: (id) => collectionNames.get(id) ?? "Collection",
+    material: (id) => materialNames.get(id) ?? "Material",
+  });
+
   const pressFor = (designId: string): PressHighlightHandlers => ({
     pressed: state.press?.designId === designId,
     onPressIn: () => dispatch({ type: "press-started", designId }),
@@ -277,6 +300,18 @@ export function LibraryScreen() {
               />
             </View>
           </View>
+
+          {pills.length > 0 ? (
+            <LibraryPills
+              pills={pills}
+              onPress={(pill) => dispatch({ type: "pill-pressed", facet: pill.kind })}
+              onClear={(pill) =>
+                pill.kind === "query"
+                  ? dispatch({ type: "query-cleared" })
+                  : dispatch({ type: "facet-pill-cleared", facet: pill.kind })
+              }
+            />
+          ) : null}
 
           {library.error ? (
             <Text className="text-destructive mt-6">{library.error.message}</Text>
@@ -325,6 +360,8 @@ export function LibraryScreen() {
       </View>
 
       <LibraryFab bottom={fabBottom} onAdd={() => router.push("/designs/new")} />
+
+      <SearchSheet open={state.sheet === "search"} draft={state.queryDraft} send={dispatch} />
     </SafeAreaView>
   );
 }
