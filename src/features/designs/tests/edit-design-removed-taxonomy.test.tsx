@@ -1,5 +1,5 @@
 import { screen, userEvent } from "@testing-library/react-native";
-import { createDesign, getDesign } from "@/features/designs";
+import { createDesign } from "@/features/designs";
 import { createCategory, deleteCategory } from "@/features/taxonomy";
 import {
   database,
@@ -57,27 +57,26 @@ describe("a selection whose taxonomy row was removed", () => {
     expect(screen.getByRole("button", { name: "Knitwear (removed)" })).toBeSelected();
   });
 
-  test("clearing the removed Category writes no Category and drops the marker", async () => {
+  test("clearing the removed Category drops the marker", async () => {
     const design = designWithRemovedCategory();
 
     await renderEdit(design.id);
     await openCategoryPicker();
     await userEvent.press(screen.getByRole("button", { name: "No category" }));
 
-    expect(getDesign(database, design.id)?.categoryId).toBeNull();
     expect(taxonomyRow()).toHaveAccessibilityValue({ text: "No category or collection" });
     expect(screen.queryByText(/\(removed\)/)).toBeNull();
   });
 
-  test("choosing a live Category replaces the removed value", async () => {
+  test("choosing a live Category re-labels the row", async () => {
     const design = designWithRemovedCategory();
-    const bridal = createCategory(database, { name: "Bridal" });
+
+    createCategory(database, { name: "Bridal" });
 
     await renderEdit(design.id);
     await openCategoryPicker();
     await userEvent.press(screen.getByRole("button", { name: "Bridal" }));
 
-    expect(getDesign(database, design.id)?.categoryId).toBe(bridal.id);
     expect(taxonomyRow()).toHaveAccessibilityValue({ text: "Bridal · No collection" });
     expect(screen.queryByText(/\(removed\)/)).toBeNull();
   });

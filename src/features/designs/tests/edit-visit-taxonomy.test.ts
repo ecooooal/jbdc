@@ -11,6 +11,7 @@ const LIVE_CATEGORIES = [{ id: KNITWEAR, name: "Knitwear" }];
 /** What the name read resolves, deleted rows included. */
 const NAMES = new Map([
   [DRESS, "Dress"],
+  [KNITWEAR, "Knitwear"],
   ["category-hat", "Hat"],
 ]);
 
@@ -55,8 +56,8 @@ describe("the visit's taxonomy values", () => {
     expect(category.items.some((item) => item.name.startsWith("Hat"))).toBe(false);
   });
 
-  test("a live value's name comes from the picker list, not the name read", () => {
-    const category = taxonomySelection(KNITWEAR, new Map([[KNITWEAR, "Stale"]]), LIVE_CATEGORIES);
+  test("a live value's label comes from the name read, not the picker row", () => {
+    const category = taxonomySelection(KNITWEAR, NAMES, [{ id: KNITWEAR, name: "Stale" }]);
 
     expect(category.value).toEqual({ id: KNITWEAR, name: "Knitwear", removed: false });
   });

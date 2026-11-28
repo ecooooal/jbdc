@@ -32,6 +32,7 @@ import { ReadError } from "./read-error";
 import { RowPencil } from "./row-pencil";
 import { EditSectionTabs } from "./section-tabs";
 import { TaxonomyField } from "./taxonomy-field";
+import { TaxonomyParts } from "./taxonomy-parts";
 
 /**
  * Edit for one Design. The hero holds the Design's identity, which the owner
@@ -120,7 +121,6 @@ export function EditDesignScreen({
     collections.map((entry) => ({ id: entry.id, name: taxonomyLabel(entry) })),
   );
   const taxonomy = taxonomySummary(category, collection);
-  const hasTaxonomy = category.value !== null || collection.value !== null;
 
   function textRowLeft(field: DesignTextEditableField): void {
     send({ type: "text-row-left", field });
@@ -320,23 +320,7 @@ export function EditDesignScreen({
                 accessibilityValue={{ text: taxonomy }}
                 className="border-border active:bg-accent flex-row items-center justify-between gap-3 rounded-md border p-4"
               >
-                {hasTaxonomy ? (
-                  <Text className="flex-1 leading-6">
-                    <Text className={category.value?.removed ? "text-muted-foreground" : undefined}>
-                      {category.value?.name ?? "No category"}
-                    </Text>
-                    {" · "}
-                    <Text
-                      className={collection.value?.removed ? "text-muted-foreground" : undefined}
-                    >
-                      {collection.value?.name ?? "No collection"}
-                    </Text>
-                  </Text>
-                ) : (
-                  <Text variant="muted" className="flex-1">
-                    {taxonomy}
-                  </Text>
-                )}
+                <TaxonomyParts category={category} collection={collection} />
                 <RowPencil />
               </Pressable>
 
