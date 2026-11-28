@@ -140,6 +140,40 @@ test("several Collections count the facet pill and its X resets the facet", asyn
   expect(screen.getByText("Autumn coat")).toBeTruthy();
 });
 
+test("a facet with nothing to offer reads one quiet line", async () => {
+  const user = userEvent.setup();
+
+  createDesign(database, { name: "Only design" }, 1000);
+
+  await renderLibrary();
+  await openFilters(user);
+
+  expect(facet("filter-collections").getByText("No collections yet.")).toBeTruthy();
+  expect(facet("filter-materials").getByText("No materials yet.")).toBeTruthy();
+});
+
+test("Clear filters waits, disabled, until a facet leaves its default", async () => {
+  const user = userEvent.setup();
+
+  createDesign(database, { name: "Only design" }, 1000);
+
+  await renderLibrary();
+  await openFilters(user);
+
+  const clear = filterSheet().getByRole("button", { name: "Clear filters" });
+
+  expect(clear).toBeDisabled();
+
+  await user.press(facet("filter-statuses").getByRole("checkbox", { name: "Rejected" }));
+
+  expect(clear).toBeEnabled();
+
+  await user.press(clear);
+
+  expect(clear).toBeDisabled();
+  expect(facet("filter-statuses").getByRole("checkbox", { name: "Rejected" })).not.toBeChecked();
+});
+
 test("Clear filters returns the Status facet to the default four", async () => {
   const user = userEvent.setup();
 

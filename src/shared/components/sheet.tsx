@@ -4,7 +4,14 @@ import {
   type SurfaceStyle,
 } from "@swmansion/react-native-bottom-sheet";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { Keyboard, ScrollView, View, type ColorValue } from "react-native";
+import {
+  Keyboard,
+  ScrollView,
+  View,
+  type ColorValue,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import { KeyboardController, KeyboardEvents } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useResolveClassNames } from "uniwind";
@@ -13,7 +20,7 @@ import { SheetFrame, SheetSurface } from "./sheet-surface";
 import { useSheetDepth } from "./sheet-stack";
 
 /** The floating card's gap from the screen's sides, and above its bottom safe area. */
-const SHEET_INSET = 12;
+export const SHEET_INSET = 12;
 
 /**
  * DESIGN.md's Quiet Turn: a sheet arrives and leaves within 200ms. The same
@@ -204,6 +211,7 @@ export function Sheet({
 export function SheetBody({
   testID,
   className,
+  style,
   scroll = false,
   header,
   footer,
@@ -211,6 +219,13 @@ export function SheetBody({
 }: {
   testID?: string;
   className?: string;
+  /**
+   * The body's own ceiling. A body whose height is a column of fixed rows and
+   * lists that can scroll sets the card's maximum here, so the lists shrink
+   * inside it instead of growing under the card's edge; without one the body
+   * hugs whatever it holds.
+   */
+  style?: StyleProp<ViewStyle>;
   /** Let the rows scroll inside the plate when they outgrow the card. */
   scroll?: boolean;
   /** The title row, pinned above the rows that scroll. */
@@ -221,7 +236,7 @@ export function SheetBody({
 }) {
   if (!scroll) {
     return (
-      <View testID={testID} className={cn("gap-4 p-6", className)}>
+      <View testID={testID} style={style} className={cn("gap-4 p-6", className)}>
         <SheetFrame />
         {header}
         {children}
@@ -231,7 +246,7 @@ export function SheetBody({
   }
 
   return (
-    <View testID={testID} className={cn("shrink gap-4 p-6", className)}>
+    <View testID={testID} style={style} className={cn("shrink gap-4 p-6", className)}>
       <SheetFrame />
       {header}
       <ScrollView

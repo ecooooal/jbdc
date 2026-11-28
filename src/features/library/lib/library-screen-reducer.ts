@@ -256,7 +256,7 @@ function sameStatuses(left: readonly DesignStatus[], right: readonly DesignStatu
 }
 
 /** Whether the Statuses, Collections, and Materials all sit on their defaults. */
-function hasDefaultFacets(filter: LibraryFilter): boolean {
+export function hasDefaultFacets(filter: LibraryFilter): boolean {
   return (
     sameStatuses(filter.statuses, DEFAULT_LIBRARY_FILTER.statuses) &&
     filter.collectionIds.length === 0 &&
