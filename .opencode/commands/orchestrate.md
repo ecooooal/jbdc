@@ -102,6 +102,10 @@ Estimate the candidate's paths from its `## Steps`, its acceptance criteria, and
 A ticket does not run while another in-flight ticket can touch the same file. Count these as the same file: the same
 path, the same feature package under `src/features`, or a reducer and the test file that drives it.
 
+A docs path is the exception: hold only when both tickets edit the same heading or section of it. Two tickets that
+each add their own entry to `docs/CODE-VOCABULARY.md` dispatch in parallel; merge the later branch after the earlier
+one, and report a doc conflict at merge rather than holding both at the gate.
+
 If they collide: do not dispatch. Do not cut its worktree. Do not post its Base. Hold it, and say so at once, in one
 line: `Held #<n>: overlaps #<m> on <path>. Queued behind #<m>.` Dispatch it only after `<m>` merges.
 
@@ -129,7 +133,7 @@ Do not paste skills into the prompt.
 ## 4. Review each report
 
 1. `git -C /home/echo/workspace/wt/<n> log --oneline <base>..HEAD` — on the first review, compare the final commit list to the implementer's declared steps plus the exception commits it declared (a rename, generated files, steering, a broken baseline). Each step has one `implement (#<n>): behaviour` commit; each exception travels alone and was named in the first response. A missing step, an undeclared commit, or a step collapsed into another holds the ticket: send it back with the declared list; the repairer cannot add step commits. After a repair the branch carries the same list plus one `review` commit; do not reapply the check to a delta review.
-2. Load the `code-review` skill and run it here, against the worktree: fixed point `<base>`, diff command `git -C /home/echo/workspace/wt/<n> diff <base>...HEAD`, commit list from the same worktree, spec the ticket itself (`gh issue view <n>`), plus the parent's `## Implementation Decisions` when the ticket carries a `## Parent`. Pass the model this ticket was dispatched with; the repair reuses it. You own its step 4: start the two axis subagents yourself. The harness permits one level of subagent, so they run at level one from here; a subagent that loaded this skill would need level two, and the harness refuses it. Its Standards axis covers the `CODING_STANDARDS.md` judgement calls; its Spec axis covers each acceptance criterion and flags anything outside the ticket's scope. Give the Standards axis the ticket body too, and say that the body is spec: wording it mandates — a doc citation, a commit subject — is not a standards breach.
+2. Load the `code-review` skill and run it here, against the worktree: fixed point `<base>`, diff command `git -C /home/echo/workspace/wt/<n> diff <base>...HEAD`, commit list from the same worktree, spec the ticket itself (`gh issue view <n>`), plus the parent's `## Implementation Decisions` when the ticket carries a `## Parent`. Pass the model this ticket was dispatched with; the repair reuses it. You own its step 4: start the two axis subagents yourself. The harness permits one level of subagent, so they run at level one from here; a subagent that loaded this skill would need level two, and the harness refuses it. Its Standards axis covers the `CODING_STANDARDS.md` judgement calls; its Spec axis covers each acceptance criterion and flags anything outside the ticket's scope. Give the Standards axis the ticket body too, and say that the body is spec: wording it mandates — a doc citation, a commit subject — is not a standards breach. Give the Spec axis `CODING_STANDARDS.md` and `DESIGN.md` to resolve conflicts only: a criterion a repo doc forbids or overrides is a **Conflict**, not a miss — name the criterion, the doc, and the winner. Repo docs win on imports; `DESIGN.md` wins on visual decisions.
 3. Skim the diff for scope; do not line-read it. `git diff --stat <base>...HEAD`, `git diff --name-only <base>...HEAD`, and the step subjects. Confirm the file set matches the ticket's package and screens; anything outside the ticket is a finding, not a bonus. The axes read the lines.
 4. Record which model dispatched the ticket: the repair reuses it, and the report names it.
 
@@ -172,7 +176,10 @@ the brief named. This is the only independent look at the repair, because the re
 
 Escalate to a full read only when the repair touches a file outside the brief, the delta review contradicts the
 repairer's report, or the ticket is `device-pending`. A still-broken `Fix` item marks the ticket stalled: report
-it; there is no second round. A finding outside the brief is a residual in §8; it does not reopen repair.
+it; a plain still-broken item earns no further brief. A finding outside the brief is a residual in §8; it does not
+reopen repair, with one exception: a **regression** — a documented violation the delta review attributes to the
+repair's own hunks — holds the merge and earns one second repair scoped to that violation. When the regression needs
+a design decision rather than a repair, hold the branch and report.
 
 ## 7. Stalls
 

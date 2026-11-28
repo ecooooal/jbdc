@@ -22,6 +22,7 @@ Rules:
 
 - **Fix items: six maximum.** More means the ticket was too coarse: split the ticket, do not lengthen the brief.
 - **Each Fix row names the shape, not only the file.** "Read `view.stage`" comes back as `view.stage ?? state.kind`. Name the value whose fallback is dead, so the repairer deletes it instead of keeping it as a guard.
+- **An appearance Fix names its surface.** A row that changes the ink on a row with a background or selection fill names the fill token and the `DESIGN.md` pairing it will sit on. No pairing exists: Split to a design ticket, never a Fix.
 - One sentence per cell, and no `|` inside a cell.
 - A Fix that would change an acceptance criterion is a Split or a stop, never a silent repair.
 
@@ -88,4 +89,4 @@ Done when the repairer returns a SHA range, or your own repair commit exists.
 
 Report the brief location, the reviewed head, the repaired SHA range, and any item the repairer could not complete. `code-review` §6 owns the delta re-review; do not start it here.
 
-Never push, merge, close the ticket, edit its body or labels, write a second brief for the same review, or widen a Fix into adjacent work. A finding outside the brief is a residual for the caller.
+Never push, merge, close the ticket, edit its body or labels, or widen a Fix into adjacent work. A second brief is allowed only as the regression brief `code-review` §6 defines, scoped to the violating hunks. A finding outside the brief is a residual for the caller.
