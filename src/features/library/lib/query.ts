@@ -1,28 +1,18 @@
-import { and, desc, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, exists, inArray, isNull, sql } from "drizzle-orm";
 import {
   categories,
   collections,
   declareLiveRead,
-  DESIGN_STATUSES,
+  designMaterials,
   designs,
   images,
   type Database,
   type DesignStatus,
+  type LiveReadDeclaration,
 } from "@/features/database";
 import { coverOf, type Image } from "@/features/images";
 import { readTaxonomyNames, taxonomyLabel } from "@/features/taxonomy";
-
-/**
- * The one Status the default Library hides. Every other Status in the schema
- * is shown, so a Status added to `DESIGN_STATUSES` joins the Library without an
- * edit here.
- */
-const HIDDEN_LIBRARY_STATUSES: readonly DesignStatus[] = ["rejected"];
-
-/** The statuses the Library shows before any filter is chosen. */
-export const DEFAULT_LIBRARY_STATUSES: readonly DesignStatus[] = DESIGN_STATUSES.filter(
-  (status) => !HIDDEN_LIBRARY_STATUSES.includes(status),
-);
+import { DEFAULT_LIBRARY_FILTER, type LibraryFilter } from "./filter";
 
 export type LibraryDesign = {
   id: string;
@@ -45,14 +35,60 @@ type LibraryDesignRow = {
 };
 
 /**
- * The Library's default query: active statuses, no soft-deleted rows, most
- * recently updated first. Taxonomy names are resolved separately, through the
- * one name read, so a rename or a delete is never stale beside the row.
- *
- * Module-private: only this module's own reads (`listLibraryDesigns` and
- * `libraryDesignsRead`) name it; the package entry exposes those reads.
+ * The literal text a name, a description, or a taxonomy entry must contain.
+ * Trimmed and lowercased to match the `search_text` the write path maintains.
  */
-function libraryDesignsQuery(database: Database) {
+function normalizedText(text: string): string {
+  return text.trim().toLowerCase();
+}
+
+/**
+ * `LIKE` metacharacters as their literal characters. The backslash escapes the
+ * escape character itself, so a stored backslash stays one backslash.
+ */
+function escapedLikeText(text: string): string {
+  return text.replace(/[\\%_]/g, (character) => `\\${character}`);
+}
+
+/**
+ * The Library's filtered query: the chosen Statuses, Collections, Materials,
+ * and the literal text over `search_text`, with no soft-deleted rows, most
+ * recently updated first. Within one facet the values are ORed; across facets
+ * and the text they are ANDed. An empty Status set can match no row; an empty
+ * text, Collection set, or Material set adds no predicate.
+ *
+ * Module-private: only this module's own reads name it.
+ */
+function libraryDesignsQuery(database: Database, filter: LibraryFilter) {
+  if (filter.statuses.length === 0) return null;
+
+  const text = normalizedText(filter.text);
+  const predicates = [isNull(designs.deletedAt), inArray(designs.status, [...filter.statuses])];
+
+  if (text.length > 0) {
+    predicates.push(sql`${designs.searchText} like ${`%${escapedLikeText(text)}%`} escape '\\'`);
+  }
+
+  if (filter.collectionIds.length > 0) {
+    predicates.push(inArray(designs.collectionId, [...filter.collectionIds]));
+  }
+
+  if (filter.materialIds.length > 0) {
+    predicates.push(
+      exists(
+        database.db
+          .select({ one: sql`1` })
+          .from(designMaterials)
+          .where(
+            and(
+              eq(designMaterials.designId, designs.id),
+              inArray(designMaterials.materialId, [...filter.materialIds]),
+            ),
+          ),
+      ),
+    );
+  }
+
   return database.db
     .select({
       id: designs.id,
@@ -63,7 +99,7 @@ function libraryDesignsQuery(database: Database) {
       updatedAt: designs.updatedAt,
     })
     .from(designs)
-    .where(and(inArray(designs.status, [...DEFAULT_LIBRARY_STATUSES]), isNull(designs.deletedAt)))
+    .where(and(...predicates))
     .orderBy(desc(designs.updatedAt));
 }
 
@@ -122,24 +158,54 @@ function coversFor(database: Database, designIds: readonly string[]): Map<string
   return covers;
 }
 
-/** Runs the default query once. The screen uses the live hook instead. */
-export function listLibraryDesigns(database: Database): LibraryDesign[] {
-  return withTaxonomyNames(database, libraryDesignsQuery(database).all());
+/**
+ * Runs the filtered query once. The screen uses the live hook instead. An
+ * empty Status set returns no Designs without querying, because no row can
+ * satisfy a facet the Owner cleared.
+ */
+export function listLibraryDesigns(
+  database: Database,
+  filter: LibraryFilter = DEFAULT_LIBRARY_FILTER,
+): LibraryDesign[] {
+  const query = libraryDesignsQuery(database, filter);
+
+  return query ? withTaxonomyNames(database, query.all()) : [];
+}
+
+/** Whether the catalog holds any Design that is not in Trash, whatever its Status. */
+export function catalogHasDesigns(database: Database): boolean {
+  return (
+    database.db
+      .select({ id: designs.id })
+      .from(designs)
+      .where(isNull(designs.deletedAt))
+      .limit(1)
+      .get() !== undefined
+  );
 }
 
 /** The one row shape the Library's live read produces, before status. */
 export type LibraryRows = {
   designs: LibraryDesign[];
+  catalogHasDesigns: boolean;
 };
 
 /**
- * The Library read: the default query's rows and the tables it watches. The
- * names come from the taxonomy name read, but a rename or a delete still has
- * to re-run this read, so those tables are declared here; the Cover is derived
- * from the images table, so it is declared too (ADR-0005).
+ * The Library read: the filtered rows, whether the catalog holds a live Design,
+ * and every table it watches. The names come from the taxonomy name read, but a
+ * rename or a delete still has to re-run this read, so those tables are
+ * declared here; the Cover is derived from the images table and the Material
+ * facet joins the uses, so both are declared too (ADR-0005).
  */
-export const libraryDesignsRead = declareLiveRead<LibraryRows>({
-  tables: [designs, categories, collections, images],
-  read: (database) => ({ designs: listLibraryDesigns(database) }),
-  empty: { designs: [] },
-});
+export function libraryDesignsRead(
+  filter: LibraryFilter = DEFAULT_LIBRARY_FILTER,
+): LiveReadDeclaration<LibraryRows> {
+  return declareLiveRead<LibraryRows>({
+    tables: [designs, designMaterials, images, categories, collections],
+    read: (database) => ({
+      designs: listLibraryDesigns(database, filter),
+      catalogHasDesigns: catalogHasDesigns(database),
+    }),
+    empty: { designs: [], catalogHasDesigns: false },
+  });
+}

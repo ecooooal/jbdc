@@ -1,12 +1,13 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { eq } from "drizzle-orm";
 import {
   categories,
   collections,
-  DESIGN_STATUSES,
   designs,
+  designMaterials,
   images,
   type Database,
   type DesignStatus,
@@ -15,47 +16,85 @@ import {
 } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
 import { expectLiveReadReruns } from "@/features/database/testing-live";
-import { createDesign } from "@/features/designs";
+import { changeStatus, createDesign, writeDesign } from "@/features/designs";
 import { writeImages, type ImageStore } from "@/features/images";
 import { createTempImageStore } from "@/features/images/testing";
 import { listLibraryDesigns } from "@/features/library";
-import { libraryDesignsRead } from "../lib/query";
+import { createMaterial } from "@/features/materials";
 import { createCategory, createCollection } from "@/features/taxonomy";
+import { DEFAULT_LIBRARY_FILTER, type LibraryFilter } from "../lib/filter";
+import { catalogHasDesigns, libraryDesignsRead } from "../lib/query";
 
-type NewDesign = {
-  status?: DesignStatus;
-  updatedAt?: number;
-  deletedAt?: number;
-  categoryId?: string;
-  collectionId?: string;
-};
+let database: ReturnType<typeof createTempDatabase>["database"];
+let dispose: () => void;
+let sourceDirectory: string;
+let store: ImageStore;
+let disposeStore: () => void;
 
-describe("the Library live read", () => {
-  let database: ReturnType<typeof createTempDatabase>["database"];
-  let dispose: () => void;
-  let sourceDirectory: string;
-  let store: ImageStore;
-  let disposeStore: () => void;
+beforeEach(() => {
+  ({ database, dispose } = createTempDatabase());
+  sourceDirectory = mkdtempSync(join(tmpdir(), "jbdc-library-images-"));
+  ({ store, dispose: disposeStore } = createTempImageStore());
+});
 
-  beforeEach(() => {
-    ({ database, dispose } = createTempDatabase());
-    sourceDirectory = mkdtempSync(join(tmpdir(), "jbdc-library-images-"));
-    ({ store, dispose: disposeStore } = createTempImageStore());
-  });
+afterEach(() => {
+  dispose();
+  disposeStore();
+  rmSync(sourceDirectory, { recursive: true, force: true });
+});
 
-  afterEach(() => {
-    dispose();
-    disposeStore();
-    rmSync(sourceDirectory, { recursive: true, force: true });
-  });
+/** A filter that changes one facet of the default. */
+function filter(changes: Partial<LibraryFilter>): LibraryFilter {
+  return { ...DEFAULT_LIBRARY_FILTER, ...changes };
+}
 
+/** The names the read returns, in its order. */
+function names(changes: Partial<LibraryFilter> = {}): string[] {
+  return listLibraryDesigns(database, filter(changes)).map((design) => design.name);
+}
+
+/** Creates a Design and moves it to `status`, so both the row and its search text exist. */
+function designWithStatus(name: string, status: DesignStatus, now: number): string {
+  const design = createDesign(database, { name }, now - 1);
+
+  if (status !== "concept") {
+    changeStatus(
+      database,
+      design.id,
+      status === "rejected"
+        ? { status, reason: "Too costly", potentialImprovements: null }
+        : { status },
+      now,
+    );
+  }
+
+  return design.id;
+}
+
+/** Adds one Material use, which rebuilds the Design's search text. */
+function useMaterial(designId: string, materialId: string, colour: string, now: number) {
+  writeDesign(
+    database,
+    designId,
+    { uses: [{ kind: "add", input: { materialId, colour, role: "main" } }] },
+    now,
+  );
+}
+
+describe("the Library read's live declarations", () => {
   test("keeps its declared default and matches the direct read", () => {
-    expect(libraryDesignsRead.empty).toEqual({ designs: [] });
-    expect(libraryDesignsRead.read(database)).toEqual({ designs: listLibraryDesigns(database) });
+    const read = libraryDesignsRead();
+
+    expect(read.empty).toEqual({ designs: [], catalogHasDesigns: false });
+    expect(read.read(database)).toEqual({
+      designs: listLibraryDesigns(database),
+      catalogHasDesigns: catalogHasDesigns(database),
+    });
   });
 
   test("re-runs when any table it reads changes", async () => {
     const sourcePath = join(sourceDirectory, "sketch.jpg");
+
     writeFileSync(sourcePath, "sketch bytes");
 
     const writes = new Map<LiveReadTable, (db: Database) => void | Promise<void>>([
@@ -63,6 +102,29 @@ describe("the Library live read", () => {
         designs,
         (db) => {
           createDesign(db, { name: "Wool coat" });
+        },
+      ],
+      [
+        designMaterials,
+        (db) => {
+          const design = createDesign(db, { name: "Wool coat" }, 100);
+          const wool = createMaterial(db, { name: "Wool" }, 200);
+
+          useMaterial(design.id, wool.id, "Oyster", 300);
+        },
+      ],
+      [
+        images,
+        async (db) => {
+          const design = createDesign(db, { name: "Wool coat" }, 100);
+
+          await writeImages(
+            db,
+            store,
+            design.id,
+            { kind: "attach", images: [{ sourcePath, kind: "sketch" }] },
+            200,
+          );
         },
       ],
       [
@@ -77,196 +139,321 @@ describe("the Library live read", () => {
           createCollection(db, { name: "Spring 2027", year: 2027 });
         },
       ],
-      [
-        images,
-        async (db) => {
-          const designId = createDesign(db, { name: "Wool coat" }, 500).id;
-
-          await writeImages(
-            db,
-            store,
-            designId,
-            { kind: "attach", images: [{ sourcePath, kind: "sketch" }] },
-            1000,
-          );
-        },
-      ],
     ]);
 
     for (const [table, write] of writes) {
-      await expectLiveReadReruns(libraryDesignsRead, table, database, write);
+      await expectLiveReadReruns(libraryDesignsRead(), table, database, write);
     }
   });
 });
 
-describe("library query", () => {
-  let database: ReturnType<typeof createTempDatabase>["database"];
-  let dispose: () => void;
-  let sourceDirectory: string;
-  let store: ImageStore;
-  let disposeStore: () => void;
+describe("the Library read's Statuses", () => {
+  test("returns only live Designs", () => {
+    designWithStatus("Concept", "concept", 10);
+    designWithStatus("Rejected", "rejected", 20);
 
-  beforeEach(() => {
-    ({ database, dispose } = createTempDatabase());
-    sourceDirectory = mkdtempSync(join(tmpdir(), "jbdc-library-images-"));
-    ({ store, dispose: disposeStore } = createTempImageStore());
-  });
+    const removed = designWithStatus("Trashed", "approved", 30);
 
-  afterEach(() => {
-    dispose();
-    disposeStore();
-    rmSync(sourceDirectory, { recursive: true, force: true });
-  });
+    database.db.update(designs).set({ deletedAt: 40 }).where(eq(designs.id, removed)).run();
 
-  async function attachImage(
-    designId: string,
-    kind: ImageKind,
-    name: string,
-    bytes: string,
-    now: number,
-  ) {
-    const sourcePath = join(sourceDirectory, name);
-
-    writeFileSync(sourcePath, bytes);
-    await writeImages(
-      database,
-      store,
-      designId,
-      { kind: "attach", images: [{ sourcePath, kind }] },
-      now,
-    );
-  }
-
-  function insertDesign(name: string, design: NewDesign = {}) {
-    const id = randomUUID();
-    const updatedAt = design.updatedAt ?? 0;
-
-    database.db
-      .insert(designs)
-      .values({
-        id,
-        name,
-        status: design.status ?? "concept",
-        searchText: name.toLowerCase(),
-        createdAt: 0,
-        updatedAt,
-        deletedAt: design.deletedAt,
-        categoryId: design.categoryId,
-        collectionId: design.collectionId,
-      })
-      .run();
-
-    return id;
-  }
-
-  test("returns no rows for an empty database", () => {
-    expect(listLibraryDesigns(database)).toEqual([]);
-  });
-
-  test("excludes soft-deleted and rejected designs", () => {
-    insertDesign("Soft deleted", { deletedAt: 1 });
-    insertDesign("Rejected", { status: "rejected" });
-    insertDesign("Still in development", { status: "in_development" });
-
-    expect(listLibraryDesigns(database).map((design) => design.name)).toEqual([
-      "Still in development",
-    ]);
-  });
-
-  test("includes exactly the Statuses that are not Rejected", () => {
-    for (const status of DESIGN_STATUSES) insertDesign(status, { status });
-
-    const statuses = listLibraryDesigns(database).map((design) => design.status);
-    const shown = DESIGN_STATUSES.filter((status) => status !== "rejected");
-
-    expect([...statuses].sort()).toEqual([...shown].sort());
-  });
-
-  test("includes active statuses, most recently updated first", () => {
-    insertDesign("Concept", { status: "concept", updatedAt: 10 });
-    insertDesign("Produced", { status: "produced", updatedAt: 30 });
-    insertDesign("Approved", { status: "approved", updatedAt: 20 });
-
-    expect(listLibraryDesigns(database).map((design) => design.name)).toEqual([
-      "Produced",
-      "Approved",
+    expect(names({ statuses: ["concept", "rejected", "approved"] })).toEqual([
+      "Rejected",
       "Concept",
     ]);
   });
 
-  test("returns category and collection names, or null when unset", () => {
-    const categoryId = randomUUID();
-    const collectionId = randomUUID();
+  test("defaults to the four active Statuses", () => {
+    const statuses: DesignStatus[] = [
+      "concept",
+      "in_development",
+      "approved",
+      "produced",
+      "rejected",
+    ];
 
-    database.db.insert(categories).values({ id: categoryId, name: "Dress", createdAt: 0 }).run();
-    database.db
-      .insert(collections)
-      .values({ id: collectionId, name: "Spring 2027", year: 2027, createdAt: 0 })
-      .run();
+    statuses.forEach((status, index) => designWithStatus(status, status, (index + 1) * 10));
 
-    insertDesign("In a collection", { categoryId, collectionId, updatedAt: 40 });
-    insertDesign("Bare design", { updatedAt: 50 });
+    expect(
+      listLibraryDesigns(database)
+        .map((design) => design.status)
+        .sort(),
+    ).toEqual(["approved", "concept", "in_development", "produced"]);
+  });
 
-    const [bare, inCollection] = listLibraryDesigns(database);
+  test("returns no Designs for an empty Status set", () => {
+    designWithStatus("Concept", "concept", 10);
 
-    expect(bare).toMatchObject({
-      name: "Bare design",
-      category: null,
-      collection: null,
-    });
+    expect(names({ statuses: [] })).toEqual([]);
+  });
+
+  test("includes Rejected Designs when Rejected is selected", () => {
+    designWithStatus("Concept", "concept", 10);
+    designWithStatus("Rejected", "rejected", 20);
+
+    expect(names({ statuses: ["rejected"] })).toEqual(["Rejected"]);
+  });
+});
+
+describe("the Library read's text", () => {
+  test("matches a name substring, ignoring case and surrounding whitespace", () => {
+    createDesign(database, { name: "Silk slip dress" }, 10);
+    createDesign(database, { name: "Wool coat" }, 20);
+
+    expect(names({ text: "  SILK  " })).toEqual(["Silk slip dress"]);
+  });
+
+  test("matches a description substring", () => {
+    createDesign(database, { name: "Dress", description: "Bias cut with a cowl neck" }, 10);
+    createDesign(database, { name: "Coat", description: "Double breasted" }, 20);
+
+    expect(names({ text: "cowl" })).toEqual(["Dress"]);
+  });
+
+  test("matches a Specification substring", () => {
+    createDesign(
+      database,
+      { name: "Dress", garmentDetails: "Hand-finished hem", constructionNotes: "French seams" },
+      10,
+    );
+    createDesign(database, { name: "Coat" }, 20);
+
+    expect(names({ text: "hand-finished" })).toEqual(["Dress"]);
+    expect(names({ text: "french seams" })).toEqual(["Dress"]);
+  });
+
+  test("matches a Creative direction substring", () => {
+    createDesign(database, { name: "Dress", mood: "Quiet storm", concept: "Weathering" }, 10);
+    createDesign(database, { name: "Coat", palette: "Ochre" }, 20);
+
+    expect(names({ text: "quiet storm" })).toEqual(["Dress"]);
+    expect(names({ text: "weathering" })).toEqual(["Dress"]);
+  });
+
+  test("matches a Category name", () => {
+    const knitwear = createCategory(database, { name: "Knitwear" }, 1);
+
+    createDesign(database, { name: "Dress", categoryId: knitwear.id }, 10);
+    createDesign(database, { name: "Coat" }, 20);
+
+    expect(names({ text: "knitwear" })).toEqual(["Dress"]);
+  });
+
+  test("matches a Collection name", () => {
+    const spring = createCollection(database, { name: "Spring", year: 2027 }, 1);
+
+    createDesign(database, { name: "Dress", collectionId: spring.id }, 10);
+    createDesign(database, { name: "Coat" }, 20);
+
+    expect(names({ text: "spring" })).toEqual(["Dress"]);
+  });
+
+  test("matches a Material name and a Material colour", () => {
+    const silk = createMaterial(database, { name: "Silk crêpe" }, 1);
+    const design = createDesign(database, { name: "Dress" }, 10);
+
+    useMaterial(design.id, silk.id, "Oyster", 20);
+    createDesign(database, { name: "Coat" }, 30);
+
+    expect(names({ text: "crêpe" })).toEqual(["Dress"]);
+    expect(names({ text: "oyster" })).toEqual(["Dress"]);
+  });
+
+  test("treats a percent sign as a literal character", () => {
+    createDesign(database, { name: "Dress", description: "50% wool" }, 10);
+    createDesign(database, { name: "Coat", description: "Linen" }, 20);
+
+    expect(names({ text: "%" })).toEqual(["Dress"]);
+  });
+
+  test("treats an underscore as a literal character", () => {
+    createDesign(database, { name: "Dress", description: "silk_crepe" }, 10);
+    createDesign(database, { name: "Coat", description: "silk crepe" }, 20);
+
+    expect(names({ text: "_" })).toEqual(["Dress"]);
+  });
+
+  test("an empty text adds no predicate", () => {
+    createDesign(database, { name: "Dress" }, 10);
+    createDesign(database, { name: "Coat" }, 20);
+
+    expect(names({ text: "   " })).toEqual(["Coat", "Dress"]);
+  });
+});
+
+describe("the Library read's facets", () => {
+  test("the Collection filter returns only the chosen Collections", () => {
+    const spring = createCollection(database, { name: "Spring" }, 1);
+    const autumn = createCollection(database, { name: "Autumn" }, 2);
+
+    createDesign(database, { name: "Spring dress", collectionId: spring.id }, 10);
+    createDesign(database, { name: "Autumn coat", collectionId: autumn.id }, 20);
+    createDesign(database, { name: "Unfiled skirt" }, 30);
+
+    expect(names({ collectionIds: [spring.id, autumn.id] })).toEqual([
+      "Autumn coat",
+      "Spring dress",
+    ]);
+    expect(names({ collectionIds: [spring.id] })).toEqual(["Spring dress"]);
+  });
+
+  test("the Material filter returns only Designs using a chosen Material", () => {
+    const silk = createMaterial(database, { name: "Silk" }, 1);
+    const wool = createMaterial(database, { name: "Wool" }, 2);
+    const silkDress = createDesign(database, { name: "Silk dress" }, 10);
+    const woolCoat = createDesign(database, { name: "Wool coat" }, 20);
+    const both = createDesign(database, { name: "Silk-wool jacket" }, 30);
+
+    useMaterial(silkDress.id, silk.id, "Ivory", 11);
+    useMaterial(woolCoat.id, wool.id, "Charcoal", 21);
+    useMaterial(both.id, silk.id, "Oyster", 31);
+    useMaterial(both.id, wool.id, "Oatmeal", 32);
+
+    expect(names({ materialIds: [silk.id] })).toEqual(["Silk-wool jacket", "Silk dress"]);
+    expect(names({ materialIds: [wool.id] })).toEqual(["Silk-wool jacket", "Wool coat"]);
+  });
+
+  test("the facets and the text combine with AND", () => {
+    const spring = createCollection(database, { name: "Spring" }, 1);
+    const silk = createMaterial(database, { name: "Silk" }, 2);
+    const wool = createMaterial(database, { name: "Wool" }, 3);
+    const matching = createDesign(database, { name: "Silk dress", collectionId: spring.id }, 10);
+    const wrongText = createDesign(database, { name: "Silk coat", collectionId: spring.id }, 20);
+    const wrongStatus = createDesign(
+      database,
+      { name: "Silk dress rejected", collectionId: spring.id },
+      30,
+    );
+    const wrongCollection = createDesign(database, { name: "Silk dress unfiled" }, 40);
+    const wrongMaterial = createDesign(
+      database,
+      { name: "Silk dress wool", collectionId: spring.id },
+      50,
+    );
+
+    useMaterial(matching.id, silk.id, "Ivory", 11);
+    useMaterial(wrongText.id, silk.id, "Ivory", 21);
+    useMaterial(wrongStatus.id, silk.id, "Ivory", 31);
+    useMaterial(wrongCollection.id, silk.id, "Ivory", 41);
+    useMaterial(wrongMaterial.id, wool.id, "Oatmeal", 51);
+    changeStatus(
+      database,
+      wrongStatus.id,
+      { status: "rejected", reason: null, potentialImprovements: null },
+      32,
+    );
+
+    // No text: the Status, Collection, and Material facets still AND.
+    expect(
+      names({
+        statuses: ["concept"],
+        collectionIds: [spring.id],
+        materialIds: [silk.id],
+      }),
+    ).toEqual(["Silk coat", "Silk dress"]);
+
+    // The text is one more AND over the facets.
+    expect(
+      names({
+        text: "dress",
+        statuses: ["concept"],
+        collectionIds: [spring.id],
+        materialIds: [silk.id],
+      }),
+    ).toEqual(["Silk dress"]);
+  });
+});
+
+describe("the Library read's rows", () => {
+  test("orders Designs most recently updated first", () => {
+    createDesign(database, { name: "Oldest" }, 10);
+    createDesign(database, { name: "Newest" }, 30);
+    createDesign(database, { name: "Middle" }, 20);
+
+    expect(names()).toEqual(["Newest", "Middle", "Oldest"]);
+  });
+
+  test("carries the Category and the Collection", () => {
+    const category = createCategory(database, { name: "Dress" }, 1);
+    const collection = createCollection(database, { name: "Spring 2027", year: 2027 }, 2);
+
+    createDesign(
+      database,
+      { name: "In a collection", categoryId: category.id, collectionId: collection.id },
+      10,
+    );
+    createDesign(database, { name: "Bare design" }, 20);
+
+    const [bare, inCollection] = listLibraryDesigns(database, DEFAULT_LIBRARY_FILTER);
+
+    expect(bare).toMatchObject({ name: "Bare design", category: null, collection: null });
     expect(inCollection).toMatchObject({
       name: "In a collection",
       category: "Dress",
       collection: "Spring 2027 (2027)",
-      status: "concept",
     });
   });
 
-  test("shows a Collection carrying a year with the year in its label", () => {
-    const collectionId = randomUUID();
+  test("carries each Design's derived Cover, and none for an image-less Design", async () => {
+    const covered = createDesign(database, { name: "Covered" }, 10);
 
-    database.db
-      .insert(collections)
-      .values({ id: collectionId, name: "Spring", year: 2027, createdAt: 0 })
-      .run();
-    insertDesign("In a collection", { collectionId, updatedAt: 40 });
+    createDesign(database, { name: "Bare" }, 20);
 
-    expect(listLibraryDesigns(database)[0].collection).toBe("Spring (2027)");
-  });
-
-  test("shows a Collection stored without a year by its bare name", () => {
-    const collectionId = randomUUID();
-
-    database.db
-      .insert(collections)
-      .values({ id: collectionId, name: "Spring", year: null, createdAt: 0 })
-      .run();
-    insertDesign("In a collection", { collectionId, updatedAt: 40 });
-
-    expect(listLibraryDesigns(database)[0].collection).toBe("Spring");
-  });
-
-  test("returns each design’s derived Cover, and none for an image-less design", async () => {
-    const covered = insertDesign("Covered", { updatedAt: 10 });
-
-    insertDesign("Bare", { updatedAt: 20 });
-
-    await attachImage(covered, "sketch", "sketch.jpg", "sketch bytes", 100);
-    await attachImage(covered, "final", "final-old.jpg", "old final bytes", 200);
-    await attachImage(covered, "final", "final-new.jpg", "new final bytes", 300);
+    await attachImage(covered.id, "sketch", "sketch.jpg", "sketch bytes", 100);
+    await attachImage(covered.id, "final", "final-old.jpg", "old final bytes", 200);
+    await attachImage(covered.id, "final", "final-new.jpg", "new final bytes", 300);
 
     const byName = new Map(
       listLibraryDesigns(database).map((design) => [design.name, design] as const),
     );
-    const bare = byName.get("Bare");
-    const coveredDesign = byName.get("Covered");
     const newestFinal = createHash("sha256").update("new final bytes").digest("hex");
 
-    expect(bare?.cover).toBeNull();
-    expect(coveredDesign?.cover).toMatchObject({
-      designId: covered,
+    expect(byName.get("Bare")?.cover).toBeNull();
+    expect(byName.get("Covered")?.cover).toMatchObject({
+      designId: covered.id,
       kind: "final",
       contentHash: newestFinal,
     });
   });
+
+  test("reports whether the catalog holds a live Design", () => {
+    expect(catalogHasDesigns(database)).toBe(false);
+
+    const trashed = createDesign(database, { name: "Trashed" }, 10);
+
+    database.db.update(designs).set({ deletedAt: 20 }).where(eq(designs.id, trashed.id)).run();
+
+    expect(catalogHasDesigns(database)).toBe(false);
+
+    const rejected = createDesign(database, { name: "Rejected" }, 30);
+
+    changeStatus(
+      database,
+      rejected.id,
+      { status: "rejected", reason: null, potentialImprovements: null },
+      40,
+    );
+
+    expect(catalogHasDesigns(database)).toBe(true);
+    expect(listLibraryDesigns(database)).toEqual([]);
+  });
 });
+
+/** Writes one image through the real images write path. */
+async function attachImage(
+  designId: string,
+  kind: ImageKind,
+  name: string,
+  bytes: string,
+  now: number,
+) {
+  const sourcePath = join(sourceDirectory, name);
+
+  writeFileSync(sourcePath, bytes);
+  await writeImages(
+    database,
+    store,
+    designId,
+    { kind: "attach", images: [{ sourcePath, kind }] },
+    now,
+  );
+}
