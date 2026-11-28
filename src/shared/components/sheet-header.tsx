@@ -39,10 +39,7 @@ export function SheetHeader({
           would let Android clip a longer name at the paint, not the layout. It
           is the sheet's heading, so the facet labels beneath it read as its
           sections rather than as the top of the document. */}
-      <Text
-        role="heading"
-        className="min-w-0 flex-1 font-serif text-lg font-semibold leading-tight"
-      >
+      <Text role="heading" variant="titleSm" className="min-w-0 flex-1">
         {title}
       </Text>
       <Button

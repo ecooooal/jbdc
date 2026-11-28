@@ -10,6 +10,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { Text } from "@/shared/components/ui/text";
 import { cn } from "@/shared/lib/utils";
+import { STATE_MOTION_DURATION_MS } from "@/shared/lib/motion";
 import { DESIGN_SECTIONS } from "../lib/sections";
 
 /**
@@ -17,7 +18,7 @@ import { DESIGN_SECTIONS } from "../lib/sections";
  * and resolved on the spot when the system asks for reduced motion. Both
  * section switchers take it, so a switch reads the same on either screen.
  */
-const TAB_SELECTION_DURATION_MS = 150;
+const TAB_SELECTION_DURATION_MS = STATE_MOTION_DURATION_MS;
 
 /**
  * At 1.5 and above the two half-width labels outgrow their halves and Android

@@ -133,7 +133,7 @@ export function ImageDetail({
             </View>
 
             <View className="gap-3">
-              <Text className="font-serif text-lg font-semibold leading-tight text-photography-ink">
+              <Text variant="titleSm" className="text-photography-ink">
                 {notes.length > 0 ? `Notes (${notes.length})` : "Notes"}
               </Text>
               <NotesList

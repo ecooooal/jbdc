@@ -1,5 +1,6 @@
 import { X } from "lucide-react-native";
 import { View } from "react-native";
+import { Hairline } from "@/shared/components/list-group";
 import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";
 import { Text } from "@/shared/components/ui/text";
@@ -57,9 +58,9 @@ export function LibraryPills({
               className="h-auto min-h-11 min-w-0 flex-1 rounded-none px-3 py-1.5 sm:h-auto"
               onPress={() => onPress(pill)}
             >
-              <Text className="text-xs font-medium">{value}</Text>
+              <Text variant="labelSm">{value}</Text>
             </Button>
-            <View className="bg-border w-px" />
+            <Hairline vertical />
             <Button
               size="icon"
               variant="ghost"

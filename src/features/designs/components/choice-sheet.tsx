@@ -1,6 +1,8 @@
 import { ChevronDown } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
-import { Keyboard, Pressable, ScrollView, View } from "react-native";
+import { Keyboard, Pressable, ScrollView } from "react-native";
+import { ChoiceRow } from "@/shared/components/choice-row";
+import { ListGroup } from "@/shared/components/list-group";
 import { Sheet, SheetBody } from "@/shared/components/sheet";
 import { SheetHeader } from "@/shared/components/sheet-header";
 import { Icon } from "@/shared/components/ui/icon";
@@ -136,38 +138,22 @@ export function ChoiceSheet<T extends { id: string; name: string }>({
                 title counts the entries, so a list clipped at the plate edge
                 still says how much sits below it. */}
             <ScrollView accessibilityLabel={label} keyboardShouldPersistTaps="handled">
-              <View className="border-border overflow-hidden rounded-xl border">
+              <ListGroup>
                 {entries.map((entry, index) => (
-                  <Pressable
+                  <ChoiceRow
                     key={entry.key}
-                    accessibilityRole="button"
-                    accessibilityLabel={entry.label}
-                    accessibilityState={{ selected: entry.chosen }}
+                    label={entry.label}
+                    selected={entry.chosen}
+                    quiet={entry.quiet}
+                    divided={index > 0}
+                    first={index === 0}
+                    last={index === entries.length - 1}
                     onPress={entry.onPress}
-                    className={cn(
-                      "flex min-h-11 flex-row items-center gap-3 px-4 py-3 active:scale-[0.98]",
-                      index > 0 && "border-border border-t",
-                      entry.chosen ? "bg-selection active:bg-selection/90" : "active:bg-accent",
-                    )}
                   >
-                    {entry.item && renderLabel ? (
-                      renderLabel(entry.item, entry.chosen)
-                    ) : (
-                      <Text
-                        numberOfLines={2}
-                        className={cn(
-                          "flex-1",
-                          entry.chosen
-                            ? "text-selection-foreground font-medium"
-                            : entry.quiet && "text-muted-foreground",
-                        )}
-                      >
-                        {entry.label}
-                      </Text>
-                    )}
-                  </Pressable>
+                    {entry.item && renderLabel ? renderLabel(entry.item, entry.chosen) : undefined}
+                  </ChoiceRow>
                 ))}
-              </View>
+              </ListGroup>
             </ScrollView>
           </SheetBody>
         ) : null}

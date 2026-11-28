@@ -2,8 +2,8 @@ import { router } from "expo-router";
 import { ChevronLeft, Trash2 } from "lucide-react-native";
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Sheet, SheetBody, SheetFooter } from "@/shared/components/sheet";
-import { SheetHeader } from "@/shared/components/sheet-header";
+import { ConfirmSheet } from "@/shared/components/confirm-sheet";
+import { EmptyState } from "@/shared/components/empty-state";
 import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";
 import { Text } from "@/shared/components/ui/text";
@@ -47,9 +47,11 @@ function TrashRow({
           {row.name}
         </Text>
         {taxonomy ? (
-          <Text className="text-muted-foreground font-mono text-sm leading-5">{taxonomy}</Text>
+          <Text variant="mono" className="text-muted-foreground">
+            {taxonomy}
+          </Text>
         ) : null}
-        <Text className="text-muted-foreground font-mono text-xs leading-4">
+        <Text variant="monoSm" className="text-muted-foreground">
           Trashed {formatTrashedDate(row.deletedAt)}
         </Text>
       </View>
@@ -73,17 +75,13 @@ function TrashRow({
 /** An empty Trash: one quiet line, its support, and the way back to the Library. */
 function TrashEmpty({ onViewLibrary }: { onViewLibrary: () => void }) {
   return (
-    <View testID="trash-empty" className="flex-1 items-center justify-center gap-5 px-6 pb-16">
-      <View className="items-center gap-2">
-        <Text variant="h4">Trash is empty</Text>
-        <Text variant="muted" className="text-center">
-          Designs you remove will appear here.
-        </Text>
-      </View>
-      <Button onPress={onViewLibrary}>
-        <Text>View the library</Text>
-      </Button>
-    </View>
+    <EmptyState
+      testID="trash-empty"
+      title="Trash is empty"
+      body="Designs you remove will appear here."
+      action={{ label: "View the library", onPress: onViewLibrary }}
+      className="px-6"
+    />
   );
 }
 
@@ -141,33 +139,18 @@ export function TrashScreen() {
         </ScrollView>
       )}
 
-      <Sheet open={state.confirming !== null} onClose={dismissQuestion}>
-        {state.confirming ? (
-          <SheetBody testID="purge-sheet" scroll>
-            <SheetHeader
-              title="Delete permanently?"
-              closeLabel="Close delete permanently"
-              onClose={dismissQuestion}
-            />
-            <Text>
-              This deletes the design, its History, and its images. This cannot be undone.
-            </Text>
-            <SheetFooter>
-              <Button size="sm" variant="ghost" onPress={dismissQuestion}>
-                <Text>Keep</Text>
-              </Button>
-              <Button
-                size="sm"
-                variant="destructive"
-                accessibilityLabel="Delete this design permanently"
-                onPress={() => send({ type: "delete-confirmed" })}
-              >
-                <Text>Delete permanently</Text>
-              </Button>
-            </SheetFooter>
-          </SheetBody>
-        ) : null}
-      </Sheet>
+      <ConfirmSheet
+        open={state.confirming !== null}
+        testID="purge-sheet"
+        title="Delete permanently?"
+        closeLabel="Close delete permanently"
+        confirmLabel="Delete permanently"
+        confirmAccessibilityLabel="Delete this design permanently"
+        onCancel={dismissQuestion}
+        onConfirm={() => send({ type: "delete-confirmed" })}
+      >
+        This deletes the design, its History, and its images. This cannot be undone.
+      </ConfirmSheet>
     </SafeAreaView>
   );
 }

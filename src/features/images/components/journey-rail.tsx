@@ -4,7 +4,6 @@ import { Image as ImageIcon, Plus } from "lucide-react-native";
 import { useEffect } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import Animated, {
-  Easing,
   LinearTransition,
   ReduceMotion,
   useAnimatedStyle,
@@ -15,7 +14,12 @@ import Animated, {
 import { IMAGE_KINDS, type ImageKind } from "@/features/database";
 import { Icon } from "@/shared/components/ui/icon";
 import { Text } from "@/shared/components/ui/text";
-import { QUIET_MOTION_DURATION_MS } from "@/shared/lib/motion";
+import {
+  EASE_OUT,
+  PRESS_MOTION_DURATION_MS,
+  QUIET_MOTION_DURATION_MS,
+  SELECTION_MOTION_DURATION_MS,
+} from "@/shared/lib/motion";
 import { cn } from "@/shared/lib/utils";
 import type { AttachNotice, StageRowView, StageTab } from "../lib/gallery-reducer";
 import { imageKindLabel, type Image as StoredImage, type ImageStage } from "../lib/images";
@@ -27,15 +31,15 @@ import { useImageUri } from "../lib/image-store-context";
  * The selected tab's ink changes with it; nothing else moves.
  */
 const SELECTION_TIMING = {
-  duration: 180,
-  easing: Easing.bezier(0.23, 1, 0.32, 1),
+  duration: SELECTION_MOTION_DURATION_MS,
+  easing: EASE_OUT,
   reduceMotion: ReduceMotion.System,
 };
 
 /** A press dips the tab's content in place; the fill under it never moves. */
 const PRESS_TIMING = {
-  duration: 110,
-  easing: Easing.bezier(0.23, 1, 0.32, 1),
+  duration: PRESS_MOTION_DURATION_MS,
+  easing: EASE_OUT,
   reduceMotion: ReduceMotion.System,
 };
 
@@ -73,7 +77,9 @@ function StageTabContent({
 
   return (
     <>
-      <Text className={cn("text-xs font-medium", ink)}>{label}</Text>
+      <Text variant="labelSm" className={ink}>
+        {label}
+      </Text>
       <View className="flex-row items-center gap-1">
         <Icon as={ImageIcon} className={cn("size-3", quiet)} />
         <Text className={cn("text-xs", quiet)}>{count}</Text>

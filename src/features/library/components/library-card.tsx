@@ -44,7 +44,7 @@ function Tile({ design }: { design: LibraryDesign }) {
         <EmptyCover name={design.name} size="tile" className="aspect-[4/5] w-full" />
       )}
       <View className="flex-1 gap-2 p-3">
-        <Text role="heading" className="font-serif text-2xl font-semibold leading-7 tracking-tight">
+        <Text role="heading" variant="title">
           {design.name}
         </Text>
         <View className="flex-1" />

@@ -98,7 +98,9 @@ function SingleViewPanel({
       <View className="flex-row flex-wrap items-center gap-2 pr-16">
         <DesignStatusBadge status={design.status} />
         {taxonomy ? (
-          <Text className="text-muted-foreground font-mono text-sm leading-5">{taxonomy}</Text>
+          <Text variant="mono" className="text-muted-foreground">
+            {taxonomy}
+          </Text>
         ) : null}
       </View>
     </SingleViewPanelSurface>
@@ -144,6 +146,7 @@ export function SingleViewPageShell({
         <PressHighlight
           accessibilityLabel={design.name}
           className="bg-muted h-full w-full"
+          wash="ink"
           {...press}
         >
           <Image

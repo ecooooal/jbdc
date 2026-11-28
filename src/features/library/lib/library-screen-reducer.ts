@@ -1,9 +1,6 @@
 import type { DesignStatus } from "@/features/database";
 import { ALL_LIBRARY_STATUSES, DEFAULT_LIBRARY_FILTER, type LibraryFilter } from "./filter";
 
-/** How far a pressed tap target dips: slight, never a pop. */
-export const PRESS_HIGHLIGHT_SCALE = 0.98;
-
 /** The beat the highlight holds before the tap's route opens. */
 export const PRESS_HIGHLIGHT_HOLD_MS = 120;
 

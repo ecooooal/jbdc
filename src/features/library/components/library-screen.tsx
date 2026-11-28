@@ -9,6 +9,9 @@ import { useMaterials } from "@/features/materials/react";
 import { useAppTheme, useCardDensity, useGrouping } from "@/features/settings/react";
 import { taxonomyLabel } from "@/features/taxonomy";
 import { useTaxonomy } from "@/features/taxonomy/react";
+import { EmptyState } from "@/shared/components/empty-state";
+import { Hairline } from "@/shared/components/list-group";
+import { SectionHeading } from "@/shared/components/section-heading";
 import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";
 import { Text } from "@/shared/components/ui/text";
@@ -119,12 +122,7 @@ function DesignGrid<T extends LibraryDesign>({
             testID={`library-section-${section.collection ?? NO_COLLECTION_KEY}`}
             className="gap-3"
           >
-            <View className="flex-row items-center gap-3">
-              <Text role="heading" className="text-muted-foreground text-xs font-medium">
-                {section.collection ?? NO_COLLECTION_LABEL}
-              </Text>
-              <View className="bg-border h-px flex-1" />
-            </View>
+            <SectionHeading label={section.collection ?? NO_COLLECTION_LABEL} />
             <SectionGrid
               designs={section.designs}
               columns={columns}
@@ -192,22 +190,13 @@ function LibraryEmptyView({
         : { label: noMatchActionLabel, onPress: onClearNoMatch, withIcon: false };
 
   return (
-    <View
+    <EmptyState
       testID={`library-empty-${state}`}
-      className="flex-1 items-center justify-center gap-5 pb-16"
+      title={copy.title}
+      body={copy.body}
+      action={{ ...action, icon: action.withIcon ? Plus : undefined }}
       style={{ paddingHorizontal: LIBRARY_SIDE_PADDING }}
-    >
-      <View className="items-center gap-2">
-        <Text variant="h4">{copy.title}</Text>
-        <Text variant="muted" className="text-center">
-          {copy.body}
-        </Text>
-      </View>
-      <Button onPress={action.onPress}>
-        {action.withIcon ? <Icon as={Plus} /> : null}
-        <Text>{action.label}</Text>
-      </Button>
-    </View>
+    />
   );
 }
 
@@ -229,7 +218,7 @@ function LibraryActions({ onSearch, onFilter }: { onSearch: () => void; onFilter
       >
         <Icon as={Search} />
       </Button>
-      <View className="bg-border h-full w-px" />
+      <Hairline vertical />
       <Button
         size="icon"
         variant="ghost"

@@ -29,7 +29,7 @@ export function MaterialUseRolePicker({
       accessibilityLabel="Role"
       value={value}
       onValueChange={(role) => onChange(role as MaterialUseRole)}
-      className="border-border overflow-hidden rounded-md border"
+      className="border-border overflow-hidden rounded-xl border"
     >
       {MATERIAL_USE_ROLES.map((role, index) => {
         const label = materialUseRoleLabel(role);

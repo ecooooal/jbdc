@@ -31,7 +31,7 @@ export function DecisionBlock({
   return (
     <View testID="detail-decision" className="border-border gap-2 rounded-xl border px-4 py-3">
       {latest ? (
-        <Text variant="muted" className="font-mono text-xs leading-4">
+        <Text variant="monoSm" className="text-muted-foreground">
           Latest decision · {unbreakableDate(latest.createdAt)}
         </Text>
       ) : null}

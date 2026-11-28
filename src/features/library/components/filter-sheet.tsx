@@ -1,18 +1,15 @@
-import { BadgeCheck, Ban, Check, Hammer, Lightbulb, Shirt } from "lucide-react-native";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { BadgeCheck, Ban, Hammer, Lightbulb, Shirt } from "lucide-react-native";
+import { type ReactNode, useState } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
-import Animated, {
-  cubicBezier,
-  Easing,
-  interpolateColor,
-  ReduceMotion,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { interpolateColor, useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useResolveClassNames } from "uniwind";
+import { ChoiceRow } from "@/shared/components/choice-row";
+import { EmptyLine } from "@/shared/components/empty-state";
+import { Hairline, ListGroup } from "@/shared/components/list-group";
+import { SectionHeading } from "@/shared/components/section-heading";
+import { useChosenFill } from "@/shared/hooks/use-chosen-fill";
+import { usePressFeedback } from "@/shared/hooks/use-press-feedback";
+import { useTokenColor } from "@/shared/hooks/use-token-color";
 import type { DesignStatus } from "@/features/database";
 import { designStatusLabel } from "@/features/designs";
 import type { Material } from "@/features/materials";
@@ -25,13 +22,6 @@ import { Text } from "@/shared/components/ui/text";
 import { cn } from "@/shared/lib/utils";
 import { ALL_LIBRARY_STATUSES, type LibraryFilter } from "../lib/filter";
 import { hasDefaultFacets, type LibraryScreenEvent } from "../lib/library-screen-reducer";
-
-/** The chosen fill's arrival: inside the Quiet Turn budget, opacity and ink only. */
-const CHOSEN_MS = 150;
-const CHOSEN_EASE = Easing.bezier(0.23, 1, 0.32, 1);
-/** The press wash and dip: under 150ms, so the control answers before the eye waits. */
-const PRESS_MS = 120;
-const PRESS_EASE = cubicBezier(0.23, 1, 0.32, 1);
 
 /** A short, wide window can set the Statuses beside the lists. */
 const COMPACT_HEIGHT = 600;
@@ -50,16 +40,6 @@ const BODY_GAP = 16;
 /** A facet's index line, the air under it, and the air between two facets. */
 const FACET_GAP = 16;
 const HEAD_GAP = 8;
-
-/** One row of a facet's hairline box: the whole row is the multi-select target. */
-const ROW = "flex min-h-11 flex-row items-center gap-3 px-4 py-3";
-
-/** The box's own corners, carried by the row's wash and its chosen fill. */
-const EDGE_FIRST = "rounded-t-xl";
-const EDGE_LAST = "rounded-b-xl";
-
-/** The line a facet with no live entries reads. */
-const EMPTY_FACET = "text-muted-foreground px-4 py-3 text-sm";
 
 /**
  * A Status's own mark and colour. Its icon says which Status it is at rest; a
@@ -108,76 +88,6 @@ const STATUS_LOOK: Record<
 const ONWARD_STATUSES = ALL_LIBRARY_STATUSES.filter((status) => status !== "rejected");
 
 /**
- * A token's colour, resolved for a Reanimated interpolation. The theme holds
- * literal hex per appearance, so the resolved value is the string the worklet
- * needs; a class that resolves to anything else is a bug, not a fallback.
- */
-function useTokenColor(className: string): string {
-  const { color } = useResolveClassNames(className) as { color?: string };
-
-  if (typeof color !== "string") {
-    throw new Error(`No colour resolved for ${className}`);
-  }
-
-  return color;
-}
-
-/**
- * A control's chosen value, turned once on mount and by the owner's tap after.
- * The first render already holds the state the sheet opened on, so a sheet that
- * opens on four chosen Statuses does not play four fills before the eye.
- */
-function useChosenFill(checked: boolean) {
-  const fill = useSharedValue(checked ? 1 : 0);
-  const mounted = useRef(false);
-
-  useEffect(() => {
-    if (!mounted.current) {
-      mounted.current = true;
-      return;
-    }
-
-    fill.set(
-      withTiming(checked ? 1 : 0, {
-        duration: CHOSEN_MS,
-        easing: CHOSEN_EASE,
-        reduceMotion: ReduceMotion.System,
-      }),
-    );
-  }, [checked, fill]);
-
-  return fill;
-}
-
-/**
- * The press of a whole control: the control dips to 0.98 in place while its
- * tonal wash arrives. Both run in the press budget, on the UI thread; reduced
- * motion keeps the wash and drops the dip.
- */
-function usePress() {
-  const reduced = useReducedMotion();
-  const [pressed, setPressed] = useState(false);
-
-  return {
-    reduced,
-    enter: () => setPressed(true),
-    leave: () => setPressed(false),
-    wash: {
-      opacity: pressed ? 1 : 0,
-      transitionProperty: "opacity",
-      transitionDuration: `${reduced ? 0 : PRESS_MS}ms`,
-      transitionTimingFunction: PRESS_EASE,
-    },
-    dip: {
-      transform: [{ scale: pressed && !reduced ? 0.98 : 1 }],
-      transitionProperty: "transform",
-      transitionDuration: `${reduced ? 0 : PRESS_MS}ms`,
-      transitionTimingFunction: PRESS_EASE,
-    },
-  } as const;
-}
-
-/**
  * Divides the room two facets can use between them: each takes what it holds
  * until the room runs out, then the ones still holding more share what is left.
  * So a two-row Collection never leaves a framed void while a long Material list
@@ -210,26 +120,6 @@ function shareHeight(desired: readonly number[], available: number): number[] {
 }
 
 /**
- * The sheet's index line: the facet's name, a Thread Line rule to the edge, and
- * the count of what it offers in the mono face. The rule is the same one the
- * Library's Collection headers draw, so the sheet reads as an index of the same
- * ledger; the count says how much sits below a list clipped at the plate edge.
- */
-function FacetHead({ label, count }: { label: string; count?: number }) {
-  return (
-    <View className="flex-row items-center gap-3">
-      <Text role="heading" className="text-muted-foreground text-xs font-medium">
-        {label}
-      </Text>
-      <View className="bg-border h-px flex-1" />
-      {count !== undefined ? (
-        <Text className="text-muted-foreground font-mono text-xs leading-4">{count}</Text>
-      ) : null}
-    </View>
-  );
-}
-
-/**
  * One Status as a pill: its own icon and its own colour. A chosen pill takes
  * its fill, its ink crossing over as the fill rises and its glyph swapping for
  * the fill's ink at the same rate, so the pill turns rather than snaps. The
@@ -253,7 +143,7 @@ function StatusPill({
   const look = STATUS_LOOK[status];
   const label = designStatusLabel(status);
   const fill = useChosenFill(checked);
-  const press = usePress();
+  const press = usePressFeedback();
   const ink = useTokenColor("text-foreground");
   const onFill = useTokenColor(look.ink);
 
@@ -270,8 +160,8 @@ function StatusPill({
         accessibilityLabel={label}
         accessibilityState={{ checked }}
         onPress={onPress}
-        onPressIn={press.enter}
-        onPressOut={press.leave}
+        onPressIn={press.onPressIn}
+        onPressOut={press.onPressOut}
         pressRetentionOffset={16}
         className="flex-1"
       >
@@ -314,7 +204,7 @@ function StatusPill({
       </Pressable>
       {leader ? (
         <View className="flex-1 justify-center">
-          <View className="bg-border h-px" />
+          <Hairline />
         </View>
       ) : null}
     </View>
@@ -396,14 +286,10 @@ function FacetList({
 }) {
   return (
     <View className="min-h-0 gap-2">
-      <FacetHead label={label} count={count} />
-      <View
-        testID={testID}
-        style={{ height }}
-        className="border-border min-h-0 overflow-hidden rounded-xl border"
-      >
+      <SectionHeading label={label} count={count} />
+      <ListGroup testID={testID} style={{ height }} className="min-h-0">
         {count === 0 ? (
-          <Text className={EMPTY_FACET}>{empty}</Text>
+          <EmptyLine>{empty}</EmptyLine>
         ) : (
           <ScrollView
             className="flex-1"
@@ -415,88 +301,8 @@ function FacetList({
             {children}
           </ScrollView>
         )}
-      </View>
+      </ListGroup>
     </View>
-  );
-}
-
-/**
- * One multi-select row: a chosen row takes the same Deep Wood fill as a choice,
- * rising over the paper in the quiet budget while its ink crosses to Unbleached
- * Paper and its check fades in with it. The fill and the wash round with the box
- * at its first and last row, so a press never paints a square corner inside the
- * plate. The whole row dips to 0.98 on the press while the tonal wash answers
- * with it — a sheet's choice row, exactly as the other sheets set it.
- */
-function FacetRow({
-  label,
-  checked,
-  divided,
-  first,
-  last,
-  onPress,
-}: {
-  label: string;
-  checked: boolean;
-  divided: boolean;
-  first: boolean;
-  last: boolean;
-  onPress: () => void;
-}) {
-  const fill = useChosenFill(checked);
-  const press = usePress();
-  const ink = useTokenColor("text-foreground");
-  const cream = useTokenColor("text-selection-foreground");
-
-  const fillStyle = useAnimatedStyle(() => ({ opacity: fill.get() }));
-  const checkStyle = useAnimatedStyle(() => ({
-    opacity: fill.get(),
-    transform: [{ scale: 0.85 + 0.15 * fill.get() }],
-  }));
-  const inkStyle = useAnimatedStyle(() => ({
-    color: interpolateColor(fill.get(), [0, 1], [ink, cream]),
-  }));
-
-  return (
-    <Pressable
-      role="checkbox"
-      accessibilityLabel={label}
-      accessibilityState={{ checked }}
-      onPress={onPress}
-      onPressIn={press.enter}
-      onPressOut={press.leave}
-      pressRetentionOffset={16}
-      className={cn("min-h-11", divided && "border-border border-t")}
-    >
-      <Animated.View style={press.dip} className={cn(ROW, first && EDGE_FIRST, last && EDGE_LAST)}>
-        <Animated.View
-          pointerEvents="none"
-          style={fillStyle}
-          className={cn("bg-selection absolute inset-0", first && EDGE_FIRST, last && EDGE_LAST)}
-        />
-        <Animated.View
-          pointerEvents="none"
-          style={press.wash}
-          className={cn(
-            "absolute inset-0",
-            checked ? "bg-foreground/10" : "bg-accent",
-            first && EDGE_FIRST,
-            last && EDGE_LAST,
-          )}
-        />
-        <Animated.Text
-          className={cn("flex-1 font-sans text-base", checked && "font-medium")}
-          style={inkStyle}
-        >
-          {label}
-        </Animated.Text>
-        <View className="w-4 items-center">
-          <Animated.View style={checkStyle}>
-            <Icon as={Check} aria-hidden className="text-selection-foreground size-4" />
-          </Animated.View>
-        </View>
-      </Animated.View>
-    </Pressable>
   );
 }
 
@@ -590,7 +396,7 @@ export function FilterSheet({
 
             {compact ? null : (
               <View className="gap-2">
-                <FacetHead label="Status" />
+                <SectionHeading label="Status" />
                 <StatusFacet filter={filter} send={send} stacked={stackStatuses} />
               </View>
             )}
@@ -599,7 +405,7 @@ export function FilterSheet({
           <View className={cn("min-h-0 min-w-0", compact ? "flex-row gap-4" : "")}>
             {compact ? (
               <View className="w-2/5 shrink-0 gap-2">
-                <FacetHead label="Status" />
+                <SectionHeading label="Status" />
                 <StatusFacet filter={filter} send={send} stacked />
               </View>
             ) : null}
@@ -620,10 +426,12 @@ export function FilterSheet({
                 }
               >
                 {collections.map((collection, index) => (
-                  <FacetRow
+                  <ChoiceRow
                     key={collection.id}
                     label={taxonomyLabel(collection)}
-                    checked={filter.collectionIds.includes(collection.id)}
+                    selected={filter.collectionIds.includes(collection.id)}
+                    selection="multiple"
+                    mark="check"
                     divided={index > 0}
                     first={index === 0}
                     last={index === collections.length - 1}
@@ -647,10 +455,12 @@ export function FilterSheet({
                 }
               >
                 {materials.map((material, index) => (
-                  <FacetRow
+                  <ChoiceRow
                     key={material.id}
                     label={material.name}
-                    checked={filter.materialIds.includes(material.id)}
+                    selected={filter.materialIds.includes(material.id)}
+                    selection="multiple"
+                    mark="check"
                     divided={index > 0}
                     first={index === 0}
                     last={index === materials.length - 1}

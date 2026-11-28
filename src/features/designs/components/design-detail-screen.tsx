@@ -22,6 +22,7 @@ import {
 } from "@/shared/components/ui/dropdown-menu";
 import { Icon } from "@/shared/components/ui/icon";
 import { Tabs, TabsContent } from "@/shared/components/ui/tabs";
+import { Hairline } from "@/shared/components/list-group";
 import { Text } from "@/shared/components/ui/text";
 import { DETAIL_ARRIVAL, QUIET_ARRIVAL } from "@/shared/lib/motion";
 import { cn } from "@/shared/lib/utils";
@@ -63,7 +64,6 @@ function DetailDates({
   const updated = formatShortDate(updatedAt);
   const label =
     createdAt === updatedAt ? `Created ${created}` : `Created ${created}, updated ${updated}`;
-  const date = "text-muted-foreground font-mono text-xs leading-4";
   const mark = "text-muted-foreground size-3.5";
 
   return (
@@ -74,12 +74,16 @@ function DetailDates({
     >
       <View className="flex-row items-center gap-1.5">
         <Icon as={Plus} className={mark} />
-        <Text className={date}>{unbreakableDate(createdAt)}</Text>
+        <Text variant="monoSm" className="text-muted-foreground">
+          {unbreakableDate(createdAt)}
+        </Text>
       </View>
       {createdAt === updatedAt ? null : (
         <View className="flex-row items-center gap-1.5">
           <Icon as={RotateCwClock} className={mark} />
-          <Text className={date}>{unbreakableDate(updatedAt)}</Text>
+          <Text variant="monoSm" className="text-muted-foreground">
+            {unbreakableDate(updatedAt)}
+          </Text>
         </View>
       )}
     </View>
@@ -248,7 +252,7 @@ function DetailSection({
       <View>
         {fields.map(({ field, label }, index) => (
           <View key={field}>
-            {index > 0 ? <View className="bg-border h-hairline" /> : null}
+            {index > 0 ? <Hairline /> : null}
             <DetailRow label={label} value={design[field] ?? ""} />
           </View>
         ))}

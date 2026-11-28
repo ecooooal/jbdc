@@ -1,7 +1,47 @@
-import { FadeIn, ReduceMotion } from "react-native-reanimated";
+import { cubicBezier, Easing, FadeIn, ReduceMotion } from "react-native-reanimated";
 
 /** The world's motion budget: nothing announces, nothing outlives it. */
 export const QUIET_MOTION_DURATION_MS = 200;
+
+/**
+ * The press beat: a control answers on the press-in, before the eye waits.
+ * Every dip and wash in the app runs this long, and no longer.
+ */
+export const PRESS_MOTION_DURATION_MS = 120;
+
+/**
+ * A chosen value's arrival: a fill, check, or ink crossing that says a control
+ * changed state. Inside the Quiet Turn, so the change reads as a turn.
+ */
+export const STATE_MOTION_DURATION_MS = 150;
+
+/** A selection travelling between tabs: the journey rail's fill. */
+export const SELECTION_MOTION_DURATION_MS = 180;
+
+/** An exit: the outgoing content leaves before the incoming content settles. */
+export const EXIT_MOTION_DURATION_MS = 90;
+
+/**
+ * How far a pressed control dips. Slight, never a pop; a row that would squish
+ * the whole screen takes the tonal wash without it.
+ */
+export const PRESS_SCALE = 0.98;
+
+/**
+ * The world's one ease-out, for worklets. The strong end of the curve, so the
+ * control answers at the press rather than easing in after it.
+ */
+export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+
+/**
+ * The same curve for a CSS transition, which takes a `cubicBezier` worklet.
+ * Reanimated types the worklet as its own interface while the style prop types
+ * the field as `Function`, so the cast keeps the runtime value and satisfies
+ * the prop.
+ */
+export const EASE_OUT_CSS = cubicBezier(0.23, 1, 0.32, 1) as unknown as (
+  progress: number,
+) => number;
 
 /**
  * The Library's Detail arrival: the screen fades while its content settles

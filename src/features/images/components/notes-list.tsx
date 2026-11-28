@@ -1,5 +1,6 @@
 import { View } from "react-native";
 import { DeleteButton } from "@/shared/components/delete-button";
+import { EmptyLine } from "@/shared/components/empty-state";
 import { Text } from "@/shared/components/ui/text";
 import { cn } from "@/shared/lib/utils";
 import type { ImageNote } from "../lib/images";
@@ -28,9 +29,9 @@ export function NotesList({
 }) {
   if (notes.length === 0) {
     return (
-      <Text variant="muted" className={cn(overPhotography && "text-photography-ink/60")}>
+      <EmptyLine row={false} className={cn(overPhotography && "text-photography-ink/60")}>
         No notes on this image.
-      </Text>
+      </EmptyLine>
     );
   }
 
@@ -49,8 +50,8 @@ export function NotesList({
             )}
           >
             <Text
-              variant="muted"
-              className={cn("font-mono text-xs", overPhotography && "text-photography-ink/60")}
+              variant="monoSm"
+              className={cn("text-muted-foreground", overPhotography && "text-photography-ink/60")}
             >
               {formatNoteDate(note.createdAt)}
             </Text>

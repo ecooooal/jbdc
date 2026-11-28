@@ -1,7 +1,8 @@
-import { Plus } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 import type { MaterialUse } from "@/features/designs";
-import { Icon } from "@/shared/components/ui/icon";
+import { AddRow, EmptyLine } from "@/shared/components/empty-state";
+import { Hairline, ListGroup } from "@/shared/components/list-group";
+import { SectionHeading } from "@/shared/components/section-heading";
 import { Text } from "@/shared/components/ui/text";
 import { cn } from "@/shared/lib/utils";
 import { materialUseRoleLabel } from "../lib/material-use-role";
@@ -39,22 +40,12 @@ export function MaterialUsesTable({
   const column = isDetail
     ? { material: "flex-[5]", colour: "flex-[4]", role: "flex-[3]" }
     : { material: "flex-[2]", colour: "flex-[2]", role: "flex-1" };
-  const caption = "text-muted-foreground text-xs font-medium leading-4";
+  const caption = "text-muted-foreground";
 
   return (
-    <View
-      className={cn(
-        !isDetail && "border-border overflow-hidden rounded-xl border",
-        isDetail && "mt-2",
-      )}
-    >
+    <ListGroup className={cn(isDetail && "mt-2 rounded-none border-0")}>
       {isDetail ? (
-        <View className="mb-2 flex-row items-center gap-3">
-          <Text role="heading" className="text-sm font-medium leading-5">
-            Materials
-          </Text>
-          <View className="bg-border h-hairline flex-1" />
-        </View>
+        <SectionHeading label="Materials" size="body" tone="ink" className="mb-2" />
       ) : null}
 
       <View
@@ -64,19 +55,19 @@ export function MaterialUsesTable({
         )}
       >
         <Text
-          variant={isDetail ? undefined : "small"}
+          variant={isDetail ? "labelSm" : "small"}
           className={cn(column.material, isDetail && caption)}
         >
           Material
         </Text>
         <Text
-          variant={isDetail ? undefined : "small"}
+          variant={isDetail ? "labelSm" : "small"}
           className={cn(column.colour, isDetail && caption)}
         >
           Colour
         </Text>
         <Text
-          variant={isDetail ? undefined : "small"}
+          variant={isDetail ? "labelSm" : "small"}
           className={cn(column.role, isDetail && caption)}
         >
           Role
@@ -85,12 +76,13 @@ export function MaterialUsesTable({
       </View>
 
       {uses.length === 0 ? (
-        <Text
-          variant="muted"
-          className={cn(isDetail ? "py-3" : "px-4 py-3", onAddPress && "border-border border-b")}
+        <EmptyLine
+          row={!isDetail}
+          divided={!isDetail && !!onAddPress}
+          className={cn(isDetail && "py-3")}
         >
           No materials added
-        </Text>
+        </EmptyLine>
       ) : (
         uses.map((materialUse) => {
           const row = (
@@ -128,24 +120,14 @@ export function MaterialUsesTable({
 
           return (
             <View key={materialUse.id}>
-              <View className="bg-border h-hairline" />
+              <Hairline />
               {row}
             </View>
           );
         })
       )}
 
-      {onAddPress ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Add material"
-          onPress={onAddPress}
-          className="active:bg-accent flex-row items-center gap-2 px-4 py-3"
-        >
-          <Icon as={Plus} className="text-muted-foreground size-4" />
-          <Text>Add material</Text>
-        </Pressable>
-      ) : null}
-    </View>
+      {onAddPress ? <AddRow label="Add material" onPress={onAddPress} /> : null}
+    </ListGroup>
   );
 }

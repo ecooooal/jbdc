@@ -1,12 +1,13 @@
 import { Check, ChevronDown, ChevronUp } from "lucide-react-native";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
+import { ChoiceRow } from "@/shared/components/choice-row";
+import { ListGroup } from "@/shared/components/list-group";
 import { Sheet, SheetBody, SheetFooter } from "@/shared/components/sheet";
 import { SheetHeader } from "@/shared/components/sheet-header";
 import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";
 import { Text } from "@/shared/components/ui/text";
 import { DESIGN_STATUSES } from "@/features/database";
-import { cn } from "@/shared/lib/utils";
 import type { DesignDetailEvent, StatusSheetState } from "../lib/design-detail-reducer";
 import { designStatusLabel } from "../lib/status";
 import { DecisionFields } from "./decision-fields";
@@ -16,16 +17,6 @@ import { DecisionFields } from "./decision-fields";
  * one ending, drawn apart below them.
  */
 const ONWARD_STATUSES = DESIGN_STATUSES.filter((status) => status !== "rejected");
-
-/**
- * One row of the sheet's hairline lists. Each row is the whole 44dp target, and
- * the chosen one takes the same Deep Wood fill the choice sheets give their
- * chosen option, with Unbleached Paper ink. A press dips the row to 0.98 in
- * place over its Kraft tint.
- */
-const ROW =
-  "active:scale-[0.98] flex min-h-11 flex-row items-center justify-between gap-3 px-4 py-3";
-const CHOSEN_ROW = "bg-selection active:bg-selection/90";
 
 /**
  * The status sheet: the four Statuses that carry a Design onward in one list,
@@ -61,48 +52,33 @@ export function StatusSheet({
         <SheetBody testID="status-sheet" scroll>
           <SheetHeader title="Status" closeLabel="Close status" onClose={dismiss} />
 
-          <View className="border-border overflow-hidden rounded-xl border">
-            {ONWARD_STATUSES.map((status, index) => {
-              const checked = status === sheet.current;
-
-              return (
-                <Pressable
-                  key={status}
-                  accessibilityRole="button"
-                  accessibilityLabel={designStatusLabel(status)}
-                  accessibilityState={{ selected: checked }}
-                  onPress={() => send({ type: "status-row-pressed", status })}
-                  className={cn(
-                    ROW,
-                    index > 0 && "border-border border-t",
-                    checked ? CHOSEN_ROW : "active:bg-accent",
-                  )}
-                >
-                  <Text
-                    className={cn("flex-1", checked && "text-selection-foreground font-medium")}
-                  >
-                    {designStatusLabel(status)}
-                  </Text>
-                  <View className="w-4 items-center">
-                    {checked ? (
-                      <Icon as={Check} className="text-selection-foreground size-4" />
-                    ) : null}
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
+          <ListGroup>
+            {ONWARD_STATUSES.map((status, index) => (
+              <ChoiceRow
+                key={status}
+                label={designStatusLabel(status)}
+                selected={status === sheet.current}
+                mark="check"
+                divided={index > 0}
+                first={index === 0}
+                last={index === ONWARD_STATUSES.length - 1}
+                onPress={() => send({ type: "status-row-pressed", status })}
+              />
+            ))}
+          </ListGroup>
 
           {/* Rejected keeps its own box a section below the list, with the
               chevron saying it opens a form rather than writing at once. While
               that form is open the row keeps the Kraft tint, so the fields
               below have a visible owner. */}
-          <View className="border-border mt-2 overflow-hidden rounded-xl border">
-            <RejectedRow
-              checked={sheet.current === "rejected"}
-              expanded={rejection !== null}
-              onPress={() => send({ type: "status-row-pressed", status: "rejected" })}
-            />
+          <View className="mt-2">
+            <ListGroup>
+              <RejectedRow
+                checked={sheet.current === "rejected"}
+                expanded={rejection !== null}
+                onPress={() => send({ type: "status-row-pressed", status: "rejected" })}
+              />
+            </ListGroup>
           </View>
 
           {rejection ? (
@@ -146,35 +122,24 @@ function RejectedRow({
   onPress: () => void;
 }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={designStatusLabel("rejected")}
-      accessibilityState={{ selected: checked, ...(!checked ? { expanded } : {}) }}
+    <ChoiceRow
+      label={designStatusLabel("rejected")}
+      selected={checked}
+      expanded={expanded}
+      emphasized={expanded}
+      tinted={expanded}
       onPress={onPress}
-      className={cn(
-        ROW,
-        checked ? CHOSEN_ROW : "active:bg-accent",
-        expanded && !checked && "bg-accent",
-      )}
-    >
-      <Text
-        className={cn(
-          "flex-1",
-          (checked || expanded) && "font-medium",
-          checked && "text-selection-foreground",
-        )}
-      >
-        {designStatusLabel("rejected")}
-      </Text>
-      <View className="w-4 items-center">
-        {checked ? (
-          <Icon as={Check} className="text-selection-foreground size-4" />
-        ) : expanded ? (
-          <Icon as={ChevronUp} aria-hidden className="text-muted-foreground size-4" />
-        ) : (
-          <Icon as={ChevronDown} aria-hidden className="text-muted-foreground size-4" />
-        )}
-      </View>
-    </Pressable>
+      trailing={
+        <View className="w-4 items-center">
+          {checked ? (
+            <Icon as={Check} className="text-selection-foreground size-4" />
+          ) : expanded ? (
+            <Icon as={ChevronUp} aria-hidden className="text-muted-foreground size-4" />
+          ) : (
+            <Icon as={ChevronDown} aria-hidden className="text-muted-foreground size-4" />
+          )}
+        </View>
+      }
+    />
   );
 }

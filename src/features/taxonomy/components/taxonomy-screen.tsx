@@ -1,10 +1,12 @@
 import { router } from "expo-router";
-import { ChevronLeft, Plus, Trash2 } from "lucide-react-native";
-import { Pressable, ScrollView, View } from "react-native";
+import { ChevronLeft, Trash2 } from "lucide-react-native";
+import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Sheet, SheetBody, SheetFooter } from "@/shared/components/sheet";
-import { SheetHeader } from "@/shared/components/sheet-header";
+import { ConfirmSheet } from "@/shared/components/confirm-sheet";
+import { Sheet } from "@/shared/components/sheet";
 import { Button } from "@/shared/components/ui/button";
+import { AddRow, EmptyLine } from "@/shared/components/empty-state";
+import { ListGroup } from "@/shared/components/list-group";
 import { Icon } from "@/shared/components/ui/icon";
 import { Text } from "@/shared/components/ui/text";
 import type { TaxonomyEntryKind } from "../lib/list-reducer";
@@ -54,14 +56,14 @@ function TaxonomySection({
 }) {
   return (
     <View className="gap-2">
-      <Text role="heading" className="font-serif text-lg font-semibold leading-tight">
+      <Text role="heading" variant="titleSm">
         {title}
       </Text>
-      <View className="border-border overflow-hidden rounded-xl border">
+      <ListGroup>
         {rows.length === 0 ? (
-          <Text variant="muted" className="border-border border-b px-4 py-3">
+          <EmptyLine divided>
             {kind === "category" ? "No categories yet." : "No collections yet."}
-          </Text>
+          </EmptyLine>
         ) : (
           rows.map((row) => (
             <View
@@ -71,7 +73,7 @@ function TaxonomySection({
             >
               <View className="min-w-0 flex-1 gap-1">
                 <Text className="leading-6">{row.label}</Text>
-                <Text className="text-muted-foreground font-mono text-xs leading-4">
+                <Text variant="monoSm" className="text-muted-foreground">
                   {designCount(row.usage)}
                 </Text>
               </View>
@@ -89,16 +91,8 @@ function TaxonomySection({
           ))
         )}
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={addLabel}
-          onPress={onAdd}
-          className="active:bg-accent flex-row items-center gap-2 px-4 py-3"
-        >
-          <Icon as={Plus} className="text-muted-foreground size-4" />
-          <Text>{addLabel}</Text>
-        </Pressable>
-      </View>
+        <AddRow label={addLabel} onPress={onAdd} />
+      </ListGroup>
     </View>
   );
 }
@@ -203,35 +197,19 @@ export function TaxonomyScreen() {
         ) : null}
       </Sheet>
 
-      <Sheet
-        open={confirming !== null && confirmingRow !== undefined}
-        onClose={() => send({ type: "delete-dismissed" })}
-      >
-        {confirming && confirmingRow ? (
-          <SheetBody testID="delete-taxonomy-sheet">
-            <SheetHeader
-              title={`Delete ${confirming.kind}?`}
-              closeLabel={`Close delete ${confirming.kind}`}
-              onClose={() => send({ type: "delete-dismissed" })}
-            />
-            <Text>{usageSentence(confirmingRow.label, confirmingRow.usage)}</Text>
-            <SheetFooter>
-              <Button size="sm" variant="ghost" onPress={() => send({ type: "delete-dismissed" })}>
-                <Text>Keep</Text>
-              </Button>
-              <Button
-                size="sm"
-                variant="destructive"
-                onPress={() => send({ type: "delete-confirmed" })}
-              >
-                <Text>
-                  {confirming.kind === "category" ? "Delete category" : "Delete collection"}
-                </Text>
-              </Button>
-            </SheetFooter>
-          </SheetBody>
-        ) : null}
-      </Sheet>
+      {confirming && confirmingRow ? (
+        <ConfirmSheet
+          open
+          testID="delete-taxonomy-sheet"
+          title={`Delete ${confirming.kind}?`}
+          closeLabel={`Close delete ${confirming.kind}`}
+          confirmLabel={confirming.kind === "category" ? "Delete category" : "Delete collection"}
+          onCancel={() => send({ type: "delete-dismissed" })}
+          onConfirm={() => send({ type: "delete-confirmed" })}
+        >
+          {usageSentence(confirmingRow.label, confirmingRow.usage)}
+        </ConfirmSheet>
+      ) : null}
     </SafeAreaView>
   );
 }
