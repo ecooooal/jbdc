@@ -100,10 +100,12 @@ export type EditDesignState = {
   /** The section tab Edit is showing. */
   tab: DesignSectionTab;
   error: { field: DesignEditableField; message: string } | null;
+  /** True while the Move to trash question is open; the write waits for its confirm. */
+  confirmingTrash: boolean;
   /**
-   * Set by Move to trash while its write is unanswered, carrying the time the
-   * Owner pressed. A flush the press owes reports back first; only a stored
-   * flush lets the trash write follow.
+   * Set by the question's confirm while its write is unanswered, carrying the
+   * time the Owner confirmed. A flush the confirm owes reports back first; only
+   * a stored flush lets the trash write follow.
    */
   trashing: { at: number } | null;
   /** The one sentence a failed trash leaves on Edit; null until one fails. */
@@ -157,8 +159,12 @@ export type EditDesignEvent =
   | { type: "design-missing"; designId: string }
   /** One declared write reports back, and whether it stored. The only event that settles the visit. */
   | { type: "write-settled"; designId: string; stored: boolean }
-  /** The Owner pressed Move to trash; the flush it owes comes first. */
-  | { type: "trash-pressed"; now: number }
+  /** The Owner pressed Move to trash; the question opens and nothing is written. */
+  | { type: "trash-pressed" }
+  /** The Owner kept the Design; the question closes and nothing is written. */
+  | { type: "trash-dismissed" }
+  /** The Owner answered the question; the flush it owes comes first. */
+  | { type: "trash-confirmed"; now: number }
   /** The injected trash write stored the Design's deleted time. */
   | { type: "design-trashed"; designId: string }
   /** The injected trash write found no live row to move. */
@@ -180,7 +186,7 @@ const TIMED_GESTURES = [
   "material-use-panel-fact",
   "row-opened",
   "tab-changed",
-  "trash-pressed",
+  "trash-confirmed",
   "app-backgrounded",
   "visit-closed",
 ] as const satisfies readonly Extract<EditDesignEvent, { now: number }>["type"][];
@@ -378,6 +384,7 @@ export function createInitialEditDesignState(designId: string): EditDesignState 
     materialUsePanel: null,
     tab: DESIGN_SECTIONS[0].tab,
     error: null,
+    confirmingTrash: false,
     trashing: null,
     trashError: null,
     closing: null,
@@ -1031,18 +1038,33 @@ export function editDesignReducer(
     case "row-closed":
       return only({ ...state, editing: null });
     case "trash-pressed": {
-      // One press removes the Design, but not before the drafts this visit
+      // The press only asks the one question: nothing is flushed and nothing is
+      // written, so a stray tap costs nothing and the visit keeps its drafts.
+      if (!state.isSeeded || state.closing || state.trashing || state.confirmingTrash) {
+        return only(state);
+      }
+
+      return only({ ...state, confirmingTrash: true, trashError: null });
+    }
+    case "trash-dismissed":
+      // Keeping the Design is the whole answer; the visit is still open.
+      return only(state.confirmingTrash ? { ...state, confirmingTrash: false } : state);
+    case "trash-confirmed": {
+      // The confirm removes the Design, but not before the drafts this visit
       // still owes are written: the row keeps them when it is restored.
       if (!state.isSeeded || state.closing || state.trashing) return only(state);
 
-      const flushed = flush(state, event.now, { writesDrafts: true, records: false });
+      const flushed = flush({ ...state, confirmingTrash: false }, event.now, {
+        writesDrafts: true,
+        records: false,
+      });
       const next: EditDesignState = {
         ...flushed.state,
         trashing: { at: event.now },
         trashError: null,
       };
 
-      // With nothing to flush the trash is the whole press; otherwise it waits
+      // With nothing to flush the trash is the whole answer; otherwise it waits
       // for the flush's stored answer in `write-settled`.
       return flushed.effects.length === 0
         ? { state: next, effects: [trashEffect(next, event.now)] }

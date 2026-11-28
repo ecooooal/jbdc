@@ -10,7 +10,7 @@ import { DESIGN_NAME_MAX_LENGTH } from "../lib/records";
 import { taxonomyLabel } from "@/features/taxonomy";
 import { useTaxonomy } from "@/features/taxonomy/react";
 import { FieldError } from "@/shared/components/field-error";
-import { Sheet, SheetBody } from "@/shared/components/sheet";
+import { Sheet, SheetBody, SheetFooter } from "@/shared/components/sheet";
 import { SheetHeader } from "@/shared/components/sheet-header";
 import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";
@@ -135,6 +135,20 @@ export function EditDesignScreen({
     openRow("taxonomy");
   }
 
+  /** The header only asks: the question owns what the answer means. */
+  function askToTrash(): void {
+    Keyboard.dismiss();
+    send({ type: "trash-pressed" });
+  }
+
+  function dismissTrash(): void {
+    send({ type: "trash-dismissed" });
+  }
+
+  function confirmTrash(): void {
+    send({ type: "trash-confirmed" });
+  }
+
   /** The tab it is leaving is unmounted, so the reducer writes its draft first. */
   function changeTab(tab: DesignSectionTab): void {
     send({ type: "tab-changed", tab });
@@ -185,10 +199,10 @@ export function EditDesignScreen({
             size="icon"
             variant="ghost"
             accessibilityLabel="Move to trash"
-            accessibilityHint="Moves this design to Trash"
+            accessibilityHint="Opens the move to trash question"
             className="h-12 w-12 sm:h-12 sm:w-12"
             hitSlop={4}
-            onPress={() => send({ type: "trash-pressed" })}
+            onPress={askToTrash}
           >
             <Icon as={Trash2} />
           </Button>
@@ -426,6 +440,32 @@ export function EditDesignScreen({
           </Sheet>
 
           <MaterialUseSheets panel={state.materialUsePanel} send={send} />
+
+          <Sheet open={state.confirmingTrash} onClose={dismissTrash}>
+            {state.confirmingTrash ? (
+              <SheetBody testID="trash-sheet" scroll>
+                <SheetHeader
+                  title="Move to trash?"
+                  closeLabel="Close move to trash"
+                  onClose={dismissTrash}
+                />
+                <Text>This design leaves the Library. Its History and images are kept.</Text>
+                <SheetFooter>
+                  <Button size="sm" variant="ghost" onPress={dismissTrash}>
+                    <Text>Keep</Text>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    accessibilityLabel="Move this design to trash"
+                    onPress={confirmTrash}
+                  >
+                    <Text>Move to trash</Text>
+                  </Button>
+                </SheetFooter>
+              </SheetBody>
+            ) : null}
+          </Sheet>
         </>
       )}
     </View>

@@ -24,24 +24,56 @@ describe("moving a Design to Trash from Edit", () => {
 
     expect(screen.getByRole("button", { name: "Move to trash" })).toHaveProp(
       "accessibilityHint",
-      "Moves this design to Trash",
+      "Opens the move to trash question",
     );
   });
 
-  test("one press writes the removal", async () => {
+  test("one press asks the question and writes nothing", async () => {
     const design = newDesign();
+    const user = userEvent.setup();
 
     await renderEdit(design.id);
-    await userEvent.press(screen.getByRole("button", { name: "Move to trash" }));
+    await user.press(screen.getByRole("button", { name: "Move to trash" }));
+
+    expect(screen.getByText("Move to trash?")).toBeTruthy();
+    expect(
+      screen.getByText("This design leaves the Library. Its History and images are kept."),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Move this design to trash" })).toBeTruthy();
+    expect(getDesign(database, design.id)).not.toBeNull();
+  });
+
+  test("Keep closes the question and keeps the Design", async () => {
+    const design = newDesign();
+    const user = userEvent.setup();
+
+    await renderEdit(design.id);
+    await user.press(screen.getByRole("button", { name: "Move to trash" }));
+    await user.press(screen.getByRole("button", { name: "Keep" }));
+
+    expect(screen.queryByTestId("trash-sheet")).toBeNull();
+    expect(getDesign(database, design.id)).not.toBeNull();
+  });
+
+  test("the question's confirm writes the removal", async () => {
+    const design = newDesign();
+    const user = userEvent.setup();
+
+    await renderEdit(design.id);
+    await user.press(screen.getByRole("button", { name: "Move to trash" }));
+    await user.press(screen.getByRole("button", { name: "Move this design to trash" }));
 
     expect(getDesign(database, design.id)).toBeNull();
   });
 
-  test("the removal returns to the Library", async () => {
+  test("the confirmed removal returns to the Library", async () => {
     const design = newDesign();
+    const user = userEvent.setup();
 
     await renderEdit(design.id);
-    await userEvent.press(screen.getByRole("button", { name: "Move to trash" }));
+    await user.press(screen.getByRole("button", { name: "Move to trash" }));
+    await user.press(screen.getByRole("button", { name: "Move this design to trash" }));
 
     expect(router.dismissTo).toHaveBeenCalledWith("/");
   });
