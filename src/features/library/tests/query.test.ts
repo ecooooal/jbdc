@@ -163,10 +163,9 @@ describe("library query", () => {
     expect(listLibraryDesigns(database)).toEqual([]);
   });
 
-  test("excludes soft-deleted, rejected, and archived designs", () => {
+  test("excludes soft-deleted and rejected designs", () => {
     insertDesign("Soft deleted", { deletedAt: 1 });
     insertDesign("Rejected", { status: "rejected" });
-    insertDesign("Archived", { status: "archived" });
     insertDesign("Still in development", { status: "in_development" });
 
     expect(listLibraryDesigns(database).map((design) => design.name)).toEqual([
@@ -174,13 +173,11 @@ describe("library query", () => {
     ]);
   });
 
-  test("includes exactly the Statuses that are neither Rejected nor Archived", () => {
+  test("includes exactly the Statuses that are not Rejected", () => {
     for (const status of DESIGN_STATUSES) insertDesign(status, { status });
 
     const statuses = listLibraryDesigns(database).map((design) => design.status);
-    const shown = DESIGN_STATUSES.filter(
-      (status) => status !== "rejected" && status !== "archived",
-    );
+    const shown = DESIGN_STATUSES.filter((status) => status !== "rejected");
 
     expect([...statuses].sort()).toEqual([...shown].sort());
   });

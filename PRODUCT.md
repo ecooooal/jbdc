@@ -26,11 +26,11 @@ Phone-first studio work: sketching, sample photos, fabric choices, and decisions
 
 ## Capabilities and Constraints
 
-- **Statuses.** Six — Concept, In Development, Approved, Produced, Rejected, Archived — with any transition allowed. Entering Rejected reveals an inline reason field; a blank reason is permitted.
+- **Statuses.** Five — Concept, In Development, Approved, Produced, Rejected — with any transition allowed. Entering Rejected reveals an inline reason field; a blank reason is permitted.
 - **Images.** Four kinds — inspiration, sketch, prototype, final — required and mutable (a photo taken as inspiration can become the final shot). The Cover is derived, never marked: the newest image of the highest kind present. Image notes are per-image commentary; they are never Events and die with their image.
 - **Materials.** An Owner-managed list so "silk crêpe" is spelled one way across the catalog. A design's Material uses carry the colour and the role (main, secondary, other); colour is free text — searchable, not a filter facet.
 - **Taxonomy.** Categories and Collections are Owner-managed, at most one per design, optional, and never required before a design can be created. Deleting either is a soft delete; existing designs keep rendering it.
-- **Trash.** Its own destination: excluded from the library, search, and counts, and recoverable until a deliberate purge removes rows, Events, and image files. Archived is unrelated to Trash.
+- **Trash.** Its own destination: excluded from the library, search, and counts, and recoverable until a deliberate purge removes rows, Events, and image files.
 - **History.** Append-only and silent: one event table (status_change, decision, edit, note, image_change); edits coalesce into at most one Event per Visit with a before/after diff; structural image actions record immediately. Rows are never edited or deleted except at purge; a correction is a new Event.
 - **Search.** Substring matching over a maintained search column, ordered by recency; status, collection, and material are the filters, text is the refinement. No FTS5.
 - **Export and Restore.** Export writes a plaintext zip (`archive.json` + `images/`) wherever the Owner chooses; Restore replaces the entire catalog and shows the destructive counts first. Never a merge (ADR-0002). The JSON shape is a public contract.

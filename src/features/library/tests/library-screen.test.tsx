@@ -6,12 +6,7 @@ import { createTempDatabase } from "@/features/database/testing";
 import { listLibraryDesigns } from "@/features/library";
 import type { Grouping } from "@/features/settings";
 import { PRESS_HIGHLIGHT_HOLD_MS } from "../lib/library-screen-reducer";
-import {
-  rejectDesign,
-  renderLibraryScreen,
-  seedCollections,
-  seedStream,
-} from "./library-screen-fixtures";
+import { renderLibraryScreen, seedCollections, seedStream } from "./library-screen-fixtures";
 
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 
@@ -78,32 +73,11 @@ test("the menu's Group by remembers the choice", async () => {
   expect(screen.getByRole("radio", { name: "Collection" })).toBeChecked();
 });
 
-test("the view control shows the active Library and switches to the rejected cards", async () => {
-  seedStream(database);
-  rejectDesign(database, "Rejected coat", "The fabric cost too much", 4000);
-
+test("the header offers grouping and no view switch", async () => {
   await renderLibrary();
 
-  expect(screen.getByRole("button", { name: "View: Library" })).toBeTruthy();
-
-  await toggleRejectedDesigns();
-
-  expect(screen.getByRole("button", { name: "View: Rejected designs" })).toBeTruthy();
-  expect(screen.queryByText("Freshest dress")).toBeNull();
-  expect(screen.getByText("Rejected coat")).toBeTruthy();
-});
-
-test("unchecking Rejected designs returns the control and the screen to the Library", async () => {
-  seedStream(database);
-  rejectDesign(database, "Rejected coat", "The fabric cost too much", 4000);
-
-  await renderLibrary();
-  await toggleRejectedDesigns();
-  await toggleRejectedDesigns();
-
-  expect(screen.getByRole("button", { name: "View: Library" })).toBeTruthy();
-  expect(screen.getByText("Freshest dress")).toBeTruthy();
-  expect(screen.queryByText("Rejected coat")).toBeNull();
+  expect(screen.getByRole("button", { name: "Group: Design" })).toBeTruthy();
+  expect(screen.queryByRole("checkbox", { name: "Rejected designs" })).toBeNull();
 });
 
 test("the search and filter placeholders render disabled and say they are coming", async () => {
@@ -280,11 +254,6 @@ const GROUPING_LABELS: Record<Grouping, string> = {
  */
 async function chooseGrouping(grouping: Grouping) {
   await fireEvent.press(screen.getByRole("radio", { name: GROUPING_LABELS[grouping] }));
-}
-
-/** Checks, or unchecks, the header menu's Rejected designs view. */
-async function toggleRejectedDesigns() {
-  await fireEvent.press(screen.getByRole("checkbox", { name: "Rejected designs" }));
 }
 
 test("The Collection grouping regroups the density-2 grid under Collection headers", async () => {

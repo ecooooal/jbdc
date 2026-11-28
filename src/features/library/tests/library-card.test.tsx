@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { render, screen, within } from "@testing-library/react-native";
 import type { ImageKind } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
-import { createDesign } from "@/features/designs";
+import { changeStatus, createDesign } from "@/features/designs";
 import { writeImages, type ImageStore } from "@/features/images";
 import { ImageStoreProvider } from "@/features/images/react";
 import { createTempImageStore } from "@/features/images/testing";
@@ -135,4 +135,31 @@ test("the tile keeps Status in its pill", async () => {
   await renderCard(libraryDesign("Early concept"));
 
   expect(screen.getByText("Concept")).toBeTruthy();
+});
+
+test("a rejected Design wears the standard card's Rejected pill and no reason", async () => {
+  const design = createDesign(database, { name: "Rejected coat" }, 500);
+
+  changeStatus(
+    database,
+    design.id,
+    { status: "rejected", reason: "The fabric cost too much", potentialImprovements: null },
+    600,
+  );
+
+  const rejected: LibraryDesign = {
+    id: design.id,
+    name: design.name,
+    category: null,
+    collection: null,
+    status: "rejected",
+    updatedAt: 600,
+    cover: null,
+  };
+
+  await renderCard(rejected);
+
+  expect(screen.getByText("Rejected coat")).toBeTruthy();
+  expect(screen.getByText("Rejected")).toBeTruthy();
+  expect(screen.queryByText("The fabric cost too much")).toBeNull();
 });

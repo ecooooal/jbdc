@@ -6,7 +6,6 @@ const STATUS_LABELS: Record<DesignStatus, string> = {
   approved: "Approved",
   produced: "Produced",
   rejected: "Rejected",
-  archived: "Archived",
 };
 
 /** The owner-facing name of a Status, as written in GLOSSARY.md. */

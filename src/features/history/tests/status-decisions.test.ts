@@ -184,14 +184,21 @@ describe("the designs Status write", () => {
 });
 
 describe("the Status label rule", () => {
-  test("is exported from the designs entry and names each Status", () => {
+  test("names the five Statuses and offers no Archived", () => {
+    expect(DESIGN_STATUSES).toEqual([
+      "concept",
+      "in_development",
+      "approved",
+      "produced",
+      "rejected",
+    ]);
+    expect(DESIGN_STATUSES).not.toContain("archived");
     expect(DESIGN_STATUSES.map(designStatusLabel)).toEqual([
       "Concept",
       "In Development",
       "Approved",
       "Produced",
       "Rejected",
-      "Archived",
     ]);
   });
 });

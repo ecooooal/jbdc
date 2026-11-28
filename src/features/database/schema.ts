@@ -8,7 +8,6 @@ export const DESIGN_STATUSES = [
   "approved",
   "produced",
   "rejected",
-  "archived",
 ] as const;
 
 export type DesignStatus = (typeof DESIGN_STATUSES)[number];

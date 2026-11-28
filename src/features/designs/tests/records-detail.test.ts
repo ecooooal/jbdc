@@ -255,10 +255,13 @@ describe("design detail", () => {
     });
   });
 
-  test.each(["rejected", "archived"] as const)("reads a %s design the Library hides", (status) => {
-    const id = insertDetailDesign({ name: "Kept for the record", status });
+  test("reads a rejected design the Library hides by default", () => {
+    const id = insertDetailDesign({ name: "Kept for the record", status: "rejected" });
 
-    expect(getDesignDetail(database, id)).toMatchObject({ name: "Kept for the record", status });
+    expect(getDesignDetail(database, id)).toMatchObject({
+      name: "Kept for the record",
+      status: "rejected",
+    });
   });
 
   test("returns null for a soft-deleted or unknown design", () => {

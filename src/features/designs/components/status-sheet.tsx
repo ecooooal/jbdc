@@ -13,13 +13,9 @@ import { DecisionFields } from "./decision-fields";
 
 /**
  * The Statuses that carry a Design onward, in lifecycle order. Rejected is the
- * one ending, drawn apart below them; Archived is absent until the filters
- * slice gives it a home, because a design moved there would have no way back
- * through this sheet.
+ * one ending, drawn apart below them.
  */
-const ONWARD_STATUSES = DESIGN_STATUSES.filter(
-  (status) => status !== "rejected" && status !== "archived",
-);
+const ONWARD_STATUSES = DESIGN_STATUSES.filter((status) => status !== "rejected");
 
 /**
  * One row of the sheet's hairline lists. Each row is the whole 44dp target, and

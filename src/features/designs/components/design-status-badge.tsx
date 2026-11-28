@@ -9,7 +9,6 @@ const STATUS_BADGE_VARIANTS: Record<DesignStatus, NonNullable<BadgeProps["varian
   approved: "default",
   produced: "default",
   rejected: "destructive",
-  archived: "outline",
 };
 
 /** The owner-facing name of a Status, in the badge colour that reads its meaning. */

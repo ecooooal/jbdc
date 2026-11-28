@@ -5,32 +5,21 @@ export const PRESS_HIGHLIGHT_SCALE = 0.98;
 export const PRESS_HIGHLIGHT_HOLD_MS = 120;
 
 /**
- * Which catalog view the Library is showing: the active Library, or the
- * Rejected designs. Session-only — a launch always opens the active Library.
- */
-export type LibraryView = "library" | "rejected";
-
-/**
- * The Library's two decisions: a touch-down dips one card and a completed tap
- * holds that highlight for a beat before the Design opens, and the session
- * shows the Library or its rejected designs. The press phase is the whole rule,
- * so the highlight stays up while the held beat runs and a tap that lands
- * meanwhile opens nothing a second time. The view is a fact about the session,
- * not a preference: nothing stores it.
+ * The Library's one press decision: a touch-down dips one card and a completed
+ * tap holds that highlight for a beat before the Design opens. The press phase
+ * is the whole rule, so the highlight stays up while the held beat runs and a
+ * tap that lands meanwhile opens nothing a second time.
  */
 export type LibraryScreenState = {
   press: { designId: string; phase: "down" | "holding" } | null;
-  view: LibraryView;
 };
 
-/** What the Owner did — facts naming the Design or the view that changed. */
+/** What the Owner did — a fact naming the Design the press touched. */
 export type LibraryScreenEvent =
   | { type: "press-started"; designId: string }
   | { type: "press-released"; designId: string }
   | { type: "card-tapped"; designId: string }
-  | { type: "hold-elapsed"; designId: string }
-  | { type: "rejected-designs-checked"; checked: boolean }
-  | { type: "library-view-tapped" };
+  | { type: "hold-elapsed"; designId: string };
 
 /** The work the surface declares: a beat, or a route. */
 export type LibraryScreenEffect =
@@ -42,9 +31,9 @@ export type LibraryScreenResult = {
   effects: LibraryScreenEffect[];
 };
 
-/** Nothing is pressed, and the active Library is showing. */
+/** Nothing is pressed. */
 export function createInitialLibraryScreenState(): LibraryScreenState {
-  return { press: null, view: "library" };
+  return { press: null };
 }
 
 /**
@@ -54,10 +43,6 @@ export function createInitialLibraryScreenState(): LibraryScreenState {
  * highlight and declares the route, but a late beat for a Design the surface
  * has moved on from opens nothing. A lift during the beat is not the end of
  * it: the highlight stays up until the beat elapses.
- *
- * The view follows the header's control: its checkbox fact names the state the
- * Owner checked, and the empty rejected view's one action returns to the
- * Library. Nothing else switches views.
  */
 export function libraryScreenReducer(
   state: LibraryScreenState,
@@ -90,16 +75,5 @@ export function libraryScreenReducer(
             effects: [{ type: "open-design", designId: event.designId }],
           }
         : { state, effects: [] };
-
-    case "rejected-designs-checked":
-      return {
-        state: { ...state, view: event.checked ? "rejected" : "library" },
-        effects: [],
-      };
-
-    case "library-view-tapped":
-      return state.view === "library"
-        ? { state, effects: [] }
-        : { state: { ...state, view: "library" }, effects: [] };
   }
 }

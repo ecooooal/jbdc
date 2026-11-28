@@ -30,12 +30,9 @@ import {
 } from "../lib/library-screen-reducer";
 import type { LibraryDesign } from "../lib/query";
 import { useLibraryDesigns } from "../lib/use-library-designs";
-import { useRejectedDesigns } from "../lib/use-rejected-designs";
 import { LibraryCard } from "./library-card";
 import { FAB_SCROLL_CLEARANCE, LibraryFab } from "./library-fab";
 import type { PressHighlightHandlers } from "./press-highlight";
-import { RejectedCard } from "./rejected-card";
-import { RejectedSingleViewPage } from "./rejected-single-view-page";
 import { SettingsMenu } from "./settings-menu";
 import { SingleView } from "./single-view";
 import { SingleViewPage } from "./single-view-page";
@@ -163,30 +160,6 @@ function LibraryEmptyState() {
 }
 
 /**
- * The rejected view's empty state: it names what is absent and offers the one
- * way back to the Library. Add does not appear here — nothing has been
- * rejected, and a new Design is the active Library's work.
- */
-function RejectedEmptyState({ onViewLibrary }: { onViewLibrary: () => void }) {
-  return (
-    <View
-      className="flex-1 items-center justify-center gap-5 pb-16"
-      style={{ paddingHorizontal: LIBRARY_SIDE_PADDING }}
-    >
-      <View className="items-center gap-2">
-        <Text variant="h4">Nothing has been rejected</Text>
-        <Text variant="muted" className="text-center">
-          Designs you reject will appear here.
-        </Text>
-      </View>
-      <Button variant="outline" onPress={onViewLibrary}>
-        <Text>View the library</Text>
-      </Button>
-    </View>
-  );
-}
-
-/**
  * Search and filter, drawn as one paired control until their screens exist:
  * the two actions share one outlined shell, and each says why it does nothing
  * yet.
@@ -220,23 +193,19 @@ function SearchFilterActions() {
 }
 
 /**
- * The Library screen, in the session view the header's control names. The
- * active Library shows the designs the Owner is working on; the Rejected
- * designs shows the rejected, non-deleted ones with the reason of their latest
- * Decision. Each view is the single view paging one Design at a time at
- * density 1, the grid at 2, or its own empty state; the chosen density decides
+ * The Library screen: the designs the Owner is working on, in one view. The
+ * single view pages one Design at a time at density 1, the grid shows two per
+ * row at 2, or the empty state takes the body; the chosen density decides
  * between the pager and the grid, and the card width follows the viewport, so
  * rotating the device reflows the grid instead of breaking it. The chosen
  * grouping decides whether a grid is one flat stream or sections under their
- * Collection labels, and the pager walks the same ordered list in either view.
+ * Collection labels, and the pager walks the same ordered list.
  *
- * The view, the grouping, and emptiness each replace the whole body, so a
- * change arrives with the world's quiet fade rather than cutting between two
- * arrangements.
+ * The grouping and emptiness each replace the whole body, so a change arrives
+ * with the world's quiet fade rather than cutting between two arrangements.
  */
 export function LibraryScreen() {
   const library = useLibraryDesigns();
-  const rejected = useRejectedDesigns();
   const { density, setDensity } = useCardDensity();
   const { grouping, setGrouping } = useGrouping();
   const { scheme, setTheme } = useAppTheme();
@@ -271,13 +240,8 @@ export function LibraryScreen() {
     perform,
   );
 
-  // The view decides which read the screen shows; both reads stay subscribed,
-  // so switching back is already up to date. Each view keeps the chosen
-  // grouping, and the pager walks the arrangement's order.
-  const active = state.view === "rejected" ? rejected : library;
-  const libraryArrangement = groupLibraryDesigns(library.designs, grouping);
-  const rejectedArrangement = groupLibraryDesigns(rejected.designs, grouping);
-  const isEmpty = active.status === "ready" && active.designs.length === 0;
+  const arrangement = groupLibraryDesigns(library.designs, grouping);
+  const isEmpty = library.status === "ready" && library.designs.length === 0;
 
   const pressFor = (designId: string): PressHighlightHandlers => ({
     pressed: state.press?.designId === designId,
@@ -286,7 +250,7 @@ export function LibraryScreen() {
     onPress: () => dispatch({ type: "card-tapped", designId }),
   });
 
-  // The FAB keeps one corner at every density, so changing the view never
+  // The FAB keeps one corner at every density, so changing the grouping never
   // moves it. The single view's panel leaves that corner clear instead.
   const fabBottom = insets.bottom + 16;
 
@@ -294,17 +258,12 @@ export function LibraryScreen() {
     <SafeAreaView style={{ flex: 1 }} className="bg-background" edges={["top", "left", "right"]}>
       <View testID="library-content" className="flex-1">
         <View className="pt-6" style={{ paddingHorizontal: LIBRARY_SIDE_PADDING }}>
-          {/* One row: the view that names the screen, then the controls that
-              shape how it is read. The actions keep their right edge, and the
-              row wraps only when the system text size outgrows the width;
-              search and filter stay beside the settings gear. */}
+          {/* One row: the grouping that shapes the screen, then the controls
+              that will shape how it is read. The actions keep their right edge,
+              and the row wraps only when the system text size outgrows the
+              width; search and filter stay beside the settings gear. */}
           <View className="z-10 w-full flex-row flex-wrap items-center gap-3">
-            <ViewControl
-              view={state.view}
-              grouping={grouping}
-              onViewChange={(checked) => dispatch({ type: "rejected-designs-checked", checked })}
-              onGroupingChange={setGrouping}
-            />
+            <ViewControl grouping={grouping} onGroupingChange={setGrouping} />
             <View className="ms-auto flex-row items-center gap-3">
               <SearchFilterActions />
               <SettingsMenu
@@ -316,54 +275,30 @@ export function LibraryScreen() {
             </View>
           </View>
 
-          {active.error ? (
-            <Text className="text-destructive mt-6">{active.error.message}</Text>
+          {library.error ? (
+            <Text className="text-destructive mt-6">{library.error.message}</Text>
           ) : null}
         </View>
 
-        {active.status === "loading" ? null : (
+        {library.status === "loading" ? null : (
           <Animated.View
-            // A different view, a different grouping, or the first (or last)
-            // Design replaces the whole body, so it arrives with the world's
-            // quiet fade instead of cutting between two arrangements.
-            key={`${state.view}:${density}:${grouping}:${isEmpty}`}
+            // A different grouping, a different density, or the first (or
+            // last) Design replaces the whole body, so it arrives with the
+            // world's quiet fade instead of cutting between two arrangements.
+            key={`${density}:${grouping}:${isEmpty}`}
             entering={QUIET_ARRIVAL}
             className="flex-1"
           >
             {isEmpty ? (
-              state.view === "rejected" ? (
-                <RejectedEmptyState
-                  onViewLibrary={() => dispatch({ type: "library-view-tapped" })}
-                />
-              ) : (
-                <LibraryEmptyState />
-              )
+              <LibraryEmptyState />
             ) : density === 1 ? (
-              state.view === "rejected" ? (
-                <SingleView
-                  designs={orderedLibraryDesigns(rejectedArrangement)}
-                  width={screenWidth}
-                  renderPage={(design) => (
-                    <RejectedSingleViewPage
-                      design={design}
-                      width={screenWidth}
-                      press={pressFor(design.id)}
-                    />
-                  )}
-                />
-              ) : (
-                <SingleView
-                  designs={orderedLibraryDesigns(libraryArrangement)}
-                  width={screenWidth}
-                  renderPage={(design) => (
-                    <SingleViewPage
-                      design={design}
-                      width={screenWidth}
-                      press={pressFor(design.id)}
-                    />
-                  )}
-                />
-              )
+              <SingleView
+                designs={orderedLibraryDesigns(arrangement)}
+                width={screenWidth}
+                renderPage={(design) => (
+                  <SingleViewPage design={design} width={screenWidth} press={pressFor(design.id)} />
+                )}
+              />
             ) : (
               <View className="flex-1" style={{ paddingHorizontal: LIBRARY_SIDE_PADDING }}>
                 <ScrollView
@@ -371,25 +306,14 @@ export function LibraryScreen() {
                   showsVerticalScrollIndicator={false}
                   contentContainerStyle={{ paddingBottom: insets.bottom + FAB_SCROLL_CLEARANCE }}
                 >
-                  {state.view === "rejected" ? (
-                    <DesignGrid
-                      arrangement={rejectedArrangement}
-                      columns={columns}
-                      cardWidth={cardWidth}
-                      renderCard={(design) => (
-                        <RejectedCard design={design} press={pressFor(design.id)} />
-                      )}
-                    />
-                  ) : (
-                    <DesignGrid
-                      arrangement={libraryArrangement}
-                      columns={columns}
-                      cardWidth={cardWidth}
-                      renderCard={(design) => (
-                        <LibraryCard design={design} press={pressFor(design.id)} />
-                      )}
-                    />
-                  )}
+                  <DesignGrid
+                    arrangement={arrangement}
+                    columns={columns}
+                    cardWidth={cardWidth}
+                    renderCard={(design) => (
+                      <LibraryCard design={design} press={pressFor(design.id)} />
+                    )}
+                  />
                 </ScrollView>
               </View>
             )}
@@ -397,9 +321,7 @@ export function LibraryScreen() {
         )}
       </View>
 
-      {state.view !== "rejected" ? (
-        <LibraryFab bottom={fabBottom} onAdd={() => router.push("/designs/new")} />
-      ) : null}
+      <LibraryFab bottom={fabBottom} onAdd={() => router.push("/designs/new")} />
     </SafeAreaView>
   );
 }

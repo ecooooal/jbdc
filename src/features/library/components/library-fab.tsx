@@ -12,8 +12,7 @@ export const FAB_SCROLL_CLEARANCE = 56 + 12;
 /**
  * The Library's one floating button: a 56px Deep Wood circle carrying the plus
  * that opens the create screen. It keeps one corner at every density, and the
- * single view's panel leaves that corner clear. Add belongs to the active
- * Library alone, so the screen does not render it while the rejected view is on.
+ * single view's panel leaves that corner clear.
  */
 export function LibraryFab({ bottom, onAdd }: { bottom: number; onAdd: () => void }) {
   return (

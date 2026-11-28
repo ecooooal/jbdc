@@ -69,7 +69,7 @@ One trip through a design's Edit screen: opened, changed, closed. Every change i
 _Avoid_: session, edit session, sitting — "session" is a login or connection word.
 
 **Status**:
-Where a design stands right now: Concept, In Development, Approved, Produced, Rejected, or Archived. Exactly one at a time, changeable in any direction.
+Where a design stands right now: Concept, In Development, Approved, Produced, or Rejected. Exactly one at a time, changeable in any direction.
 _Avoid_: state, stage, phase
 
 **Event**:
@@ -92,14 +92,6 @@ _Avoid_: "image note", which is a different record
 A status meaning this design will not proceed. It keeps its reason, its images, and its specifications, and stays in the catalog.
 _Avoid_: failed, dropped, cancelled
 
-**Rejected designs**:
-The view of the catalog showing only designs whose Status is Rejected, each with the latest reason it was rejected. A view, not a Status; **Archived** is a different Status and is not part of it.
-_Avoid_: rejected archive, archive — "archive" collides with **Archived**, which is a different Status
-
-**Archived**:
-A status meaning the design is kept out of the way but is still part of the catalog — visible in filters, not in the default library.
-_Avoid_: deleted, hidden, "archived collection"
-
 **Trash**:
 Designs the owner removed but has not permanently deleted. Excluded from the library, search, and counts; recoverable until purged.
 _Avoid_: deleted, recycle bin
@@ -108,7 +100,7 @@ _Avoid_: deleted, recycle bin
 
 **Catalog**:
 Every design the owner has ever documented, in any status, including rejected and trashed ones. The thing the app exists to preserve.
-_Avoid_: archive, vault, library, database — "archive" collides with the Archived status.
+_Avoid_: archive, vault, library, database
 
 **Library**:
 The screen showing the designs the owner is actively working on. A view over the catalog, not a separate store.

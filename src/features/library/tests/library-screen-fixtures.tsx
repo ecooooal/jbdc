@@ -2,7 +2,7 @@ import { render } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { DatabaseProvider } from "@/features/database/react";
 import { createSyncSubscribe, type createTempDatabase } from "@/features/database/testing";
-import { changeStatus, createDesign } from "@/features/designs";
+import { createDesign } from "@/features/designs";
 import { LibraryScreen } from "@/features/library/react";
 import { ThemeChoiceProvider } from "@/features/settings/react";
 import { createCollection } from "@/features/taxonomy";
@@ -49,24 +49,4 @@ export function seedCollections(database: LibraryDatabase) {
   createDesign(database, { name: "No season dress" }, 3000);
   createDesign(database, { name: "Spring blouse", collectionId: spring.id }, 4000);
   createDesign(database, { name: "Spring dress", collectionId: spring.id }, 1500);
-}
-
-/** Rejects a design through the Status write, with its reason and timestamp. */
-export function rejectDesign(
-  database: LibraryDatabase,
-  name: string,
-  reason: string | null,
-  now: number,
-  collectionId?: string,
-) {
-  const design = createDesign(database, { name, collectionId }, now - 1);
-
-  changeStatus(
-    database,
-    design.id,
-    { status: "rejected", reason, potentialImprovements: null },
-    now,
-  );
-
-  return design.id;
 }

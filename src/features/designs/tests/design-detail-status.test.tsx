@@ -34,13 +34,21 @@ async function openStatusSheet() {
   await userEvent.press(screen.getByRole("menuitem", { name: "Change status" }));
 }
 
-test("Change status opens the status sheet with the five offered Statuses", async () => {
+test("Change status opens the status sheet with five rows", async () => {
   const design = createDesign(database, { name: "Silk slip dress" });
 
   await renderDetail(design.id);
   await openStatusSheet();
 
   expect(statusSheet().getByText("Status")).toBeTruthy();
+
+  // The header's close control is the sheet's other button; the list itself
+  // holds one row per offered Status and nothing else.
+  const rows = statusSheet()
+    .getAllByRole("button")
+    .filter((button) => button.props.accessibilityLabel !== "Close status");
+
+  expect(rows).toHaveLength(5);
 
   for (const name of ["Concept", "In Development", "Approved", "Produced", "Rejected"]) {
     expect(statusSheet().getByRole("button", { name })).toBeTruthy();
