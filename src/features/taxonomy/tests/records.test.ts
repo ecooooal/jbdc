@@ -222,3 +222,58 @@ describe("removing a taxonomy entry", () => {
     expect(deleteCollection(database, "no-such-collection", 1)).toEqual({ kind: "entry-missing" });
   });
 });
+
+describe("creating a name the list already knows", () => {
+  let database: ReturnType<typeof createTempDatabase>["database"];
+  let dispose: () => void;
+
+  beforeEach(() => {
+    ({ database, dispose } = createTempDatabase());
+  });
+
+  afterEach(() => {
+    dispose();
+  });
+
+  test("a deleted Category's name restores its row instead of adding a second", () => {
+    const removed = createCategory(database, { name: "Knitwear" });
+    deleteCategory(database, removed.id, 100);
+
+    const restored = createCategory(database, { name: "  Knitwear  " });
+
+    expect(restored).toEqual(removed);
+    expect(listCategories(database).filter((category) => category.name === "Knitwear")).toEqual([
+      restored,
+    ]);
+  });
+
+  test("a deleted Collection's name restores its row with the year it stored", () => {
+    const removed = createCollection(database, { name: "SS24", year: 2022 });
+    deleteCollection(database, removed.id, 100);
+
+    const restored = createCollection(database, { name: "SS24" });
+
+    expect(restored).toEqual(removed);
+    expect(listCollections(database)).toEqual([removed]);
+  });
+
+  test("a live Category's name is refused without writing", () => {
+    createCategory(database, { name: "Knitwear" });
+
+    expect(() => createCategory(database, { name: " Knitwear " })).toThrow(
+      "That category is already in the list.",
+    );
+    expect(
+      listCategories(database).filter((category) => category.name === "Knitwear"),
+    ).toHaveLength(1);
+  });
+
+  test("a live Collection's name is refused without writing", () => {
+    createCollection(database, { name: "Spring", year: 2027 });
+
+    expect(() => createCollection(database, { name: " Spring " })).toThrow(
+      "That collection is already in the list.",
+    );
+    expect(listCollections(database)).toHaveLength(1);
+  });
+});

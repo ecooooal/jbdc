@@ -34,12 +34,14 @@ export type CreateCollectionInput = {
 export class InvalidTaxonomyNameError extends Error {
   constructor(
     readonly kind: "category" | "collection",
-    readonly reason: "empty" | "too_long",
+    readonly reason: "empty" | "too_long" | "duplicate",
   ) {
     super(
       reason === "empty"
         ? `A ${kind} needs a name.`
-        : `A ${kind} name can be at most ${TAXONOMY_NAME_MAX_LENGTH} characters.`,
+        : reason === "too_long"
+          ? `A ${kind} name can be at most ${TAXONOMY_NAME_MAX_LENGTH} characters.`
+          : `That ${kind} is already in the list.`,
     );
     this.name = "InvalidTaxonomyNameError";
   }
@@ -218,6 +220,9 @@ export function deleteCollection(
 /**
  * Writes one Category and returns it in the shape a picker selects. Inline
  * creation is the same call as any other, so the form never waits on a reload.
+ * A live name is refused, because two live Categories never share one; a name
+ * only a removed Category holds restores that row, so the catalog never keeps
+ * two invisible duplicates and an old Design keeps the same id.
  */
 export function createCategory(
   database: Database,
@@ -225,6 +230,28 @@ export function createCategory(
   now: number = Date.now(),
 ): Category {
   const name = normalizeName("category", input.name);
+  const rows = database.db
+    .select({ id: categories.id, deletedAt: categories.deletedAt })
+    .from(categories)
+    .where(eq(categories.name, name))
+    .all();
+
+  if (rows.some((row) => row.deletedAt === null)) {
+    throw new InvalidTaxonomyNameError("category", "duplicate");
+  }
+
+  const removed = rows[0];
+
+  if (removed) {
+    database.db
+      .update(categories)
+      .set({ deletedAt: null })
+      .where(eq(categories.id, removed.id))
+      .run();
+
+    return { id: removed.id, name };
+  }
+
   const category: Category = { id: database.newId(), name };
 
   database.db
@@ -237,7 +264,8 @@ export function createCategory(
 
 /**
  * Writes one Collection and returns it in the shape a picker selects. The year
- * is optional; when present it must be a real four-digit year.
+ * is optional; when present it must be a real four-digit year. The name rules
+ * are the Category rules, and a restored Collection keeps the year it stored.
  */
 export function createCollection(
   database: Database,
@@ -245,7 +273,36 @@ export function createCollection(
   now: number = Date.now(),
 ): Collection {
   const name = normalizeName("collection", input.name);
+  // The year is validated even when a removed row is restored: an invalid input
+  // is refused the same way whether the row is new or coming back.
   const year = normalizeYear(input.year);
+  const rows = database.db
+    .select({
+      id: collections.id,
+      name: collections.name,
+      year: collections.year,
+      deletedAt: collections.deletedAt,
+    })
+    .from(collections)
+    .where(eq(collections.name, name))
+    .all();
+
+  if (rows.some((row) => row.deletedAt === null)) {
+    throw new InvalidTaxonomyNameError("collection", "duplicate");
+  }
+
+  const removed = rows[0];
+
+  if (removed) {
+    database.db
+      .update(collections)
+      .set({ deletedAt: null })
+      .where(eq(collections.id, removed.id))
+      .run();
+
+    return { id: removed.id, name: removed.name, year: removed.year };
+  }
+
   const collection: Collection = { id: database.newId(), name, year };
 
   database.db
