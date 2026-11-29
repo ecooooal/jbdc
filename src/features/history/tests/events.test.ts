@@ -6,6 +6,7 @@ import {
   type Database,
   type LiveReadTable,
 } from "@/features/database";
+import { appendDesignEvent } from "@/features/database/events";
 import { createTempDatabase } from "@/features/database/testing";
 import { expectLiveReadReruns } from "@/features/database/testing-live";
 import type { DesignFields, MaterialUse } from "@/features/designs";
@@ -282,21 +283,18 @@ describe("recordEdit", () => {
   test("an Event written before the materials key still reads its Material use", () => {
     const design = createDesign(database, { name: "Silk slip dress" }, 10);
 
-    database.db
-      .insert(designEvents)
-      .values({
-        id: "event-old",
-        designId: design.id,
-        kind: "edit",
-        reason: null,
-        potentialImprovements: null,
-        diff: JSON.stringify({
-          name: { from: "Silk slip dress", to: "Wool coat" },
-          materialUses: { added: [changeOf(WOOL_USE)] },
-        }),
-        createdAt: 20,
-      })
-      .run();
+    appendDesignEvent(database.db, {
+      id: "event-old",
+      designId: design.id,
+      kind: "edit",
+      reason: null,
+      potentialImprovements: null,
+      diff: {
+        name: { from: "Silk slip dress", to: "Wool coat" },
+        materialUses: { added: [changeOf(WOOL_USE)] },
+      },
+      createdAt: 20,
+    });
 
     expect(listDesignEvents(database, design.id)[0].diff).toEqual({
       name: { from: "Silk slip dress", to: "Wool coat" },
