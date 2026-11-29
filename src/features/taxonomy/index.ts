@@ -8,7 +8,6 @@ export {
   deleteCategory,
   listCategories,
   readTaxonomyNames,
-  readTaxonomyNamesFrom,
   taxonomyLabel,
 } from "./lib/records";
 export type { Collection, TaxonomyNames } from "./lib/records";

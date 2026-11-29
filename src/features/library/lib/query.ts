@@ -104,7 +104,7 @@ function libraryDesignsQuery(database: Database, filter: LibraryFilter) {
 }
 
 function withTaxonomyNames(database: Database, rows: LibraryDesignRow[]): LibraryDesign[] {
-  const names = readTaxonomyNames(database);
+  const names = readTaxonomyNames(database.db);
   const covers = coversFor(
     database,
     rows.map((row) => row.id),

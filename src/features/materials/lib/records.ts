@@ -71,15 +71,10 @@ export const materialsRead = declareLiveRead<MaterialsRows>({
  * before a Material was removed keeps its name. The live picker uses
  * `materialsQuery`, which hides those rows.
  */
-export function readMaterialNamesFrom(db: DatabaseHandle): ReadonlyMap<string, string> {
+export function readMaterialNames(db: DatabaseHandle): ReadonlyMap<string, string> {
   const rows = db.select({ id: materials.id, name: materials.name }).from(materials).all();
 
   return new Map(rows.map((row) => [row.id, row.name]));
-}
-
-/** Reads every Material name once, deleted entries included. */
-export function readMaterialNames(database: Database): ReadonlyMap<string, string> {
-  return readMaterialNamesFrom(database.db);
 }
 
 /**

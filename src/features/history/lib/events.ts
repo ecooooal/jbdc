@@ -248,7 +248,7 @@ export function designHistoryRead(designId: string): LiveReadDeclaration<DesignH
     tables: [designEvents, categories, collections],
     read: (database) => ({
       events: designEventsQuery(database, designId).all().map(toDesignEvent),
-      taxonomy: readTaxonomyNames(database),
+      taxonomy: readTaxonomyNames(database.db),
     }),
     empty: {
       events: [],

@@ -100,7 +100,7 @@ export function listTrashedDesigns(database: Database): TrashedDesign[] {
     .where(isNotNull(designs.deletedAt))
     .orderBy(desc(designs.deletedAt))
     .all();
-  const names = readTaxonomyNames(database);
+  const names = readTaxonomyNames(database.db);
 
   return rows.flatMap((row) => {
     if (row.deletedAt === null) return [];

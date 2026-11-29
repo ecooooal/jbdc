@@ -8,6 +8,6 @@ export {
   createMaterial,
   InvalidMaterialNameError,
   MATERIAL_NAME_MAX_LENGTH,
-  readMaterialNamesFrom,
+  readMaterialNames,
 } from "./lib/records";
 export type { Material } from "./lib/records";

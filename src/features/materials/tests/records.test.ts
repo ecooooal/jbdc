@@ -6,8 +6,9 @@ import {
   createMaterial,
   InvalidMaterialNameError,
   MATERIAL_NAME_MAX_LENGTH,
+  readMaterialNames,
 } from "@/features/materials";
-import { listMaterials, materialsRead, readMaterialNames } from "../lib/records";
+import { listMaterials, materialsRead } from "../lib/records";
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -107,7 +108,7 @@ describe("material records", () => {
     database.db.update(materials).set({ deletedAt: 10 }).where(eq(materials.id, material.id)).run();
 
     expect(listMaterials(database)).toEqual([]);
-    expect(readMaterialNames(database).get(material.id)).toBe("Silk crêpe");
+    expect(readMaterialNames(database.db).get(material.id)).toBe("Silk crêpe");
   });
 
   test("a name removed from the list is restored rather than added twice", () => {
@@ -118,6 +119,6 @@ describe("material records", () => {
 
     expect(restored).toEqual(removed);
     expect(listMaterials(database)).toEqual([restored]);
-    expect(readMaterialNames(database).size).toBe(1);
+    expect(readMaterialNames(database.db).size).toBe(1);
   });
 });

@@ -222,7 +222,7 @@ export type TaxonomyNames = {
 };
 
 /** Reads every Category and Collection name once, deleted entries included. */
-export function readTaxonomyNamesFrom(db: DatabaseHandle): TaxonomyNames {
+export function readTaxonomyNames(db: DatabaseHandle): TaxonomyNames {
   const categoryRows = db
     .select({ id: categories.id, name: categories.name })
     .from(categories)
@@ -236,11 +236,6 @@ export function readTaxonomyNamesFrom(db: DatabaseHandle): TaxonomyNames {
     categories: new Map(categoryRows.map((row) => [row.id, row.name])),
     collections: new Map(collectionRows.map((row) => [row.id, row])),
   };
-}
-
-/** Reads every Category and Collection name once through the port. */
-export function readTaxonomyNames(database: Database): TaxonomyNames {
-  return readTaxonomyNamesFrom(database.db);
 }
 
 /** The one label rule: a name, plus a Collection's optional year in parentheses. */

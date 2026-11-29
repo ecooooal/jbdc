@@ -15,8 +15,8 @@ import {
   MATERIAL_USE_ROLES,
   materials,
 } from "@/features/database";
-import { readMaterialNamesFrom } from "@/features/materials";
-import { readTaxonomyNamesFrom, taxonomyLabel } from "@/features/taxonomy";
+import { readMaterialNames } from "@/features/materials";
+import { readTaxonomyNames, taxonomyLabel } from "@/features/taxonomy";
 import { CREATIVE_DIRECTION_FIELDS } from "./creative-direction-fields";
 import { designChange, fieldsAfterPatch } from "./design-change";
 import { DESIGN_EDITABLE_FIELDS, type DesignEditableField } from "./fields";
@@ -223,19 +223,11 @@ function buildSearchText(
 
 /** The names a Design's stored Category and Collection ids resolve to, or null. */
 function designTaxonomyNames(
-  database: Database,
-  categoryId: string | null,
-  collectionId: string | null,
-): { category: string | null; collection: string | null } {
-  return designTaxonomyNamesFrom(database.db, categoryId, collectionId);
-}
-
-function designTaxonomyNamesFrom(
   db: DatabaseHandle,
   categoryId: string | null,
   collectionId: string | null,
 ): { category: string | null; collection: string | null } {
-  const names = readTaxonomyNamesFrom(db);
+  const names = readTaxonomyNames(db);
 
   return {
     category: categoryId ? (names.categories.get(categoryId) ?? null) : null,
@@ -265,7 +257,7 @@ function compareMaterialUses(left: MaterialUse, right: MaterialUse): number {
 function materialUsesFrom(
   db: DatabaseHandle,
   designId: string,
-  names: ReadonlyMap<string, string> = readMaterialNamesFrom(db),
+  names: ReadonlyMap<string, string> = readMaterialNames(db),
 ): MaterialUse[] {
   const rows = db
     .select({
@@ -322,7 +314,7 @@ export function createDesign(
   const description = normalizeOptionalText(input.description);
   const categoryId = input.categoryId ?? null;
   const collectionId = input.collectionId ?? null;
-  const taxonomy = designTaxonomyNames(database, categoryId, collectionId);
+  const taxonomy = designTaxonomyNames(database.db, categoryId, collectionId);
   const design: Design = {
     id: database.newId(),
     name,
@@ -416,7 +408,7 @@ export function writeDesign(
 
     // One name read and one use read per write. Both the search rebuild and the
     // returned uses work from these, so a write never walks either table twice.
-    const names = readMaterialNamesFrom(tx);
+    const names = readMaterialNames(tx);
     const beforeUses = materialUsesFrom(tx, designId, names);
     const next = { ...current, ...fieldsAfterPatch(current, fields) };
 
@@ -477,7 +469,7 @@ export function writeDesign(
       return { kind: "stored", design: stored, materialUses, outcomes };
     }
 
-    const taxonomy = designTaxonomyNamesFrom(tx, next.categoryId, next.collectionId);
+    const taxonomy = designTaxonomyNames(tx, next.categoryId, next.collectionId);
 
     tx.update(designs)
       .set({
@@ -589,7 +581,7 @@ export function getDesignDetail(database: Database, id: string): DesignDetail | 
 
   if (!design) return null;
 
-  const names = readTaxonomyNamesFrom(database.db);
+  const names = readTaxonomyNames(database.db);
   const collection = design.collectionId ? names.collections.get(design.collectionId) : undefined;
 
   return {
