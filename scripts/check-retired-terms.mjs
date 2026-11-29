@@ -153,6 +153,14 @@ const RETIRED = [
     phrase: "designAfterPatch",
     replacement: "fieldsAfterPatch",
   },
+  {
+    phrase: "unwrittenFields",
+    replacement: "unwrittenDesignFields",
+  },
+  {
+    phrase: "kept aligned",
+    replacement: "asks designChange",
+  },
 ];
 
 /** Where prose and code are scanned; root-level Markdown is added below. */

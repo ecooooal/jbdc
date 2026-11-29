@@ -22,6 +22,18 @@ What a reducer's result asks a runner to perform, carried beside the state it re
 **runner**:
 The one hook, `useReducerRunner` at `src/shared/hooks/use-reducer-runner.ts`, behind the visit, the gallery and the image detail. It owns the state, the latest ref, the state-then-latest ordering, and the effect loop; each surface keeps only its perform body, which performs the effect and folds the ending. It carries no policy: reviewing a write's behaviour means reading the surface's perform body and the fold.
 
+## The Design change
+
+**the design change**:
+`src/features/designs/lib/design-change.ts`: the one comparison that answers what an edit changed. `designChange` returns each changed field as `{ from, to }` and the Material uses the edit added, removed, and corrected as whole uses, or null when nothing differs. A use is keyed by id and compared on Material, colour, and role, so its order in the read, its resolved name, and its timestamps are not a change. The flush asks which drafts it still owes, the write asks whether it needs a statement, and History asks for the diff it stores; no reader keeps its own rule.
+_Note_: the domain glossary owns "Diff", the stored record of what an Event changed; the design change is the comparison behind it, not the stored shape.
+
+**the design patch**:
+The fields one write is asked to change: an absent field is left alone, and an explicit null clears an optional one. The flush builds it from the drafts through `fieldsAfterPatch`, the same normalization the write applies, and keeps only the fields that differ; `writeDesign` applies it in the same transaction as the Material use changes. Status and Images are never in it.
+
+**the flush**:
+The visit's one write of the drafts it still owes. Leaving a text row, changing a tab, backgrounding the app, opening another editor, confirming the trash question, and closing the screen all flush; `writesDrafts` narrows a row swap to the text row it left, and only a close arms the number of writes it declared and records the visit's one Event when they settle. It asks the design change which fields differ instead of predicting the store's normalization, so a stronger normalization cannot silently drop a draft.
+
 ## The Trash
 
 **the trash write**:
