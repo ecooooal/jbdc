@@ -58,57 +58,54 @@ export function useGallery(designId: string) {
   const stages = useMemo(() => imageStages(data.images), [data.images]);
   const cover = useMemo(() => coverOf(data.images)?.id ?? null, [data.images]);
 
-  const perform = useCallback(
-    async (effect: GalleryEffect, dispatch: (event: GalleryEvent) => void) => {
-      const fold = (attempt: GalleryWriteAttempt) => {
-        for (const outcome of writeOutcome(attempt)) dispatch(outcome);
-      };
+  const perform = async (effect: GalleryEffect, dispatch: (event: GalleryEvent) => void) => {
+    const fold = (attempt: GalleryWriteAttempt) => {
+      for (const outcome of writeOutcome(attempt)) dispatch(outcome);
+    };
 
-      switch (effect.type) {
-        case "attach-images": {
-          // No store or no picker means nothing can be picked or copied. That
-          // is an invariant about the providers above this surface, not an
-          // ending the owner sees, so it says nothing on the rail.
-          if (!store || !picker) return;
+    switch (effect.type) {
+      case "attach-images": {
+        // No store or no picker means nothing can be picked or copied. That
+        // is an invariant about the providers above this surface, not an
+        // ending the owner sees, so it says nothing on the rail.
+        if (!store || !picker) return;
 
-          const picked = await picker.pick(effect.source);
+        const picked = await picker.pick(effect.source);
 
-          if (picked.kind === "picked") {
-            const ending = await writeImages(database, store, effect.designId, {
-              kind: "attach",
-              images: picked.sourcePaths.map((sourcePath) => ({
-                sourcePath,
-                kind: effect.kind,
-              })),
-            });
+        if (picked.kind === "picked") {
+          const ending = await writeImages(database, store, effect.designId, {
+            kind: "attach",
+            images: picked.sourcePaths.map((sourcePath) => ({
+              sourcePath,
+              kind: effect.kind,
+            })),
+          });
 
-            fold({ type: "attach", ending });
-          } else {
-            fold({ type: "attach", ending: picked });
-          }
-
-          return;
+          fold({ type: "attach", ending });
+        } else {
+          fold({ type: "attach", ending: picked });
         }
 
-        case "add-image-note":
-          fold({
-            type: "add-note",
-            change: effect.change,
-            ending: await writeImages(database, null, effect.designId, effect.change),
-          });
-          return;
-
-        case "remove-image-note":
-          fold({
-            type: "remove-note",
-            change: effect.change,
-            ending: await writeImages(database, null, effect.designId, effect.change),
-          });
-          return;
+        return;
       }
-    },
-    [database, picker, store],
-  );
+
+      case "add-image-note":
+        fold({
+          type: "add-note",
+          change: effect.change,
+          ending: await writeImages(database, null, effect.designId, effect.change),
+        });
+        return;
+
+      case "remove-image-note":
+        fold({
+          type: "remove-note",
+          change: effect.change,
+          ending: await writeImages(database, null, effect.designId, effect.change),
+        });
+        return;
+    }
+  };
 
   const [state, dispatch] = useReducerRunner(
     galleryReducer,

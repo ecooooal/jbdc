@@ -1,4 +1,3 @@
-import { useCallback } from "react";
 import { useDatabase } from "@/features/database/react";
 import { useReducerRunner } from "@/shared/hooks/use-reducer-runner";
 import {
@@ -22,17 +21,14 @@ export function useTaxonomyList(): readonly [
 ] {
   const database = useDatabase();
 
-  const perform = useCallback(
-    (effect: TaxonomyListEffect) => {
-      if (effect.kind === "category") {
-        deleteCategory(database, effect.id);
-        return;
-      }
+  const perform = (effect: TaxonomyListEffect) => {
+    if (effect.kind === "category") {
+      deleteCategory(database, effect.id);
+      return;
+    }
 
-      deleteCollection(database, effect.id);
-    },
-    [database],
-  );
+    deleteCollection(database, effect.id);
+  };
 
   return useReducerRunner(taxonomyListReducer, createInitialTaxonomyListState, perform);
 }

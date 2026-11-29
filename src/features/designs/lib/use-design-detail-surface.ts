@@ -1,4 +1,3 @@
-import { useCallback } from "react";
 import { useDatabase } from "@/features/database/react";
 import { useReducerRunner } from "@/shared/hooks/use-reducer-runner";
 import {
@@ -23,17 +22,14 @@ export function useDesignDetailSurface(
 ): readonly [DesignDetailState, (event: DesignDetailEvent) => void] {
   const database = useDatabase();
 
-  const perform = useCallback(
-    (effect: DesignDetailEffect) => {
-      if (effect.type === "change-status") {
-        changeStatus(database, effect.designId, effect.change);
-        return;
-      }
+  const perform = (effect: DesignDetailEffect) => {
+    if (effect.type === "change-status") {
+      changeStatus(database, effect.designId, effect.change);
+      return;
+    }
 
-      recordDecision(database, effect.designId, effect.decision);
-    },
-    [database],
-  );
+    recordDecision(database, effect.designId, effect.decision);
+  };
 
   return useReducerRunner(
     designDetailReducer,

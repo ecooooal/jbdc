@@ -41,48 +41,45 @@ export function useEditVisit(
 ): readonly [EditDesignState, (gesture: EditDesignGesture) => void] {
   const database = useDatabase();
 
-  const perform = useCallback(
-    (effect: EditDesignEffect, dispatch: (event: EditDesignEvent) => void) => {
-      if (effect.type === "trash-design") {
-        const trashed = moveToTrash(effect.designId, effect.now);
+  const perform = (effect: EditDesignEffect, dispatch: (event: EditDesignEvent) => void) => {
+    if (effect.type === "trash-design") {
+      const trashed = moveToTrash(effect.designId, effect.now);
 
-        dispatch(
-          trashed
-            ? { type: "design-trashed", designId: effect.designId }
-            : { type: "trash-failed", designId: effect.designId },
-        );
-        return;
-      }
+      dispatch(
+        trashed
+          ? { type: "design-trashed", designId: effect.designId }
+          : { type: "trash-failed", designId: effect.designId },
+      );
+      return;
+    }
 
-      if (effect.type === "dismiss-to-library") {
-        router.dismissTo("/");
-        return;
-      }
+    if (effect.type === "dismiss-to-library") {
+      router.dismissTo("/");
+      return;
+    }
 
-      if (effect.type === "record-visit") {
-        recordEdit(
-          database,
-          effect.designId,
-          {
-            before: effect.before,
-            after: effect.after,
-            materialUses: effect.materialUses,
-          },
-          effect.now,
-        );
-        return;
-      }
+    if (effect.type === "record-visit") {
+      recordEdit(
+        database,
+        effect.designId,
+        {
+          before: effect.before,
+          after: effect.after,
+          materialUses: effect.materialUses,
+        },
+        effect.now,
+      );
+      return;
+    }
 
-      // One write per effect, whatever the owner changed; the write answers
-      // once, and each declared change gets its own outcome event.
-      const written = writeDesign(database, effect.designId, effect.changes, effect.now);
+    // One write per effect, whatever the owner changed; the write answers
+    // once, and each declared change gets its own outcome event.
+    const written = writeDesign(database, effect.designId, effect.changes, effect.now);
 
-      for (const outcome of writeOutcome({ ...effect, result: written })) {
-        dispatch(outcome);
-      }
-    },
-    [database, moveToTrash],
-  );
+    for (const outcome of writeOutcome({ ...effect, result: written })) {
+      dispatch(outcome);
+    }
+  };
 
   const [state, dispatch] = useReducerRunner(
     editDesignReducer,

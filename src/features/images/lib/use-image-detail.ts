@@ -1,4 +1,3 @@
-import { useCallback } from "react";
 import { useDatabase } from "@/features/database/react";
 import { useReducerRunner } from "@/shared/hooks/use-reducer-runner";
 import { useImageStore } from "./image-store-context";
@@ -31,26 +30,26 @@ export function useImageDetail(designId: string): {
   const database = useDatabase();
   const store = useImageStore();
 
-  const perform = useCallback(
-    async (effect: ImageDetailEffect, dispatch: (event: ImageDetailEvent) => void) => {
-      if (effect.type === "reclassify-image") {
-        await writeImages(database, null, effect.designId, {
-          kind: "reclassify",
-          imageId: effect.imageId,
-          to: effect.to,
-        });
-        return;
-      }
-
-      const ending = await writeImages(database, store, effect.designId, {
-        kind: "remove",
+  const perform = async (
+    effect: ImageDetailEffect,
+    dispatch: (event: ImageDetailEvent) => void,
+  ) => {
+    if (effect.type === "reclassify-image") {
+      await writeImages(database, null, effect.designId, {
+        kind: "reclassify",
         imageId: effect.imageId,
+        to: effect.to,
       });
+      return;
+    }
 
-      for (const outcome of removeImageOutcome(effect.imageId, ending)) dispatch(outcome);
-    },
-    [database, store],
-  );
+    const ending = await writeImages(database, store, effect.designId, {
+      kind: "remove",
+      imageId: effect.imageId,
+    });
+
+    for (const outcome of removeImageOutcome(effect.imageId, ending)) dispatch(outcome);
+  };
 
   const [state, dispatch] = useReducerRunner(
     imageDetailReducer,

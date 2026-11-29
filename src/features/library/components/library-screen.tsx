@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { Plus, Search, SlidersHorizontal } from "lucide-react-native";
-import { useCallback, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -259,22 +259,19 @@ export function LibraryScreen() {
 
   // The press declares its own beats: the held highlight waits out its timer
   // and sends the elapsed fact back, and the open effect carries the Design.
-  const perform = useCallback(
-    (effect: LibraryScreenEffect, dispatch: (event: LibraryScreenEvent) => void) => {
-      switch (effect.type) {
-        case "hold-cards-open":
-          setTimeout(
-            () => dispatch({ type: "hold-elapsed", designId: effect.designId }),
-            PRESS_HIGHLIGHT_HOLD_MS,
-          );
-          return;
-        case "open-design":
-          router.push({ pathname: "/designs/[id]", params: { id: effect.designId } });
-          return;
-      }
-    },
-    [],
-  );
+  const perform = (effect: LibraryScreenEffect, dispatch: (event: LibraryScreenEvent) => void) => {
+    switch (effect.type) {
+      case "hold-cards-open":
+        setTimeout(
+          () => dispatch({ type: "hold-elapsed", designId: effect.designId }),
+          PRESS_HIGHLIGHT_HOLD_MS,
+        );
+        return;
+      case "open-design":
+        router.push({ pathname: "/designs/[id]", params: { id: effect.designId } });
+        return;
+    }
+  };
 
   const [state, dispatch] = useReducerRunner(
     libraryScreenReducer,
