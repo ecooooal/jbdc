@@ -19,32 +19,13 @@ import {
   createInitialNewDesignFormState,
   type InlineCreationKind,
   newDesignFormReducer,
-  type NewDesignFormState,
+  rememberedNames,
 } from "../lib/new-design-form-reducer";
 import { DESIGN_NAME_MAX_LENGTH, InvalidDesignNameError } from "../lib/records";
 import { taxonomySelection } from "../lib/taxonomy-selection";
 import { ReadError } from "./read-error";
 import { RowPencil } from "./row-pencil";
 import { TaxonomyField } from "./taxonomy-field";
-
-/**
- * The create form has no stored Design to name a choice from, so it remembers
- * the label the picker gave for each chosen id: the Owner's record of what this
- * form chose, never refreshed by a later read. An inline-created id arrives
- * without a label, so the picker's live row names it while one is offered.
- */
-function rememberedNames(state: NewDesignFormState): ReadonlyMap<string, string> {
-  const names = new Map<string, string>();
-
-  if (state.categoryId !== null && state.categoryLabel !== null) {
-    names.set(state.categoryId, state.categoryLabel);
-  }
-  if (state.collectionId !== null && state.collectionLabel !== null) {
-    names.set(state.collectionId, state.collectionLabel);
-  }
-
-  return names;
-}
 
 /**
  * The create-design form. A name is the only required input; Category and
@@ -66,7 +47,8 @@ export function NewDesignForm() {
   const pickerReady = status === "ready";
   const taxonomy = taxonomySelection({
     ids: { categoryId: state.categoryId, collectionId: state.collectionId },
-    names: rememberedNames(state),
+    // The live rows name the choice while the picker can answer, so no removed row is offered.
+    names: pickerReady ? new Map<string, string>() : rememberedNames(state),
     categories,
     collections,
     pickerReady,

@@ -67,6 +67,25 @@ export function canCreateDesign(state: NewDesignFormState): boolean {
 }
 
 /**
+ * The create form has no stored Design to name a choice from, so it remembers
+ * the label the picker gave for each chosen id: the Owner's record of what this
+ * form chose, never refreshed by a later read. An inline-created id arrives
+ * without a label, so the picker's live row names it while one is offered.
+ */
+export function rememberedNames(state: NewDesignFormState): ReadonlyMap<string, string> {
+  const names = new Map<string, string>();
+
+  if (state.categoryId !== null && state.categoryLabel !== null) {
+    names.set(state.categoryId, state.categoryLabel);
+  }
+  if (state.collectionId !== null && state.collectionLabel !== null) {
+    names.set(state.collectionId, state.collectionLabel);
+  }
+
+  return names;
+}
+
+/**
  * The create form's decisions: the name draft, the one taxonomy sheet that
  * holds both optional selections, and the new-entry sheet stacked above it.
  * The slice owns the new-entry sheet's facts; this reducer only remembers which
