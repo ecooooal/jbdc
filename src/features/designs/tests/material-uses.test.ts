@@ -6,7 +6,7 @@ import { createDesign, getDesign, writeDesign, type MaterialUse } from "@/featur
 import type {
   AddMaterialUseInput,
   DesignWriteResult,
-  UpdateDesignInput,
+  DesignPatch,
   UpdateMaterialUseInput,
 } from "../lib/records";
 import { listMaterialUses } from "../lib/records";
@@ -58,12 +58,7 @@ function removeMaterialUse(
   return outcome?.kind === "remove" ? outcome.materialUse : null;
 }
 
-function updateDesign(
-  database: Database,
-  designId: string,
-  input: UpdateDesignInput,
-  now?: number,
-) {
+function updateDesign(database: Database, designId: string, input: DesignPatch, now?: number) {
   const result = writeDesign(database, designId, { fields: input }, now);
 
   return result.kind === "stored" ? result.design : null;

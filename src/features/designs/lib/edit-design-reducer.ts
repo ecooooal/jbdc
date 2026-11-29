@@ -23,11 +23,11 @@ import { normalizeOptionalText } from "./optional-text";
 import type {
   DesignChanges,
   DesignFields,
+  DesignPatch,
   DesignWriteResult,
   MaterialUse,
   MaterialUseChange,
   MaterialUsesPair,
-  UpdateDesignInput,
   UpdateMaterialUseInput,
 } from "./records";
 import { DESIGN_SECTIONS, type DesignSectionTab } from "./sections";
@@ -153,7 +153,7 @@ export type EditDesignEvent =
   | { type: "row-opened"; row: EditDesignRow; now: number }
   | { type: "tab-changed"; tab: DesignSectionTab; now: number }
   | { type: "row-closed" }
-  | { type: "drafts-written"; design: DesignFields; patch: UpdateDesignInput }
+  | { type: "drafts-written"; design: DesignFields; patch: DesignPatch }
   | { type: "field-refused"; field: DesignEditableField; message: string }
   /** A write found no Design row to store into: the row is no longer in the catalog. */
   | { type: "design-missing"; designId: string }
@@ -395,10 +395,7 @@ export function createInitialEditDesignState(designId: string): EditDesignState 
 type UnwrittenDesignFields = Partial<Record<DesignTextEditableField, string>>;
 
 /** One field's draft, as the write it asks for. */
-function draftPatch<T extends DesignEditableField>(
-  field: T,
-  value: DesignFields[T],
-): UpdateDesignInput {
+function draftPatch<T extends DesignEditableField>(field: T, value: DesignFields[T]): DesignPatch {
   return { [field]: value };
 }
 
@@ -677,7 +674,7 @@ function settledWithoutRow(state: EditDesignState): EditDesignResult {
 function draftsAfterWrite(
   draft: DesignDrafts,
   design: DesignFields,
-  patch: UpdateDesignInput,
+  patch: DesignPatch,
 ): DesignDrafts {
   const next = { ...draft };
 
@@ -693,10 +690,7 @@ function draftsAfterWrite(
 }
 
 /** The row a confirmed write collapses: the one it stored, if it is still open. */
-function collapsedRow(
-  editing: EditDesignRow | null,
-  patch: UpdateDesignInput,
-): EditDesignRow | null {
+function collapsedRow(editing: EditDesignRow | null, patch: DesignPatch): EditDesignRow | null {
   if (editing === null || editing === "taxonomy") return editing;
 
   return editing in patch ? null : editing;

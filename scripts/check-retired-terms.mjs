@@ -145,6 +145,10 @@ const RETIRED = [
     phrase: "RejectionDraft",
     replacement: "DecisionDraft",
   },
+  {
+    phrase: "UpdateDesignInput",
+    replacement: "DesignPatch",
+  },
 ];
 
 /** Where prose and code are scanned; root-level Markdown is added below. */

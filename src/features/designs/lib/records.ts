@@ -40,11 +40,11 @@ export type DesignFields = Pick<Design, DesignEditableField>;
 export type CreateDesignInput = { name: string } & Partial<Omit<DesignFields, "name">>;
 
 /**
- * A partial write: an absent field is left alone, while an explicit null
- * clears an optional one. A Specifications field clears just like description.
- * Status is never editable.
+ * The fields one write changes: an absent field is left alone, while an
+ * explicit null clears an optional one. A Specifications field clears just like
+ * description. Status is never editable.
  */
-export type UpdateDesignInput = Partial<DesignFields>;
+export type DesignPatch = Partial<DesignFields>;
 
 /** A Material use with the Material's name resolved, as a table shows it. */
 export type MaterialUse = {
@@ -79,7 +79,7 @@ export type MaterialUseChange =
  * it never picks among several write functions.
  */
 export type DesignChanges = {
-  fields?: UpdateDesignInput;
+  fields?: DesignPatch;
   uses?: readonly MaterialUseChange[];
 };
 
@@ -296,7 +296,7 @@ function materialUseSearchParts(uses: readonly MaterialUse[]): string[] {
  * The row an optional-text patch would store. An absent field keeps its current
  * value; an explicit null clears one. Shared by create and by the one write path.
  */
-function designAfterPatch(current: Design, input: UpdateDesignInput): Design {
+function designAfterPatch(current: Design, input: DesignPatch): Design {
   return {
     ...current,
     name: input.name === undefined ? current.name : normalizeName(input.name),
@@ -421,7 +421,7 @@ export function writeDesign(
     // write can land without the search text that belongs with it. A name is
     // judged first, then each use's colour, so a refusal names the one field
     // that stopped the write.
-    const fields: UpdateDesignInput = { ...changes.fields };
+    const fields: DesignPatch = { ...changes.fields };
 
     if (fields.name !== undefined) {
       const problem = designNameProblem(fields.name);

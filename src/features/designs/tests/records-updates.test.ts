@@ -7,7 +7,7 @@ import {
   DESIGN_NAME_MAX_LENGTH,
   getDesignDetail,
   type Design,
-  type UpdateDesignInput,
+  type DesignPatch,
 } from "../lib/records";
 import { listLibraryDesigns } from "@/features/library";
 import { createCategory, createCollection } from "@/features/taxonomy";
@@ -27,7 +27,7 @@ afterEach(() => {
 function updateDesign(
   database: ReturnType<typeof createTempDatabase>["database"],
   designId: string,
-  input: UpdateDesignInput,
+  input: DesignPatch,
   now?: number,
 ): Design | null {
   const result = writeDesign(database, designId, { fields: input }, now);
