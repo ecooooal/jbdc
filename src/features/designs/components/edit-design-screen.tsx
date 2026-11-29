@@ -7,7 +7,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import type { DesignEditableField } from "@/features/designs";
 import { DESIGN_NAME_MAX_LENGTH } from "../lib/records";
-import { taxonomyLabel } from "@/features/taxonomy";
 import { useTaxonomy } from "@/features/taxonomy/react";
 import { FieldError } from "@/shared/components/field-error";
 import { Sheet, SheetBody, SheetFooter } from "@/shared/components/sheet";
@@ -20,8 +19,9 @@ import { Text } from "@/shared/components/ui/text";
 import { QUIET_ARRIVAL } from "@/shared/lib/motion";
 import { cn } from "@/shared/lib/utils";
 import type { DesignTextEditableField } from "../lib/fields";
-import { taxonomySelection, taxonomySummary, type EditDesignRow } from "../lib/edit-design-reducer";
+import type { EditDesignRow } from "../lib/edit-design-reducer";
 import { DESIGN_SECTIONS, isDesignSectionTab, type DesignSectionTab } from "../lib/sections";
+import { taxonomySelection } from "../lib/taxonomy-selection";
 import { useDesignDetail } from "../lib/use-design-detail";
 import { useEditVisit, type MoveToTrash } from "../lib/use-edit-visit";
 import { DesignStatusBadge } from "./design-status-badge";
@@ -97,30 +97,29 @@ export function EditDesignScreen({
   /**
    * The taxonomy row resolves its stored ids through the name read (the
    * Design's Detail read), not the picker list, so a value whose row was
-   * removed still reads its name. The picker supplies the live rows and the
-   * one removed current value rides with its choice sheet. Until that read is
-   * ready, an id missing from it is not proof the row was removed, so the name
-   * read waits with it.
+   * removed still reads its name. The picker supplies the live rows; the one
+   * selector decides what their absence means, and only a ready picker can
+   * prove a row was removed. The read's status is only that readiness: it
+   * disables the sheets and gates the selector, never the name map.
    */
+  const pickerReady = taxonomyStatus === "ready";
   const taxonomyNames = new Map<string, string>();
 
-  if (taxonomyStatus === "ready") {
-    if (design?.categoryId && design.category) {
-      taxonomyNames.set(design.categoryId, design.category);
-    }
-
-    if (design?.collectionId && design.collection) {
-      taxonomyNames.set(design.collectionId, design.collection);
-    }
+  if (design?.categoryId && design.category) {
+    taxonomyNames.set(design.categoryId, design.category);
   }
 
-  const category = taxonomySelection(state.draft.categoryId, taxonomyNames, categories);
-  const collection = taxonomySelection(
-    state.draft.collectionId,
-    taxonomyNames,
-    collections.map((entry) => ({ id: entry.id, name: taxonomyLabel(entry) })),
-  );
-  const taxonomy = taxonomySummary(category, collection);
+  if (design?.collectionId && design.collection) {
+    taxonomyNames.set(design.collectionId, design.collection);
+  }
+
+  const taxonomy = taxonomySelection({
+    ids: { categoryId: state.draft.categoryId, collectionId: state.draft.collectionId },
+    names: taxonomyNames,
+    categories,
+    collections,
+    pickerReady,
+  });
 
   function textRowLeft(field: DesignTextEditableField): void {
     send({ type: "text-row-left", field });
@@ -317,10 +316,10 @@ export function EditDesignScreen({
                 onPress={openTaxonomy}
                 accessibilityRole="button"
                 accessibilityLabel="Category and collection"
-                accessibilityValue={{ text: taxonomy }}
+                accessibilityValue={{ text: taxonomy.sentence.text }}
                 className="border-border active:bg-accent flex-row items-center justify-between gap-3 rounded-md border p-4"
               >
-                <TaxonomyParts category={category} collection={collection} />
+                <TaxonomyParts sentence={taxonomy.sentence} />
                 <RowPencil />
               </Pressable>
 
@@ -433,18 +432,18 @@ export function EditDesignScreen({
                 <TaxonomyField
                   label="Category"
                   placeholder="No category"
-                  value={category.value}
-                  items={category.items}
-                  disabled={taxonomyStatus !== "ready"}
+                  value={taxonomy.category.value}
+                  items={taxonomy.category.items}
+                  disabled={!pickerReady}
                   error={fieldError("categoryId")}
                   onSelect={(chosen) => chooseCategory(chosen?.id ?? null)}
                 />
                 <TaxonomyField
                   label="Collection"
                   placeholder="No collection"
-                  value={collection.value}
-                  items={collection.items}
-                  disabled={taxonomyStatus !== "ready"}
+                  value={taxonomy.collection.value}
+                  items={taxonomy.collection.items}
+                  disabled={!pickerReady}
                   error={fieldError("collectionId")}
                   onSelect={(chosen) => chooseCollection(chosen?.id ?? null)}
                 />

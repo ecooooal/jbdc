@@ -214,6 +214,16 @@ describe("drafts and rows", () => {
       draft: { categoryId: null },
       stored: { categoryId: DRESS },
     });
+
+    // A choice declares its write at once; the visit does not wait for close.
+    expect(tester.getEffects()).toEqual([
+      {
+        type: "write-design",
+        designId: DESIGN_ID,
+        changes: { fields: { categoryId: null } },
+        now: NOW,
+      },
+    ]);
   });
 
   test("a cleared description comes back as an empty draft, not the text null", () => {

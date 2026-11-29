@@ -2,14 +2,12 @@ import { Text } from "@/shared/components/ui/text";
 import { cn } from "@/shared/lib/utils";
 import {
   TAXONOMY_SEPARATOR,
-  taxonomyParts,
-  taxonomySummary,
   type TaxonomyPart,
-  type TaxonomySelection,
-} from "../lib/edit-design-reducer";
+  type TaxonomySentence,
+} from "../lib/taxonomy-selection";
 
 /**
- * One labelled part of Edit's taxonomy sentence: its label, read in the muted
+ * One labelled part of the taxonomy sentence: its label, read in the muted
  * voice when the part's row was removed. `chosen` styles the choice sheet's
  * selected row, which keeps the selection ink unless the part was removed.
  */
@@ -43,32 +41,24 @@ export function TaxonomyPartText({
 }
 
 /**
- * Edit's identity row: the pair of labelled parts as one sentence. The
- * fallbacks, empty sentence, and separator come from the visit's helpers, so
- * the accessibility value and the visible row cannot disagree.
+ * Edit's identity row: the sentence the selector returned, its parts inked and
+ * its text owned by the same result. The accessibility value reads the text
+ * and the visible row draws the parts, so the two cannot disagree.
  */
-export function TaxonomyParts({
-  category,
-  collection,
-}: {
-  category: TaxonomySelection;
-  collection: TaxonomySelection;
-}) {
-  const parts = taxonomyParts(category, collection);
-
-  if (!parts) {
+export function TaxonomyParts({ sentence }: { sentence: TaxonomySentence }) {
+  if (!sentence.parts) {
     return (
       <Text variant="muted" className="flex-1">
-        {taxonomySummary(category, collection)}
+        {sentence.text}
       </Text>
     );
   }
 
   return (
     <Text className="flex-1 leading-6">
-      <TaxonomyPartText part={parts[0]} />
+      <TaxonomyPartText part={sentence.parts[0]} />
       {TAXONOMY_SEPARATOR}
-      <TaxonomyPartText part={parts[1]} />
+      <TaxonomyPartText part={sentence.parts[1]} />
     </Text>
   );
 }
