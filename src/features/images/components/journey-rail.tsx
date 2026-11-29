@@ -58,10 +58,11 @@ function isImageKind(value: string): value is ImageKind {
 }
 
 /**
- * One tab's content: the stage name over the picture glyph and its image
- * count, so an empty stage reads zero where work is missing. The selected tab
- * takes the Unbleached Paper ink that reads on the Deep Wood fill; the rest
- * stay Ink Thread and Faded Thread on Warm Paper.
+ * One tab's content: the stage name over the picture glyph and its image count,
+ * so an empty stage reads zero where work is missing. The selected tab takes the
+ * Unbleached Paper the system sets on Deep Wood, lifted to Sanded Wood under ink
+ * in dark because Deep Wood reaches only 2.55:1 there; the rest stay Ink Thread
+ * and Faded Thread on Warm Paper.
  */
 function StageTabContent({
   label,
@@ -72,8 +73,12 @@ function StageTabContent({
   count: number;
   selected: boolean;
 }) {
-  const ink = selected ? "text-selection-foreground" : "text-foreground";
-  const quiet = selected ? "text-selection-foreground" : "text-muted-foreground";
+  const ink = selected
+    ? "text-selection-foreground dark:text-primary-foreground"
+    : "text-foreground";
+  const quiet = selected
+    ? "text-selection-foreground dark:text-primary-foreground"
+    : "text-muted-foreground";
 
   return (
     <>
@@ -203,19 +208,22 @@ function noticeMessage(notice: AttachNotice): string {
  * The stage block: one rounded tab row on Warm Paper with a Thread Line
  * border, one equal tab per stage — all four always visible, each naming its
  * stage over a picture glyph and its image count. The Deep Wood fill slides
- * beneath the selected tab, and no tab is ever wider than its quarter. The
- * active stage's row sits beneath the tabs, its images oldest first and the
- * plus card at the end; pressing the active tab closes it and choosing another
- * stage opens it. The row is one horizontal line that scrolls and stops at its
- * ends, and it collapses on the shared accordion's linear layout transition. A
- * thumb selects the pager's image and is named by that image's place in the
- * whole journey — `Final image 3 of 6` — so the row counts in the counter's
- * numbers instead of a stage-local one; the plus card attaches to the stage
- * the row shows, so its label and its write read from one derivation. When the
- * last attach left a notice, one line says it in the muted voice — the camera's
- * permission and the write's own miss are different problems, and a skipped
- * duplicate is a count, not a failure — and the block otherwise stays as it
- * was.
+ * beneath the selected tab — Sanded Wood under ink in dark, where Deep Wood
+ * reaches only 2.55:1 against the dark paper — and no tab is ever wider than
+ * its quarter. The row spends no colour on which stages hold work: the count
+ * already says how many images a stage has, and a second fill for it only
+ * stripes the row. The active stage's row sits beneath the tabs, its images
+ * oldest first and the plus card at the end; pressing the active tab closes it
+ * and choosing another stage opens it. The row is one horizontal line that
+ * scrolls and stops at its ends, and it collapses on the shared accordion's
+ * linear layout transition. A thumb selects the pager's image and is named by
+ * that image's place in the whole journey — `Final image 3 of 6` — so the row
+ * counts in the counter's numbers instead of a stage-local one; the plus card
+ * attaches to the stage the row shows, so its label and its write read from one
+ * derivation. When the last attach left a notice, one line says it in the muted
+ * voice — the camera's permission and the write's own miss are different
+ * problems, and a skipped duplicate is a count, not a failure — and the block
+ * otherwise stays as it was.
  */
 export function JourneyRail({
   tabs,
@@ -275,7 +283,7 @@ export function JourneyRail({
           <Animated.View
             pointerEvents="none"
             style={indicator}
-            className="bg-selection absolute inset-y-0 left-0 rounded-lg"
+            className="bg-selection dark:bg-primary absolute inset-y-0 left-0 rounded-lg"
           />
           <TabsPrimitive.List className="flex-row items-stretch">
             {tabs.map((tab, index) => (

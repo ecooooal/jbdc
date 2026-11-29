@@ -9,6 +9,50 @@ import { materialUseRoleLabel } from "../lib/material-use-role";
 import { RowPencil } from "./row-pencil";
 
 /**
+ * The mark each role keeps in Detail's table. A Main use speaks in the wood the
+ * system spends on what the Owner chose; a Secondary one in the Sage it spends
+ * on what the work is doing; an Other one in the quiet thread, because nothing
+ * is being said about it. Sanded Wood lifts in dark because Deep Wood reaches
+ * only 2.55:1 against the dark paper, and the mark is what has to be seen.
+ */
+const ROLE_MARK: Record<MaterialUse["role"], string> = {
+  main: "bg-selection dark:bg-primary",
+  secondary: "bg-secondary",
+  other: "bg-muted-foreground",
+};
+
+/**
+ * The role column. Detail leads it with the role's mark, so what the Owner chose
+ * and what the work is doing sit side by side in one table; Edit keeps the plain
+ * label, because a form names what it is asking for and marks nothing. The label
+ * is always present, so the mark never has to carry the meaning alone.
+ */
+function RoleCell({
+  role,
+  className,
+  marked,
+}: {
+  role: MaterialUse["role"];
+  className?: string;
+  marked: boolean;
+}) {
+  if (!marked) {
+    return (
+      <Text variant="muted" className={className}>
+        {materialUseRoleLabel(role)}
+      </Text>
+    );
+  }
+
+  return (
+    <View className={cn(className, "flex-row items-center gap-1")}>
+      <View className={cn("size-1.5 shrink-0 rounded-full", ROLE_MARK[role])} />
+      <Text variant="muted">{materialUseRoleLabel(role)}</Text>
+    </View>
+  );
+}
+
+/**
  * The `Material / Colour / Role` table. Edit passes `onUsePress` so a row opens
  * its sheet and `onAddPress` so `＋ Add material` becomes the block's last row,
  * inside the same outline; Detail renders the same rows read-only. Uses arrive
@@ -20,7 +64,9 @@ import { RowPencil } from "./row-pencil";
  * gives the block its own opening: a `Materials` label on a Thread Line, the
  * columns as micro-labels, and each Material name in the medium weight the
  * system gives it, so the Specification's payload reads above the field rows
- * instead of as another one of them. One hairline separates each use.
+ * instead of as another one of them. Detail also leads each role with its mark,
+ * so the wood of what the Owner chose and the Sage of what the work is doing sit
+ * side by side in one table. One hairline separates each use.
  */
 export function MaterialUsesTable({
   uses,
@@ -105,9 +151,7 @@ export function MaterialUsesTable({
                 {materialUse.materialName}
               </Text>
               <Text className={column.colour}>{materialUse.colour}</Text>
-              <Text variant="muted" className={column.role}>
-                {materialUseRoleLabel(materialUse.role)}
-              </Text>
+              <RoleCell role={materialUse.role} className={column.role} marked={isDetail} />
               {onUsePress ? (
                 <View className="w-4">
                   <RowPencil />

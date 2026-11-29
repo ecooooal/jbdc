@@ -308,7 +308,7 @@ Spacing: xs 4px, sm 8px, md 12px, lg 16px, xl 24px, 2xl 48px, grid-gap 12px, scr
 Radius: sm 6px, md 8px, lg 10px, xl 14px, 2xl 16px, full 9999px
 North Star: "The Atelier Ledger"
 Rules:
-- The Ink-and-Paper Rule. Color is state, not decoration.
+- The Ink-and-Paper Rule. Color is state, not decoration. Wood answers what the Owner chose; Sage answers what the work is doing, so a Detail may carry both at once.
 - The Detail Ground Rule. The Design detail is the one page that inverts the mat: Unbleached Paper underfoot, Warm Paper for its cards and stage tabs.
 - The Two Voices Rule. Cormorant speaks only for titles — the names of screens, designs, and dialogs.
 - The Index Line Rule. Every section names itself the same way: a muted label, a Thread Line rule to the edge, and a mono count when it can be counted.
