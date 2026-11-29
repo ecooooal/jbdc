@@ -156,6 +156,12 @@ describe("the unwritten design fields", () => {
     expect(unwrittenDesignFields(empty, { ...draftsOf(empty), description: "   " })).toBeNull();
   });
 
+  test("a cleared text draft still declares a write", () => {
+    expect(unwrittenDesignFields(BEFORE, draftsOf({ ...BEFORE, description: "" }))).toEqual({
+      description: null,
+    });
+  });
+
   test("an invalid name draft writes no name", () => {
     expect(unwrittenDesignFields(BEFORE, { ...draftsOf(BEFORE), name: "   " })).toBeNull();
   });

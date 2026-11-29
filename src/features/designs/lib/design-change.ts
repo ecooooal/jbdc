@@ -115,8 +115,7 @@ export function designChange(
 
 /**
  * The row an optional-text patch would store. An absent field keeps its current
- * value; an explicit null clears one. Shared by the write, the flush, and the
- * History comparison.
+ * value; an explicit null clears one. Shared by the write and the flush.
  */
 export function fieldsAfterPatch(current: DesignFields, patch: DesignPatch): DesignFields {
   const next: DesignFields = {

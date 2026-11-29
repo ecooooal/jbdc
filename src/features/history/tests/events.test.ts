@@ -202,11 +202,11 @@ describe("recordEdit", () => {
       kind: "edit",
       reason: null,
       potentialImprovements: null,
-      diff: {
-        name: { from: "Silk slip dress", to: "Wool coat" },
-        collectionId: { from: null, to: "collection-spring" },
-      },
       createdAt: 20,
+    });
+    expect(event?.diff).toEqual({
+      name: { from: "Silk slip dress", to: "Wool coat" },
+      collectionId: { from: null, to: "collection-spring" },
     });
     expect(listDesignEvents(database, design.id)).toEqual([event]);
   });
