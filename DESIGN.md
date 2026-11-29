@@ -19,7 +19,7 @@ colors:
   green-foreground: "#FFFFFF"
   destructive: "#B94B45"
   destructive-foreground: "#FFFFFF"
-  photography: "#000000"
+  photography: "#242424"
   photography-ink: "#FFFFFF"
   destructive-on-photography: "#E27770"
   overlay: "rgba(0, 0, 0, 0.60)"

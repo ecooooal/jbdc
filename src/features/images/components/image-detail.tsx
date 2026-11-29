@@ -15,7 +15,7 @@ import type { ImageDetailEvent } from "../lib/image-detail-reducer";
 import { NotesList } from "./notes-list";
 
 /**
- * The image detail, full-screen on the black photography surface, with the two
+ * The image detail, full-screen on the photography ground, with the two
  * things the owner does here: one pill per kind reclassifies it, and Remove
  * hides behind its one question before the image and its notes go. The notes
  * list is the same read-only list as the notes sheet, with the same two-step

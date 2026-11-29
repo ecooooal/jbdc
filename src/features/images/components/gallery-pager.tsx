@@ -50,7 +50,7 @@ function StageWord({ kind }: { kind: ImageKind }) {
  * position across the whole journey, read as one line — `Sketch · 7 / 19` — and
  * spoken as `Sketch image 7 of 19`, the same numbers the pager's pages and the
  * stage row's thumbs carry. The hairline keeps the pill readable as a pill over
- * a near-black image.
+ * a dark image.
  */
 function JourneyCounter({
   journey,
@@ -75,7 +75,7 @@ function JourneyCounter({
 }
 
 /**
- * One pager page: the stored image, fitted whole on the black stage so a
+ * One pager page: the stored image, fitted whole on the photography ground so a
  * screenshot or a whiteboard keeps every edge, opening the image detail on a
  * tap. A page whose file has no URI keeps the dashed frame, never a glyph.
  */
@@ -148,13 +148,13 @@ type NotesButton = {
  * The pager: every image in the live journey on a 3:4 plate, inset from the
  * page's gutters so the photography never bleeds edge to edge, walking in
  * order and bounded at both ends. The plate carries a Thread Line hairline and
- * the detail's 10px radius; the image is fitted whole on photography black, so
- * a 3:4 photograph fills it and a screenshot or whiteboard keeps its edges.
- * With nothing to show the plate is a Kraft mount with the inset dashed frame.
- * The top chrome says where the pager is; the notes button sits at the bottom
- * right. A settle dispatches the image it landed on, and a tap opens the image
- * detail. With no image selected the dashed frame keeps the plate's shape and
- * names the state; a journey with no images shows neither counter nor notes
+ * the detail's 10px radius; the image is fitted whole on the photography
+ * ground, so a 3:4 photograph fills it and a screenshot or whiteboard keeps its
+ * edges. With nothing to show the plate is a Kraft mount with the inset dashed
+ * frame. The top chrome says where the pager is; the notes button sits at the
+ * bottom right. A settle dispatches the image it landed on, and a tap opens the
+ * image detail. With no image selected the dashed frame keeps the plate's shape
+ * and names the state; a journey with no images shows neither counter nor notes
  * button. The counter and notes button appear only over a selected image.
  */
 export function GalleryPager({

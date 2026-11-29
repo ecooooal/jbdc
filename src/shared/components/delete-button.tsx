@@ -58,7 +58,7 @@ export function DeleteButton({
   action?: "delete" | "remove";
   /** True once the first press has armed this control. */
   armed: boolean;
-  /** True on the image detail's black photography surface. */
+  /** True on the image detail's photography ground. */
   overPhotography?: boolean;
   onPress: () => void;
 }) {

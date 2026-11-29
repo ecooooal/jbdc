@@ -12,8 +12,8 @@ import { formatNoteDate } from "../lib/note-date";
  * first press only arms the row — the trash becomes "Delete" — and the second
  * dispatches the removal. The rule lives in the gallery reducer; this list only
  * renders the armed id it is given. The notes sheet and the image detail share
- * it, and `overPhotography` gives the image detail's black surface white ink
- * and white hairlines instead of the paper palette.
+ * it, and `overPhotography` gives the image detail's photography ground white
+ * ink and white hairlines instead of the paper palette.
  */
 export function NotesList({
   notes,
@@ -24,7 +24,7 @@ export function NotesList({
   notes: readonly ImageNote[];
   armedNoteId: string | null;
   onDeletePress: (noteId: string) => void;
-  /** True when the list sits on the image detail's black photography surface. */
+  /** True when the list sits on the image detail's photography ground. */
   overPhotography?: boolean;
 }) {
   if (notes.length === 0) {
