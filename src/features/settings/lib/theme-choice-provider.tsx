@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, type PropsWithChildren } from "react";
 import { Uniwind } from "uniwind";
 import { useColorScheme } from "@/shared/hooks/use-color-scheme";
-import { resolveThemeScheme, type ThemeChoice } from "./settings";
+import { resolveThemeScheme, type ThemeChoice, type ThemeMode } from "./settings";
 import { useThemeChoice } from "./use-theme-choice";
 
 /** The appearance the app renders in, and the choice behind it. */
@@ -10,8 +10,8 @@ export type AppTheme = {
   choice: ThemeChoice;
   /** The light or dark mode every surface renders in right now. */
   scheme: "light" | "dark";
-  /** Persists a choice; the next render reports it. */
-  setTheme: (theme: ThemeChoice) => void;
+  /** Persists a fixed choice; the next render reports it. */
+  setTheme: (theme: ThemeMode) => void;
 };
 
 const AppThemeContext = createContext<AppTheme | null>(null);

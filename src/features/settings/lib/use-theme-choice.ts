@@ -1,11 +1,11 @@
 import { useCallback, useState } from "react";
 import { useDatabase } from "@/features/database/react";
-import { createSettings, type ThemeChoice } from "./settings";
+import { createSettings, type ThemeChoice, type ThemeMode } from "./settings";
 
 export type ThemeChoiceState = {
   theme: ThemeChoice;
-  /** Persists the choice; the next render reports it. */
-  setTheme: (theme: ThemeChoice) => void;
+  /** Persists the fixed choice; the next render reports it. */
+  setTheme: (theme: ThemeMode) => void;
 };
 
 /**
@@ -19,7 +19,7 @@ export function useThemeChoice(): ThemeChoiceState {
   const [theme, setTheme] = useState(() => settings.theme());
 
   const chooseTheme = useCallback(
-    (next: ThemeChoice) => {
+    (next: ThemeMode) => {
       settings.setTheme(next);
       setTheme(next);
     },

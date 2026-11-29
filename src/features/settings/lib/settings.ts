@@ -23,6 +23,9 @@ export const THEME_CHOICES = ["light", "dark", "follow-system"] as const;
 
 export type ThemeChoice = (typeof THEME_CHOICES)[number];
 
+/** The fixed appearance a write may choose: light or dark, never the system's. */
+export type ThemeMode = Exclude<ThemeChoice, "follow-system">;
+
 /** The system's appearance until the owner chooses otherwise. */
 export const DEFAULT_THEME_CHOICE: ThemeChoice = "follow-system";
 
