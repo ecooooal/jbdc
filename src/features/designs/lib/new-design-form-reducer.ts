@@ -15,6 +15,12 @@ export type NewDesignFormState = {
   /** The owner's choices. The rows themselves stay in `useTaxonomy`. */
   categoryId: string | null;
   collectionId: string | null;
+  /**
+   * The labels the chosen rows carried when the picker answered. They are the
+   * owner's choice, not a catalogue copy, so a later read never refreshes them.
+   */
+  categoryLabel: string | null;
+  collectionLabel: string | null;
   /** The one Category and Collection sheet: the only way into either picker. */
   taxonomyOpen: boolean;
   /** The one new-entry sheet, stacked above the taxonomy sheet. */
@@ -30,8 +36,8 @@ export type NewDesignFormEvent =
   | { type: "name-changed"; name: string }
   | { type: "taxonomy-opened" }
   | { type: "taxonomy-closed" }
-  | { type: "category-chosen"; categoryId: string | null }
-  | { type: "collection-chosen"; collectionId: string | null }
+  | { type: "category-chosen"; categoryId: string | null; label: string | null }
+  | { type: "collection-chosen"; collectionId: string | null; label: string | null }
   | { type: "inline-opened"; kind: InlineCreationKind }
   | { type: "inline-fact"; fact: InlineCreationEvent }
   | { type: "inline-year-changed"; year: string }
@@ -42,6 +48,8 @@ export function createInitialNewDesignFormState(): NewDesignFormState {
     name: "",
     categoryId: null,
     collectionId: null,
+    categoryLabel: null,
+    collectionLabel: null,
     taxonomyOpen: false,
     inline: createInitialInlineCreationState(),
     inlineKind: null,
@@ -84,9 +92,9 @@ export function newDesignFormReducer(
         inlineYear: "",
       };
     case "category-chosen":
-      return { ...state, categoryId: event.categoryId };
+      return { ...state, categoryId: event.categoryId, categoryLabel: event.label };
     case "collection-chosen":
-      return { ...state, collectionId: event.collectionId };
+      return { ...state, collectionId: event.collectionId, collectionLabel: event.label };
     case "inline-opened":
       return {
         ...state,
@@ -101,12 +109,13 @@ export function newDesignFormReducer(
 
       // The panel is closed: forget which picker it belonged to and its extra
       // field. A completed create also selects the id the slice reports; which
-      // picker that id belongs to is this caller's, not the slice's.
+      // picker that id belongs to is this caller's, not the slice's. The id
+      // arrives without a label, so the side it replaces forgets its label too.
       const selected =
         event.fact.type === "created" && state.inlineKind === "category"
-          ? { categoryId: event.fact.id }
+          ? { categoryId: event.fact.id, categoryLabel: null }
           : event.fact.type === "created" && state.inlineKind === "collection"
-            ? { collectionId: event.fact.id }
+            ? { collectionId: event.fact.id, collectionLabel: null }
             : {};
 
       return { ...state, ...selected, inline, inlineKind: null, inlineYear: "" };
