@@ -516,6 +516,33 @@ export async function writeImages(
   });
 }
 
+/**
+ * Records the net reclassification one closed image detail leaves: one
+ * `image_change` Event whose diff names the Image it opened on and the Image it
+ * closed on. The close's time becomes the Event's `createdAt`, so History orders
+ * it where the owner left; the write path already moved the Design's
+ * `updatedAt` on each pill press, so this recorder moves nothing else. The row
+ * is the truth: an Image removed before its close records nothing, and a close
+ * that ends on the opening kind is no change at all.
+ */
+export function recordImageReclassification(
+  database: Database,
+  designId: string,
+  { before, after }: { before: Image; after: Image },
+  now: number = Date.now(),
+): DesignEvent | null {
+  if (before.id !== after.id || before.kind === after.kind) return null;
+
+  if (!findImage(database, designId, before.id)) return null;
+
+  return recordImageChange(database, {
+    id: database.newId(),
+    designId,
+    changes: { reclassified: [{ from: before, to: after }] },
+    createdAt: now,
+  });
+}
+
 /** The one row shape the Design images read produces, before status. */
 export type DesignImagesRows = {
   images: Image[];

@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useDatabase } from "@/features/database/react";
 import { useReducerRunner } from "@/shared/hooks/use-reducer-runner";
 import { useImageStore } from "./image-store-context";
-import { writeImages } from "./records";
+import { recordImageReclassification, writeImages } from "./records";
 import {
   createInitialImageDetailState,
   removeImageOutcome,
@@ -41,7 +41,17 @@ export function useImageDetail(designId: string): {
     dispatch: (event: ImageDetailEvent) => void,
   ) => {
     if (effect.type === "record-image-reclassification") {
-      // The images module's close recorder performs this effect (#119).
+      // One append, beside the write path, at the close's time. The row is the
+      // truth: the recorder refuses an Image that is no longer there.
+      recordImageReclassification(
+        database,
+        effect.designId,
+        {
+          before: effect.before,
+          after: effect.after,
+        },
+        effect.now,
+      );
       return;
     }
 
