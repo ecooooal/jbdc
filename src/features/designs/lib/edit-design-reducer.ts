@@ -19,7 +19,7 @@ import {
 } from "./fields";
 import type { InlineCreationEvent } from "./inline-creation-reducer";
 import { designNameProblem } from "./limits";
-import { normalizeOptionalText } from "./optional-text";
+import { unwrittenDesignFields, unwrittenMaterialUseFields } from "./design-change";
 import type {
   DesignChanges,
   DesignFields,
@@ -28,7 +28,6 @@ import type {
   MaterialUse,
   MaterialUseChange,
   MaterialUsesPair,
-  UpdateMaterialUseInput,
 } from "./records";
 import { DESIGN_SECTIONS, type DesignSectionTab } from "./sections";
 
@@ -391,64 +390,9 @@ export function createInitialEditDesignState(designId: string): EditDesignState 
   };
 }
 
-/** The text drafts that still differ from the row, ready for `writeDesign`. */
-type UnwrittenDesignFields = Partial<Record<DesignTextEditableField, string>>;
-
 /** One field's draft, as the write it asks for. */
 function draftPatch<T extends DesignEditableField>(field: T, value: DesignFields[T]): DesignPatch {
   return { [field]: value };
-}
-
-/**
- * The drafts the row has not seen yet. Only text is drafted; a Category or
- * Collection writes the moment it is chosen. An invalid name is never here,
- * so closing the screen cannot commit a blank one.
- *
- * This narrows a write to the fields it should carry; it is not a second rule
- * for whether the visit changed anything. It asks the same
- * `normalizeOptionalText` the store writes with, so a field skipped here is one
- * the store would have left alone. Emptiness is History's, decided once in
- * `recordEdit`.
- */
-function unwrittenFields(state: EditDesignState): UnwrittenDesignFields | null {
-  const patch: UnwrittenDesignFields = {};
-
-  for (const field of DESIGN_TEXT_FIELDS) {
-    const draft = state.draft[field];
-
-    if (field === "name") {
-      const name = draft.trim();
-
-      if (name !== state.stored.name && designNameProblem(name) === null) patch.name = name;
-      continue;
-    }
-
-    if (normalizeOptionalText(draft) !== state.stored[field]) patch[field] = draft;
-  }
-
-  return Object.keys(patch).length === 0 ? null : patch;
-}
-
-/**
- * The Material use fields the editor holds but the row has not seen. Material
- * and role write on choice, so this is usually only a typed colour; a blank
- * colour is not a change, because a use always needs one. Null means no write.
- */
-function unwrittenMaterialUseFields(
-  editor: EditingMaterialUse | null,
-): UpdateMaterialUseInput | null {
-  if (!editor) return null;
-
-  const patch: UpdateMaterialUseInput = {};
-
-  if (editor.materialId !== editor.stored.materialId) patch.materialId = editor.materialId;
-
-  const colour = editor.colour.trim();
-
-  if (colour.length > 0 && colour !== editor.stored.colour) patch.colour = editor.colour;
-  if (editor.role !== editor.stored.role) patch.role = editor.role;
-
-  return Object.keys(patch).length === 0 ? null : patch;
 }
 
 /**
@@ -736,7 +680,7 @@ function flush(
 ): EditDesignResult {
   const changes: DesignChanges = {};
   const uses = unwrittenUseChanges(next);
-  const fields = writesDrafts ? unwrittenFields(next) : null;
+  const fields = writesDrafts ? unwrittenDesignFields(next.stored, next.draft) : null;
 
   if (uses.length > 0) changes.uses = uses;
   if (fields) changes.fields = fields;
