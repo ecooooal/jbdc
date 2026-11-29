@@ -20,7 +20,7 @@ How an attempt concluded. An attach ends in the picker's answer or the write pat
 What a reducer's result asks a runner to perform, carried beside the state it returns. The reducer declares; the runner performs.
 
 **runner**:
-The one hook, `useReducerRunner` at `src/shared/hooks/use-reducer-runner.ts`, behind the visit, the gallery and the image detail. It owns the state, the latest ref, the state-then-latest ordering, and the effect loop; each surface keeps only its perform body, which performs the effect and folds the ending. It carries no policy: reviewing a write's behaviour means reading the surface's perform body and the fold.
+The one hook, `useReducerRunner` at `src/shared/hooks/use-reducer-runner.ts`, behind the visit, the gallery and the image detail. It owns the state, the latest state ref, the performer ref, the state-then-latest ordering, and the effect loop; each surface keeps only its perform body, which performs the effect and folds the ending. The performer ref takes the latest perform body in a layout effect on every commit, so `dispatch` depends on the reducer alone and is stable for the surface's lifetime, and a perform body is a plain function the surface need not memoise. It carries no policy: reviewing a write's behaviour means reading the surface's perform body and the fold.
 
 ## The Design change
 
