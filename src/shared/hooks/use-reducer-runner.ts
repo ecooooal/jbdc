@@ -32,8 +32,9 @@ export type EffectPerformer<Effect, Event> = (
  * `dispatch` depends on the reducer alone and a subscription keyed on it
  * survives a new perform body. The ref is seeded with the first performer, so
  * a dispatch before the first commit still has one. The assignment is a layout
- * effect rather than a passive one: a child layout effect that dispatches
- * would otherwise perform with a render the commit has already replaced.
+ * effect rather than a passive one: every layout effect runs before any
+ * passive effect, so a child component's passive effect that dispatches would
+ * otherwise see the previous performer.
  */
 export function useReducerRunner<State, Event, Effect>(
   reducer: (state: State, event: Event) => RunnerResult<State, Effect>,
