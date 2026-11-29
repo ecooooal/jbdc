@@ -116,6 +116,20 @@ describe("closing the visit", () => {
     expect(tester.getEffects()).toEqual([]);
   });
 
+  test("a close that nets back to the opening kind declares no record", () => {
+    const tester = opened();
+
+    tester.send({ type: "kind-pressed", kind: "final" });
+    tester.send({ type: "kind-pressed", kind: "sketch" });
+    // Each press writes at once; the close declares nothing because the net
+    // kind is the opening kind, not because no press was made.
+    const written = tester.getEffects();
+    tester.send({ type: "detail-closed", image: IMAGE, now: 5000 });
+
+    expect(tester.getState()).toEqual(createInitialImageDetailState(DESIGN_ID));
+    expect(tester.getEffects().slice(written.length)).toEqual([]);
+  });
+
   test("a stored removal closes the visit, so the later close records no reclassification", () => {
     const tester = opened();
 

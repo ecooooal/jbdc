@@ -65,7 +65,7 @@ The append-only sequence of Events kept for one design, newest first when read. 
 _Avoid_: audit log, activity feed, revision history
 
 **Visit**:
-One trip through a design's Edit screen: opened, changed, closed. Every change is written as it happens, and the visit records at most one Event when it closes.
+One trip through a detail that records at most one Event — a design's Edit screen, or an image detail. Every change is written as it happens, and the visit records at most one Event when it closes.
 _Avoid_: session, edit session, sitting — "session" is a login or connection word.
 
 **Status**:
