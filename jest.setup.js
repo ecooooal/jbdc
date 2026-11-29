@@ -11,6 +11,19 @@ void globalThis.TextEncoderStream;
 void globalThis.fetch;
 void globalThis.__ExpoImportMetaRegistry;
 
+// React Native's JS environment provides the idle timer the Library's filter
+// sheet warms its body on; Jest's Node environment does not. A zero-delay timer
+// is the closest stand-in: it runs after the current commit and never holds the
+// sheet's open, which builds the body itself until the idle beat arrives.
+if (typeof globalThis.requestIdleCallback !== "function") {
+  globalThis.requestIdleCallback = (callback) => {
+    const handle = setTimeout(() => callback({ didTimeout: false, timeRemaining: () => 0 }), 0);
+
+    return handle;
+  };
+  globalThis.cancelIdleCallback = (handle) => clearTimeout(handle);
+}
+
 // Reanimated 4 initializes native worklets on import and cannot load under the
 // Node test environment. The UI kit only needs its Animated wrapper and the
 // fade presets, so a tiny stand-in keeps the render tests running without the

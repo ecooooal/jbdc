@@ -1,5 +1,5 @@
 import { BadgeCheck, Ban, Hammer, Lightbulb, Shirt } from "lucide-react-native";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import Animated, { interpolateColor, useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -40,6 +40,14 @@ const BODY_GAP = 16;
 /** A facet's index line, the air under it, and the air between two facets. */
 const FACET_GAP = 16;
 const HEAD_GAP = 8;
+
+/**
+ * How long the screen's first idle moment may wait before the filter's body is
+ * built anyway. The wait is what keeps the body's mount out of the Library's
+ * own arrival; the ceiling is what keeps a busy start from leaving the first
+ * open to pay for it.
+ */
+const WARM_TIMEOUT_MS = 2000;
 
 /**
  * A Status's own mark and colour. Its icon says which Status it is at rest; a
@@ -321,6 +329,16 @@ function FacetList({
  * rows need, and the room left over after the title, the Statuses, and the
  * decision is shared between them. A short list never draws a framed void, a
  * long one scrolls inside its own box, and the card measures to the whole.
+ *
+ * The body is built once and kept. Building it is the expensive half of the
+ * open — five pills, two lists, and every row in them mount, lay out, and
+ * report their heights before the card knows what to measure to — and paying it
+ * inside the open left the card arriving a beat late on every tap. Built ahead
+ * of the first open, the card opens on the height it already has, so the tap
+ * spends its time on the sheet's own 200ms spring and nothing else. The build
+ * waits for the Library's first idle moment, so the mount never sits in front
+ * of the grid the app opens on; until then, the first open builds it as before.
+ * A built body behind a closed card hides itself (see `SheetBody`).
  */
 export function FilterSheet({
   open,
@@ -337,11 +355,22 @@ export function FilterSheet({
 }) {
   const insets = useSafeAreaInsets();
   const { height, width, fontScale } = useWindowDimensions();
+  /** Whether the body has been built; from then on it stays, open or closed. */
+  const [built, setBuilt] = useState(false);
   /** The fixed rows' height, measured; until then the lists take what they need. */
   const [topChrome, setTopChrome] = useState(0);
   const [bottomChrome, setBottomChrome] = useState(0);
   /** What each list's rows really need, once laid out. */
   const [rowsHeight, setRowsHeight] = useState({ collections: 0, materials: 0 });
+
+  // The Library's first idle moment builds the body, so the first tap is as
+  // quick as every tap after it. The ceiling keeps a start that never idles from
+  // handing the build back to the open.
+  useEffect(() => {
+    const idle = requestIdleCallback(() => setBuilt(true), { timeout: WARM_TIMEOUT_MS });
+
+    return () => cancelIdleCallback(idle);
+  }, []);
 
   const compact = height < COMPACT_HEIGHT && width >= COMPACT_WIDTH;
   /** One pill per row: a short-wide column already reads that way. */
@@ -386,7 +415,7 @@ export function FilterSheet({
 
   return (
     <Sheet open={open} onClose={dismiss}>
-      {open ? (
+      {built || open ? (
         <SheetBody testID="filter-sheet" style={{ maxHeight: bodyMax }}>
           <View
             className="gap-4"

@@ -110,7 +110,9 @@ test("a facet choice narrows the grid live and Done closes the sheet", async () 
 
   await user.press(filterSheet().getByRole("button", { name: "Done" }));
 
-  expect(screen.queryByTestId("filter-sheet")).toBeNull();
+  // The body stays built — that is what keeps the next open quick — but a
+  // closed sheet leaves nothing of itself reachable.
+  expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
   expect(screen.getByText("Collection · Spring")).toBeTruthy();
   expect(screen.queryByText("Autumn coat")).toBeNull();
 });

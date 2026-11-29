@@ -3,7 +3,16 @@ import {
   type ModalDetent,
   type SurfaceStyle,
 } from "@swmansion/react-native-bottom-sheet";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Keyboard,
   ScrollView,
@@ -21,6 +30,15 @@ import { useSheetDepth } from "./sheet-stack";
 
 /** The floating card's gap from the screen's sides, and above its bottom safe area. */
 export const SHEET_INSET = 12;
+
+/**
+ * Whether the sheet a body sits inside is open. A body that unmounts with its
+ * card only ever sees the open value and never reads this; a body that stays
+ * built while its card is closed — the filter sheet, whose content is what made
+ * its open late — reads `false` and takes itself out of reach, so a closed sheet
+ * leaves nothing behind for a screen reader to swipe into or a press to find.
+ */
+const SheetPresent = createContext(true);
 
 /**
  * DESIGN.md's Quiet Turn: a sheet arrives and leaves within 200ms. The same
@@ -139,17 +157,24 @@ export function Sheet({
   // the screen's sides and above the home indicator or gesture bar, and keeps
   // the same gap under the status bar when the content grows tall. An open
   // keyboard replaces the bottom safe area it covers.
-  const detents: ModalDetent[] = [
-    0,
-    {
-      value: "content",
-      insets: {
-        start: SHEET_INSET,
-        end: SHEET_INSET,
-        bottom: Math.max(insets.bottom, keyboardLift) + SHEET_INSET,
+  //
+  // The list is held for as long as its numbers are: a fresh array on every
+  // render would re-resolve the host's detents — a native layout pass over the
+  // whole card — for a screen render that never moved the sheet.
+  const detents = useMemo<ModalDetent[]>(
+    () => [
+      0,
+      {
+        value: "content",
+        insets: {
+          start: SHEET_INSET,
+          end: SHEET_INSET,
+          bottom: Math.max(insets.bottom, keyboardLift) + SHEET_INSET,
+        },
       },
-    },
-  ];
+    ],
+    [insets.bottom, keyboardLift],
+  );
 
   return (
     <ModalBottomSheet
@@ -169,7 +194,7 @@ export function Sheet({
       surface={<SheetSurface depth={depth} />}
       surfaceStyle={surfaceStyle}
     >
-      {children}
+      <SheetPresent.Provider value={open}>{children}</SheetPresent.Provider>
     </ModalBottomSheet>
   );
 }
@@ -234,9 +259,21 @@ export function SheetBody({
   footer?: ReactNode;
   children?: ReactNode;
 }) {
+  // A body that stays built while its card is closed keeps its layout — that is
+  // the point, since the card measures to it — but leaves the interaction:
+  // nothing in a closed sheet is announced, reachable, or tappable.
+  const present = useContext(SheetPresent);
+  const absence = present
+    ? {}
+    : ({
+        pointerEvents: "none",
+        accessibilityElementsHidden: true,
+        importantForAccessibility: "no-hide-descendants",
+      } as const);
+
   if (!scroll) {
     return (
-      <View testID={testID} style={style} className={cn("gap-4 p-6", className)}>
+      <View testID={testID} style={style} className={cn("gap-4 p-6", className)} {...absence}>
         <SheetFrame />
         {header}
         {children}
@@ -246,7 +283,7 @@ export function SheetBody({
   }
 
   return (
-    <View testID={testID} style={style} className={cn("shrink gap-4 p-6", className)}>
+    <View testID={testID} style={style} className={cn("shrink gap-4 p-6", className)} {...absence}>
       <SheetFrame />
       {header}
       <ScrollView
