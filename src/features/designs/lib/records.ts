@@ -18,6 +18,7 @@ import {
 import { readMaterialNamesFrom } from "@/features/materials";
 import { readTaxonomyNamesFrom, taxonomyLabel } from "@/features/taxonomy";
 import { CREATIVE_DIRECTION_FIELDS } from "./creative-direction-fields";
+import { fieldsAfterPatch } from "./design-change";
 import { DESIGN_EDITABLE_FIELDS, type DesignEditableField } from "./fields";
 import { DESIGN_NAME_MAX_LENGTH, designNameProblem } from "./limits";
 import { normalizeOptionalText } from "./optional-text";
@@ -292,25 +293,6 @@ function materialUseSearchParts(uses: readonly MaterialUse[]): string[] {
   return uses.flatMap((use) => [use.materialName, use.colour]);
 }
 
-/**
- * The row an optional-text patch would store. An absent field keeps its current
- * value; an explicit null clears one. Shared by create and by the one write path.
- */
-function designAfterPatch(current: Design, input: DesignPatch): Design {
-  return {
-    ...current,
-    name: input.name === undefined ? current.name : normalizeName(input.name),
-    description:
-      input.description === undefined
-        ? current.description
-        : normalizeOptionalText(input.description),
-    categoryId: input.categoryId === undefined ? current.categoryId : input.categoryId,
-    collectionId: input.collectionId === undefined ? current.collectionId : input.collectionId,
-    ...optionalTextValues(SPECIFICATION_FIELDS, current, input),
-    ...optionalTextValues(CREATIVE_DIRECTION_FIELDS, current, input),
-  };
-}
-
 /** The editable column values a write stores for a Design. */
 function editableValues(design: Design): Partial<Design> {
   return Object.fromEntries(
@@ -466,7 +448,7 @@ export function writeDesign(
     // returned uses work from these, so a write never walks either table twice.
     const names = readMaterialNamesFrom(tx);
     const beforeUses = materialUsesFrom(tx, designId, names);
-    const next = designAfterPatch(current, fields);
+    const next = { ...current, ...fieldsAfterPatch(current, fields) };
 
     const working = beforeUses.slice();
     const useOutcomes: ChangeOutcome[] = [];
