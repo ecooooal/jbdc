@@ -13,6 +13,7 @@ import {
   designEvents,
   images,
 } from "@/features/database";
+import { appendDesignEvent } from "@/features/database/events";
 import { readTaxonomyNames, type TaxonomyNames } from "@/features/taxonomy";
 import {
   designChange,
@@ -289,10 +290,7 @@ export function recordEdit(
     createdAt: now,
   };
 
-  database.db
-    .insert(designEvents)
-    .values({ ...event, diff: JSON.stringify(diff) })
-    .run();
+  appendDesignEvent(database.db, event);
 
   return event;
 }
@@ -335,10 +333,11 @@ function recordedImageChanges(changes: ImageChangeRows): ImageChangeDiff {
  * reclassification — as a single `image_change` Event. The images module hands
  * the whole Image rows the action touched and the identity it took from the
  * Database port; History projects its own record of each, so a field it keeps
- * changes only here. This writer owns the row, the kind, and the diff encoding,
- * and nothing else appends an image Event. It writes through `db` so the images
- * module can pass its transaction's handle, keeping the Event beside the rows
- * it describes. An empty change writes nothing and returns null.
+ * changes only here. This writer owns the kind and the diff's projection, and
+ * nothing else appends an image Event; the database's append owns the row and
+ * its JSON encoding. It writes through `db` so the images module can pass its
+ * transaction's handle, keeping the Event beside the rows it describes. An
+ * empty change writes nothing and returns null.
  */
 export function recordImageChange(
   db: DatabaseHandle,
@@ -361,9 +360,7 @@ export function recordImageChange(
     createdAt,
   };
 
-  db.insert(designEvents)
-    .values({ ...event, diff: JSON.stringify(event.diff) })
-    .run();
+  appendDesignEvent(db, event);
 
   return event;
 }

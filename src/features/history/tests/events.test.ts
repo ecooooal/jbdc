@@ -415,7 +415,7 @@ describe("recordImageChange", () => {
       createdAt: 1000,
     };
 
-    recordImageChange(database.db, {
+    const event = recordImageChange(database.db, {
       id: "event-image",
       designId: design.id,
       changes: {
@@ -425,8 +425,10 @@ describe("recordImageChange", () => {
       createdAt: 2000,
     });
 
+    expect(event).toMatchObject({ id: "event-image", kind: "image_change" });
     expect(listDesignEvents(database, design.id)).toEqual([
       expect.objectContaining({
+        id: "event-image",
         kind: "image_change",
         diff: {
           images: {
