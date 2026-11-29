@@ -49,7 +49,7 @@ For each ticket number in $ARGUMENTS:
 
 ```
 gh issue view <n> --json number,title,state,body,labels,blockedBy \
-  --jq '{title, state, labels: [.labels[].name], open_blockers: [.blockedBy.nodes[] | select(.state=="OPEN") | .number], has_steps: (.body | contains("## Steps")), body}'
+  --jq '{title, state, labels: [.labels[].name], open_blockers: [.blockedBy.nodes[] | select(.state=="OPEN") | .number], has_steps: (.body | test("(?m)^## Steps[ \\t]*$")), body}'
 ```
 
 The body rides along in the same response: it feeds the step count (§4.1) and the path estimate (§2b), so read it from here instead of fetching the ticket again.
@@ -133,7 +133,7 @@ Do not paste skills into the prompt.
 ## 4. Review each report
 
 1. `git -C /home/echo/workspace/wt/<n> log --oneline <base>..HEAD` — on the first review, compare the final commit list to the implementer's declared steps plus the exception commits it declared (a rename, generated files, steering, a broken baseline). Each step has one `implement (#<n>): behaviour` commit; each exception travels alone and was named in the first response. A missing step, an undeclared commit, or a step collapsed into another holds the ticket: send it back with the declared list; the repairer cannot add step commits. After a repair the branch carries the same list plus one `review` commit; do not reapply the check to a delta review.
-2. Load the `code-review` skill and run it here, against the worktree: fixed point `<base>`, diff command `git -C /home/echo/workspace/wt/<n> diff <base>...HEAD`, commit list from the same worktree, spec the ticket itself (`gh issue view <n>`), plus the parent's `## Implementation Decisions` when the ticket carries a `## Parent`. Pass the model this ticket was dispatched with; the repair reuses it. You own its step 4: start the two axis subagents yourself. The harness permits one level of subagent, so they run at level one from here; a subagent that loaded this skill would need level two, and the harness refuses it. Its Standards axis covers the `CODING_STANDARDS.md` judgement calls; its Spec axis covers each acceptance criterion and flags anything outside the ticket's scope. Give the Standards axis the ticket body too, and say that the body is spec: wording it mandates — a doc citation, a commit subject — is not a standards breach. Give the Spec axis `CODING_STANDARDS.md` and `DESIGN.md` to resolve conflicts only: a criterion a repo doc forbids or overrides is a **Conflict**, not a miss — name the criterion, the doc, and the winner. Repo docs win on imports; `DESIGN.md` wins on visual decisions.
+2. Load the `code-review` skill and run it here, against the worktree: fixed point `<base>`, diff command `git -C /home/echo/workspace/wt/<n> diff <base>...HEAD`, commit list from the same worktree, spec the ticket itself (`gh issue view <n>`), plus the parent's `## Implementation Decisions` when the ticket carries a `## Parent`. Pass the model this ticket was dispatched with; the repair reuses it. You own its step 4: start the two axis subagents yourself. The harness permits one level of subagent, so they run at level one from here; a subagent that loaded this skill would need level two, and the harness refuses it. Its Standards axis covers the `CODING_STANDARDS.md` judgement calls; its Spec axis covers each acceptance criterion and flags anything outside the ticket's scope. Give the Standards axis the ticket body too, and say that the body is spec: wording it mandates — a doc citation, a commit subject, a field name — is not a standards breach, while a `## Decisions` bullet that asserts behaviour is a claim the review tests against the code and the docs it cites. Give the Spec axis `CODING_STANDARDS.md` and `DESIGN.md` to resolve conflicts only: a criterion a repo doc forbids or overrides is a **Conflict**, not a miss — name the criterion, the doc, and the winner. Repo docs win on imports; `DESIGN.md` wins on visual decisions.
 3. Skim the diff for scope; do not line-read it. `git diff --stat <base>...HEAD`, `git diff --name-only <base>...HEAD`, and the step subjects. Confirm the file set matches the ticket's package and screens; anything outside the ticket is a finding, not a bonus. The axes read the lines.
 4. Record which model dispatched the ticket: the repair reuses it, and the report names it.
 
@@ -149,14 +149,21 @@ unrun criterion; never report it as done.
 ```
 test "$(git -C /home/echo/workspace/jbdc rev-parse --abbrev-ref HEAD)" = "<slice>"   # §0's branch, not a constant
 git -C /home/echo/workspace/jbdc merge --ff-only ticket/<n>-<slug>   # else --no-ff, resolve here
-cd /home/echo/workspace/jbdc && pnpm check
+git -C /home/echo/workspace/wt/<n> checkout --detach "$(git -C /home/echo/workspace/jbdc rev-parse HEAD)"
+(cd /home/echo/workspace/wt/<n> && pnpm check)
 git -C /home/echo/workspace/jbdc worktree remove /home/echo/workspace/wt/<n>
 ```
 
 Before the merge, read the implementer's app-criteria lines. A `device-pending` merge is allowed only with those
 criteria named in §8; the user runs the build before closing the ticket.
 If the merge conflicts, send the ticket back with the conflict paths; do not resolve it inside the subagent.
-If `pnpm check` fails on the merged tree, the ticket is not green — revert the merge, report, move on.
+The gate runs in the ticket worktree, at the merge commit, because the integration checkout is also the user's
+working copy: their uncommitted edits redden a tree the merge did not touch. The worktree already has its install,
+so the gate costs nothing extra.
+If `pnpm check` fails on the merged tree, separate cause before verdict. A failure confined to files outside the
+ticket's diff is a dirty checkout or a broken baseline — confirm it at the merge commit in a scratch worktree,
+report it, and do not revert. A failure inside the ticket's diff means the ticket is not green — revert the merge,
+report, move on.
 
 ## 6. Repair belongs to review
 
