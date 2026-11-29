@@ -1,6 +1,6 @@
 import { View } from "react-native";
 import { Text } from "@/shared/components/ui/text";
-import type { ImageDetailEvent } from "../lib/image-detail-reducer";
+import type { ImageDetailGesture } from "../lib/image-detail-reducer";
 import { imageNotesOf } from "../lib/image-notes";
 import { useGallery } from "../lib/use-gallery";
 import { useImageDetail } from "../lib/use-image-detail";
@@ -31,15 +31,14 @@ export function DesignGallery({ designId }: { designId: string }) {
   const { state, images, imageNotes, journey, stageTabs, stageRow, notes, send, error, status } =
     useGallery(designId);
   const detail = useImageDetail(designId);
-  const detailImage = detail.state.imageId
-    ? (images.find((image) => image.id === detail.state.imageId) ?? null)
-    : null;
+  const opened = detail.state.opened;
+  const detailImage = opened ? (images.find((image) => image.id === opened.id) ?? null) : null;
   // The detail's close also reaches the gallery, which owns the two-step
   // delete's arming and drops it so a return visit starts unarmed.
-  const sendDetail = (event: ImageDetailEvent) => {
-    detail.send(event);
+  const sendDetail = (gesture: ImageDetailGesture) => {
+    detail.send(gesture);
 
-    if (event.type === "detail-closed") send({ type: "image-detail-closed" });
+    if (gesture.type === "detail-closed") send({ type: "image-detail-closed" });
   };
 
   if (error) {
@@ -59,7 +58,11 @@ export function DesignGallery({ designId }: { designId: string }) {
           onPress: () => send({ type: "notes-button-pressed" }),
         }}
         onPageSettled={(imageId) => send({ type: "page-settled", imageId })}
-        onImagePressed={(imageId) => detail.send({ type: "image-opened", imageId })}
+        onImagePressed={(imageId) => {
+          const image = images.find((candidate) => candidate.id === imageId);
+
+          if (image) detail.send({ type: "image-opened", image });
+        }}
       />
 
       <NotesSheet

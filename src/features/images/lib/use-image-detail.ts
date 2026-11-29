@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { useDatabase } from "@/features/database/react";
 import { useReducerRunner } from "@/shared/hooks/use-reducer-runner";
 import { useImageStore } from "./image-store-context";
@@ -5,9 +6,11 @@ import { writeImages } from "./records";
 import {
   createInitialImageDetailState,
   removeImageOutcome,
+  stampedImageDetailEvent,
   imageDetailReducer,
   type ImageDetailEffect,
   type ImageDetailEvent,
+  type ImageDetailGesture,
   type ImageDetailState,
 } from "./image-detail-reducer";
 
@@ -19,13 +22,16 @@ import {
  * keeps the image open and says it did not land. A reclassification's answer
  * needs no surface: the live read moves the image to the stage the write stored.
  *
+ * The image detail owns the clock (`FRONTEND_STATE` 5): the component sends a
+ * close with the live Image and `send` stamps the time it closes at.
+ *
  * The Design is the image detail's own state, like the gallery's, so the
  * perform body names the Design each effect carries instead of closing over the
  * hook's argument.
  */
 export function useImageDetail(designId: string): {
   state: ImageDetailState;
-  send: (event: ImageDetailEvent) => void;
+  send: (gesture: ImageDetailGesture) => void;
 } {
   const database = useDatabase();
   const store = useImageStore();
@@ -34,6 +40,11 @@ export function useImageDetail(designId: string): {
     effect: ImageDetailEffect,
     dispatch: (event: ImageDetailEvent) => void,
   ) => {
+    if (effect.type === "record-image-reclassification") {
+      // The images module's close recorder performs this effect (#119).
+      return;
+    }
+
     if (effect.type === "reclassify-image") {
       await writeImages(database, null, effect.designId, {
         kind: "reclassify",
@@ -57,5 +68,10 @@ export function useImageDetail(designId: string): {
     perform,
   );
 
-  return { state, send: dispatch };
+  const send = useCallback(
+    (gesture: ImageDetailGesture) => dispatch(stampedImageDetailEvent(gesture, Date.now())),
+    [dispatch],
+  );
+
+  return { state, send };
 }

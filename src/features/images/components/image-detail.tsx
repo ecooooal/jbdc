@@ -11,7 +11,7 @@ import { Text } from "@/shared/components/ui/text";
 import { cn } from "@/shared/lib/utils";
 import { imageKindLabel, type Image as StoredImage, type ImageNote } from "../lib/images";
 import { useImageUri } from "../lib/image-store-context";
-import type { ImageDetailEvent } from "../lib/image-detail-reducer";
+import type { ImageDetailGesture } from "../lib/image-detail-reducer";
 import { NotesList } from "./notes-list";
 
 /**
@@ -40,7 +40,7 @@ export function ImageDetail({
   armedNoteId: string | null;
   confirmingRemoval: boolean;
   removeFailed: boolean;
-  send: (event: ImageDetailEvent) => void;
+  send: (gesture: ImageDetailGesture) => void;
   onNoteDeletePress: (noteId: string) => void;
 }) {
   const uri = useImageUri(image);
@@ -56,7 +56,11 @@ export function ImageDetail({
   }, [confirmingRemoval, reduced]);
 
   return (
-    <Modal visible animationType="fade" onRequestClose={() => send({ type: "detail-closed" })}>
+    <Modal
+      visible
+      animationType="fade"
+      onRequestClose={() => send({ type: "detail-closed", image })}
+    >
       <View
         className="flex-1 bg-photography"
         accessibilityLabel="Image detail"
@@ -71,7 +75,7 @@ export function ImageDetail({
               className="active:bg-photography-ink/10"
               hitSlop={4}
               accessibilityLabel="Close image detail"
-              onPress={() => send({ type: "detail-closed" })}
+              onPress={() => send({ type: "detail-closed", image })}
             >
               <Icon as={X} className="size-5 text-photography-ink" />
             </Button>

@@ -1,17 +1,20 @@
 import type { ImageKind } from "@/features/database";
+import type { Image } from "./images";
 import type { ImageRemoveResult } from "./records";
 
 /**
- * The image detail's decisions: which image it is open on — null when it is
- * closed — whether Remove has asked its one question, and whether the last
- * removal answered that it did not land. The Design rides here so the effects
- * name it, exactly as the gallery's do; the image's kind is not copied, because
- * the live read supplies it and the pills derive from it.
+ * The image detail's decisions: the Image it opened — null when it is closed —
+ * whether Remove has asked its one question, and whether the last removal
+ * answered that it did not land. The opened Image is the visit's baseline for
+ * its one net `image_change`; the kind the pills read stays the live read, so
+ * no current copy is kept here. The Design rides here so the effects name it,
+ * exactly as the gallery's do.
  */
 export type ImageDetailState = {
   /** The Design whose image the image detail shows; every effect names it. */
   designId: string;
-  imageId: string | null;
+  /** The Image the visit opened on, as it was; null when the detail is closed. */
+  opened: Image | null;
   confirmingRemoval: boolean;
   /** The last removal did not store, so the image stays open with its reason. */
   removeFailed: boolean;
@@ -19,8 +22,8 @@ export type ImageDetailState = {
 
 /** What the owner did in the image detail, and what a write answered it. */
 export type ImageDetailEvent =
-  | { type: "image-opened"; imageId: string }
-  | { type: "detail-closed" }
+  | { type: "image-opened"; image: Image }
+  | { type: "detail-closed"; image: Image; now: number }
   | { type: "kind-pressed"; kind: ImageKind }
   | { type: "remove-pressed" }
   | { type: "remove-cancelled" }
@@ -28,10 +31,36 @@ export type ImageDetailEvent =
   | { type: "remove-stored"; imageId: string }
   | { type: "remove-failed"; imageId: string };
 
+/**
+ * The events a component sends: the close's time is left to the hook, the way
+ * the Edit screen leaves its visit's time to `useEditVisit`.
+ */
+export type ImageDetailGesture =
+  | Exclude<ImageDetailEvent, { type: "detail-closed" }>
+  | Omit<Extract<ImageDetailEvent, { type: "detail-closed" }>, "now">;
+
+/** The image detail's one clock: the component sends the close, the hook dates it. */
+export function stampedImageDetailEvent(
+  gesture: ImageDetailGesture,
+  now: number,
+): ImageDetailEvent {
+  return gesture.type === "detail-closed" ? { ...gesture, now } : gesture;
+}
+
 /** The writes the image detail asks for, as data for its thin runner. */
 export type ImageDetailEffect =
   | { type: "reclassify-image"; designId: string; imageId: string; to: ImageKind }
-  | { type: "remove-image"; designId: string; imageId: string };
+  | { type: "remove-image"; designId: string; imageId: string }
+  | {
+      type: "record-image-reclassification";
+      designId: string;
+      /** The Image the visit opened on; its kind is the before-state. */
+      before: Image;
+      /** The live Image at the close; its kind is the after-state. */
+      after: Image;
+      /** The close's time, which becomes the Event's `createdAt`. */
+      now: number;
+    };
 
 /** What one image detail event settled and the writes it asked for. */
 export type ImageDetailResult = {
@@ -41,7 +70,7 @@ export type ImageDetailResult = {
 
 /** Before the owner taps an image there is nothing to show. */
 export function createInitialImageDetailState(designId: string): ImageDetailState {
-  return { designId, imageId: null, confirmingRemoval: false, removeFailed: false };
+  return { designId, opened: null, confirmingRemoval: false, removeFailed: false };
 }
 
 /**
@@ -56,15 +85,21 @@ export function removeImageOutcome(imageId: string, ending: ImageRemoveResult): 
 }
 
 /**
- * The image detail's decisions. It opens on the tapped image and closes back to
- * nothing while keeping the Design its effects name. A kind pill declares one
- * reclassification of the open image; the write path treats the same kind again
- * as no change. Remove asks once: the press raises the question and only a
- * confirm that answers it deletes, so a stray confirm with no question showing
- * writes nothing, and a second answer cannot repeat the delete. A confirm keeps
- * the image open until the write answers: only a stored removal closes it,
- * while a failure keeps it and says so, so a failed removal never looks like a
- * successful one.
+ * The image detail's decisions. It opens on the tapped Image and keeps it as
+ * the visit's baseline, closing back to nothing while keeping the Design its
+ * effects name. A kind pill writes one reclassification of the open image at
+ * once and does not copy the kind here: the live read is the current kind, and
+ * the write path treats the same kind again as no change. Remove asks once: the
+ * press raises the question and only a confirm that answers it deletes, so a
+ * stray confirm with no question showing writes nothing, and a second answer
+ * cannot repeat the delete. A confirm keeps the image open until the write
+ * answers: only a stored removal closes it, while a failure keeps it and says
+ * so, so a failed removal never looks like a successful one.
+ *
+ * The close records the visit's one net reclassification: the kind it opened on
+ * against the live kind it closed on. A same-kind close records nothing, and a
+ * stored removal already closed the visit, so its close adds no reclassification
+ * on top of the removal. Backgrounding is not a close and never reaches here.
  */
 export function imageDetailReducer(
   state: ImageDetailState,
@@ -75,25 +110,43 @@ export function imageDetailReducer(
       return {
         state: {
           designId: state.designId,
-          imageId: event.imageId,
+          opened: event.image,
           confirmingRemoval: false,
           removeFailed: false,
         },
         effects: [],
       };
 
-    case "detail-closed":
-      return { state: createInitialImageDetailState(state.designId), effects: [] };
+    case "detail-closed": {
+      const opened = state.opened;
+      const reclassified =
+        opened !== null && opened.id === event.image.id && opened.kind !== event.image.kind;
+
+      return {
+        state: createInitialImageDetailState(state.designId),
+        effects: reclassified
+          ? [
+              {
+                type: "record-image-reclassification" as const,
+                designId: state.designId,
+                before: opened,
+                after: event.image,
+                now: event.now,
+              },
+            ]
+          : [],
+      };
+    }
 
     case "kind-pressed":
-      return state.imageId
+      return state.opened
         ? {
             state,
             effects: [
               {
                 type: "reclassify-image",
                 designId: state.designId,
-                imageId: state.imageId,
+                imageId: state.opened.id,
                 to: event.kind,
               },
             ],
@@ -101,7 +154,7 @@ export function imageDetailReducer(
         : { state, effects: [] };
 
     case "remove-pressed":
-      return state.imageId
+      return state.opened
         ? { state: { ...state, confirmingRemoval: true, removeFailed: false }, effects: [] }
         : { state, effects: [] };
 
@@ -111,20 +164,20 @@ export function imageDetailReducer(
     case "remove-confirmed":
       // The image stays open until the write answers it; only the question
       // closes here, so the failure has something to keep.
-      return state.imageId && state.confirmingRemoval
+      return state.opened && state.confirmingRemoval
         ? {
             state: { ...state, confirmingRemoval: false },
-            effects: [{ type: "remove-image", designId: state.designId, imageId: state.imageId }],
+            effects: [{ type: "remove-image", designId: state.designId, imageId: state.opened.id }],
           }
         : { state, effects: [] };
 
     case "remove-stored":
-      return state.imageId === event.imageId
+      return state.opened?.id === event.imageId
         ? { state: createInitialImageDetailState(state.designId), effects: [] }
         : { state, effects: [] };
 
     case "remove-failed":
-      return state.imageId === event.imageId
+      return state.opened?.id === event.imageId
         ? {
             state: { ...state, confirmingRemoval: false, removeFailed: true },
             effects: [],
