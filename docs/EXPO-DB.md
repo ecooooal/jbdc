@@ -12,6 +12,7 @@ tables, and the status vocabulary. They never import `expo-sqlite` or
 | Entry | Who imports it | What it opens |
 |---|---|---|
 | `@/features/database` | every feature module | nothing; types and schema only |
+| `@/features/database/events` | designs and History | nothing; the one append into `design_events` |
 | `@/features/database/react` | the app root and screens | provider, `useDatabase()`, `useLiveRead` |
 | `@/features/database/testing` | Jest suites only | better-sqlite3 on a temp file, synchronous `subscribe` |
 | `@/features/database/testing-live` | Jest suites for declared reads | nothing; mounts a read in the provider seam |

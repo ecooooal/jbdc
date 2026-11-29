@@ -34,6 +34,11 @@ The fields one write is asked to change: an absent field is left alone, and an e
 **the flush**:
 The visit's one write of the drafts it still owes. Leaving a text row, changing a tab, backgrounding the app, opening another editor, confirming the trash question, and closing the screen all flush; `writesDrafts` narrows a row swap to the text row it left, and only a close arms the number of writes it declared and records the visit's one Event when they settle. It asks the design change which fields differ instead of predicting the store's normalization, so a stronger normalization cannot silently drop a draft.
 
+## The Event append
+
+**the append**:
+`src/features/database/events.ts`: the one insert into `design_events`, kept beside the table it writes. `appendDesignEvent` takes the caller's query handle and one Event's data — the id the caller made with the port's `newId()`, the Design's id, the kind, the why, the diff, and the time — and owns the row's columns, the null defaults, and the diff's JSON encoding (`object | null`, stored as JSON text or SQL NULL). It reads no vocabulary inside the diff and makes no id, so each writer keeps its own emptiness rule, its own projection into the stored diff, its own return value, and its own transaction; a new kind or column is one edit.
+
 ## The Trash
 
 **the trash write**:
