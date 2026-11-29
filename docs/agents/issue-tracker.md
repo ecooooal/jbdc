@@ -12,6 +12,7 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Count open blockers**: `gh api repos/<owner>/<repo>/issues/<n> --jq .issue_dependencies_summary.blocked_by` (open blockers only; 0 means startable). `gh issue view <n> --json blockedBy` also lists closed blockers, so filter it: `--jq '[.blockedBy.nodes[] | select(.state == "OPEN")] | length'`.
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
+- **Tick acceptance criteria**: `node scripts/tick-issue.mjs <plan.json> [--dry-run]`. The plan names the `issue` and lists `tick`, `untick`, and `replace` needles; each must match exactly one line, and one that misses (a body edit moved it, or its checkboxes were stripped) aborts the plan before anything is written. It edits the body only: it never closes an issue and never touches labels.
 - **Close**: only the user closes tickets. When a ticket's work lands, report the commit and PR and leave the issue open for the user to close. (For reference, closing is `gh issue close <number>`. On an already-closed issue, `gh issue close --comment` drops the comment and still exits 0.)
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
@@ -36,11 +37,12 @@ Create a GitHub issue, with the body conventions below.
 
 ## Ticket bodies
 
-Three conventions every published ticket follows:
+Four conventions every published ticket follows:
 
 - **A `## Terms` block.** The words the ticket uses that carry app meaning, names only. Two lines: domain words (GLOSSARY.md owns them) and code vocabulary (docs/CODE-VOCABULARY.md owns them); anything else in the ticket is plain English. A reader checks the block, then the file that owns the word, and never guesses between app meaning and plain English.
 - **Complete sentences in the criteria.** Subject, verb, object — dropped articles and telegraphic lists stay in conversation, out of tickets. Atomicity survives: one claim per criterion, and a second "and" is a second criterion.
-- **Criteria split by who verifies them.** `### Verifiable in the repo` holds what a suite row, a compile error, or a structure proves — the agent's green run settles it. `### Verifiable in the app` holds the scenarios the Owner runs on a device — only she settles them. Write "None" as a sentence when a side is empty.
+- **Criteria split by who verifies them.** `### Verifiable in the repo` holds what a suite row, a compile error, or a structure proves — the agent's green run settles it. `### Verifiable in the app` holds the scenarios the Owner runs on a device — only she settles them. Write "None" as a sentence when a side is empty. Write every criterion as a task-list item (`- [ ]`), so `scripts/tick-issue.mjs` has a box to tick and a later reader sees which settled.
+- **A `## Decisions` bullet claims behaviour, and behaviour is checked.** When a bullet names a precedence, forbids a branch the design avoids, or cites a rule the code already follows, read the file it cites before recording it: a claim the code or a `docs/` invariant contradicts sets the ticket up to mandate a defect. A criterion that counts where a word appears ("named only in X") is prose-defeatable; write the observable instead ("X maps it in exactly one place").
 
 ## When a skill says "fetch the relevant ticket"
 
