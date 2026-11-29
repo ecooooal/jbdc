@@ -1,8 +1,15 @@
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
-import { useReducedMotion } from "react-native-reanimated";
+import { Pressable } from "react-native";
+import Animated, { useReducedMotion } from "react-native-reanimated";
 import { cn } from "@/shared/lib/utils";
 import { EASE_OUT_CSS, PRESS_MOTION_DURATION_MS, PRESS_SCALE } from "@/shared/lib/motion";
+
+/**
+ * The dip needs an animated view to transition: the CSS transition props are
+ * read by Reanimated on its own components, so the tap target is a Pressable
+ * made animatable rather than the plain one.
+ */
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 /** The press state and the three gestures a tap target's surface hands down. */
 export type PressHighlightHandlers = {
@@ -15,8 +22,7 @@ export type PressHighlightHandlers = {
 /**
  * The Library's tap target: pressing dips it and lays a quiet wash over it. The
  * surface owns whether it is pressed and when the tap's action runs, so the
- * wash stays up through the held beat; only the Detail arrival after it
- * animates.
+ * wash stays up through the held beat while the Detail arrival follows.
  *
  * The wash is the same tonal one every paper control takes — Kraft on paper,
  * laid at half strength because it lies over the Design's own name and cover,
@@ -47,7 +53,7 @@ export function PressHighlight({
   const duration = `${reduced ? 0 : PRESS_MOTION_DURATION_MS}ms`;
 
   return (
-    <Pressable
+    <AnimatedPressable
       role="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
@@ -62,7 +68,7 @@ export function PressHighlight({
       }}
     >
       {children}
-      <View
+      <Animated.View
         pointerEvents="none"
         testID="press-highlight"
         className={cn(
@@ -77,6 +83,6 @@ export function PressHighlight({
           transitionTimingFunction: EASE_OUT_CSS,
         }}
       />
-    </Pressable>
+    </AnimatedPressable>
   );
 }
