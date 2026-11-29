@@ -11,12 +11,7 @@ import { expectLiveReadReruns } from "@/features/database/testing-live";
 import type { DesignFields, MaterialUse } from "@/features/designs";
 import { createDesign, writeDesign } from "@/features/designs";
 import { listDesignEvents, recordEdit, recordImageChange } from "@/features/history";
-import {
-  designHistoryRead,
-  diffDesignFields,
-  diffMaterialUses,
-  materialUseLines,
-} from "../lib/events";
+import { designHistoryRead, materialUseLines } from "../lib/events";
 import { createMaterial } from "@/features/materials";
 import { createCategory, createCollection } from "@/features/taxonomy";
 
@@ -145,59 +140,6 @@ describe("the History live read", () => {
       name: "Spring",
       year: 2027,
     });
-  });
-});
-
-describe("diffDesignFields", () => {
-  test("nothing changed is no diff at all", () => {
-    expect(diffDesignFields(BEFORE, { ...BEFORE })).toBeNull();
-  });
-
-  test("names exactly the changed fields with their old and new values", () => {
-    expect(
-      diffDesignFields(BEFORE, {
-        ...BEFORE,
-        name: "Wool coat",
-        collectionId: "collection-spring",
-      }),
-    ).toEqual({
-      name: { from: "Silk slip dress", to: "Wool coat" },
-      collectionId: { from: null, to: "collection-spring" },
-    });
-  });
-
-  test("a field emptied records null as its new value", () => {
-    expect(diffDesignFields(BEFORE, { ...BEFORE, description: null })).toEqual({
-      description: { from: "Bias cut", to: null },
-    });
-  });
-
-  test("a field filled in for the first time records null as its old value", () => {
-    expect(diffDesignFields(BEFORE, { ...BEFORE, collectionId: "collection-spring" })).toEqual({
-      collectionId: { from: null, to: "collection-spring" },
-    });
-  });
-});
-
-describe("diffMaterialUses", () => {
-  test("records a use the visit added", () => {
-    expect(diffMaterialUses([], [WOOL_USE])).toEqual({ added: [changeOf(WOOL_USE)] });
-  });
-
-  test("records a use the visit removed", () => {
-    expect(diffMaterialUses([WOOL_USE], [])).toEqual({ removed: [changeOf(WOOL_USE)] });
-  });
-
-  test("records a use the visit corrected, with what it was and what it became", () => {
-    const blackWool: MaterialUse = { ...WOOL_USE, colour: "Black", role: "secondary" };
-
-    expect(diffMaterialUses([WOOL_USE], [blackWool])).toEqual({
-      changed: [{ from: changeOf(WOOL_USE), to: changeOf(blackWool) }],
-    });
-  });
-
-  test("leaves an unchanged visit out", () => {
-    expect(diffMaterialUses([WOOL_USE], [{ ...WOOL_USE }])).toBeNull();
   });
 });
 

@@ -10,5 +10,7 @@ export { DESIGN_SECTIONS } from "./lib/sections";
 export type { DesignSectionTab } from "./lib/sections";
 export { createDesign, getDesign, getDesignDetail, writeDesign } from "./lib/records";
 export type { Design, DesignFields, MaterialUse, MaterialUsesPair } from "./lib/records";
+export { designChange } from "./lib/design-change";
+export type { DesignChange, DesignFieldChange } from "./lib/design-change";
 export { designStatusLabel } from "./lib/status";
 export { changeStatus, recordDecision } from "./lib/status-writes";
