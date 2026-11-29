@@ -16,7 +16,6 @@ export function TaxonomyField<T extends { id: string; name: string; removed?: bo
   value,
   items,
   disabled,
-  itemLabel = (item) => item.name,
   error,
   children,
   onSelect,
@@ -27,7 +26,6 @@ export function TaxonomyField<T extends { id: string; name: string; removed?: bo
   value: T | null;
   items: T[];
   disabled: boolean;
-  itemLabel?: (item: T) => string;
   /** The surface's refusal for this field, when it has one. */
   error?: ReactNode;
   /** The surface's own action beneath the picker, such as "New category". */
@@ -42,13 +40,12 @@ export function TaxonomyField<T extends { id: string; name: string; removed?: bo
         value={value}
         items={items}
         disabled={disabled}
-        itemLabel={itemLabel}
         renderLabel={(item, chosen) => (
           <TaxonomyPartText
             chosen={chosen}
             className="flex-1"
             numberOfLines={2}
-            part={{ label: itemLabel(item), removed: item.removed ?? false }}
+            part={{ label: item.name, removed: item.removed ?? false }}
           />
         )}
         onSelect={onSelect}
