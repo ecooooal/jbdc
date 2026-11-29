@@ -1,11 +1,12 @@
 /**
  * Database — the port every feature module depends on.
  *
- * This entry is driver-free on purpose: feature modules import the query-handle
- * type and the schema here and never see expo-sqlite or better-sqlite3. The
- * adapters live in `./lib/expo-database` (the app) and `./testing` (Jest).
+ * This entry is driver-free on purpose: feature modules import the port type
+ * and the schema here and never see expo-sqlite or better-sqlite3. The adapters
+ * live in `./lib/expo-database` (the app) and `./testing` (Jest), and only they
+ * return a connection that can close.
  */
-export type { DatabaseHandle, Database } from "./lib/port";
+export type { Database } from "./lib/port";
 export { declareLiveRead } from "./lib/live-read";
 export type { LiveReadDeclaration, LiveReadTable } from "./lib/live-read";
 export {

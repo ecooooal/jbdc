@@ -108,7 +108,7 @@ describe("material records", () => {
     database.db.update(materials).set({ deletedAt: 10 }).where(eq(materials.id, material.id)).run();
 
     expect(listMaterials(database)).toEqual([]);
-    expect(readMaterialNames(database.db).get(material.id)).toBe("Silk crêpe");
+    expect(readMaterialNames(database).get(material.id)).toBe("Silk crêpe");
   });
 
   test("a name removed from the list is restored rather than added twice", () => {
@@ -119,6 +119,6 @@ describe("material records", () => {
 
     expect(restored).toEqual(removed);
     expect(listMaterials(database)).toEqual([restored]);
-    expect(readMaterialNames(database.db).size).toBe(1);
+    expect(readMaterialNames(database).size).toBe(1);
   });
 });

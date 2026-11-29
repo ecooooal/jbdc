@@ -6,7 +6,6 @@ import {
   images,
   IMAGE_KINDS,
   type Database,
-  type DatabaseHandle,
   type ImageKind,
   type LiveReadDeclaration,
 } from "@/features/database";
@@ -133,8 +132,8 @@ export type ImageWriteResult =
   | ImageRemoveNoteResult;
 
 /** One Design's images, oldest first, so a stage reads as a chronicle. */
-function imagesFrom(db: DatabaseHandle, designId: string): Image[] {
-  return db
+export function listDesignImages(database: Database, designId: string): Image[] {
+  return database.db
     .select()
     .from(images)
     .where(eq(images.designId, designId))
@@ -143,9 +142,9 @@ function imagesFrom(db: DatabaseHandle, designId: string): Image[] {
 }
 
 /** Whether a live Design row is there to write to. */
-function designExists(db: DatabaseHandle, designId: string): boolean {
+function designExists(database: Database, designId: string): boolean {
   return (
-    db
+    database.db
       .select({ id: designs.id })
       .from(designs)
       .where(and(eq(designs.id, designId), isNull(designs.deletedAt)))
@@ -154,9 +153,9 @@ function designExists(db: DatabaseHandle, designId: string): boolean {
 }
 
 /** One Design's image by id, or null when it is not that Design's. */
-function imageFrom(db: DatabaseHandle, designId: string, imageId: string): Image | null {
+function findImage(database: Database, designId: string, imageId: string): Image | null {
   return (
-    db
+    database.db
       .select()
       .from(images)
       .where(and(eq(images.id, imageId), eq(images.designId, designId)))
@@ -173,8 +172,8 @@ const NOTE_COLUMNS = {
 };
 
 /** Every note on one Design's images, oldest first, so a list reads as it was written. */
-function notesFrom(db: DatabaseHandle, designId: string): ImageNote[] {
-  return db
+export function listDesignImageNotes(database: Database, designId: string): ImageNote[] {
+  return database.db
     .select(NOTE_COLUMNS)
     .from(imageNotes)
     .innerJoin(images, eq(images.id, imageNotes.imageId))
@@ -187,9 +186,9 @@ function notesFrom(db: DatabaseHandle, designId: string): ImageNote[] {
  * One note by id, or null when it does not belong to an image of this Design —
  * a note is reached only through the image it explains.
  */
-function noteFrom(db: DatabaseHandle, designId: string, noteId: string): ImageNote | null {
+function findNote(database: Database, designId: string, noteId: string): ImageNote | null {
   return (
-    db
+    database.db
       .select(NOTE_COLUMNS)
       .from(imageNotes)
       .innerJoin(images, eq(images.id, imageNotes.imageId))
@@ -202,9 +201,9 @@ function noteFrom(db: DatabaseHandle, designId: string, noteId: string): ImageNo
  * How many images, in the whole catalog, still reference one stored file. The
  * store keys a file by its bytes and its extension, so both must match.
  */
-function references(db: DatabaseHandle, file: ImageFile): number {
+function references(database: Database, file: ImageFile): number {
   return (
-    db
+    database.db
       .select({ count: count() })
       .from(images)
       .where(and(eq(images.contentHash, file.contentHash), eq(images.extension, file.extension)))
@@ -220,11 +219,11 @@ function references(db: DatabaseHandle, file: ImageFile): number {
  * another Design survives.
  */
 export function releaseIfUnreferenced(
-  db: DatabaseHandle,
+  database: Database,
   store: ImageStore,
   file: ImageFile,
 ): void {
-  if (references(db, file) !== 0) return;
+  if (references(database, file) !== 0) return;
 
   try {
     store.remove(file);
@@ -333,7 +332,7 @@ export async function writeImages(
       // attempt stored, keeping any file another image still references, so a
       // failed write leaves the store as it found it, and answer the failure as
       // one ending instead of a throw.
-      for (const file of files) releaseIfUnreferenced(database.db, imageStore, file);
+      for (const file of files) releaseIfUnreferenced(database, imageStore, file);
 
       return { kind: "store-failed" };
     }
@@ -354,7 +353,7 @@ export async function writeImages(
       // joins it, so repeated bytes inside one pick keep one row and the first
       // pick's kind.
       const seen = new Set(
-        tx
+        tx.db
           .select({ contentHash: images.contentHash })
           .from(images)
           .where(eq(images.designId, designId))
@@ -376,7 +375,7 @@ export async function writeImages(
         seen.add(file.contentHash);
 
         const image: Image = {
-          id: database.newId(),
+          id: tx.newId(),
           designId,
           contentHash: file.contentHash,
           extension: file.extension,
@@ -384,7 +383,7 @@ export async function writeImages(
           createdAt: now,
         };
 
-        tx.insert(images).values(image).run();
+        tx.db.insert(images).values(image).run();
         stored.push(image);
       });
 
@@ -398,16 +397,16 @@ export async function writeImages(
         // as they were, and only the skipped count is news.
         return {
           kind: "stored",
-          images: imagesFrom(tx, designId),
+          images: listDesignImages(tx, designId),
           event: null,
           skipped: skippedFiles.length,
         };
       }
 
-      tx.update(designs).set({ updatedAt: now }).where(eq(designs.id, designId)).run();
+      tx.db.update(designs).set({ updatedAt: now }).where(eq(designs.id, designId)).run();
 
       const event = recordImageChange(tx, {
-        id: database.newId(),
+        id: tx.newId(),
         designId,
         changes: { attached: stored },
         createdAt: now,
@@ -415,7 +414,7 @@ export async function writeImages(
 
       return {
         kind: "stored",
-        images: imagesFrom(tx, designId),
+        images: listDesignImages(tx, designId),
         event,
         skipped: skippedFiles.length,
       };
@@ -426,22 +425,22 @@ export async function writeImages(
     return database.transaction((tx) => {
       if (!designExists(tx, designId)) return { kind: "design-missing" };
 
-      const image = imageFrom(tx, designId, change.imageId);
+      const image = findImage(tx, designId, change.imageId);
 
       if (!image) return { kind: "image-missing", imageId: change.imageId };
 
       const note: ImageNote = {
-        id: database.newId(),
+        id: tx.newId(),
         imageId: image.id,
         text: change.text.trim(),
         createdAt: now,
       };
 
-      tx.insert(imageNotes).values(note).run();
+      tx.db.insert(imageNotes).values(note).run();
       // A note is a change to the Design it explains, so the Design moves with
       // it and the Library re-sorts; no Event is recorded, because History
       // records the image's life, not the note's.
-      tx.update(designs).set({ updatedAt: now }).where(eq(designs.id, designId)).run();
+      tx.db.update(designs).set({ updatedAt: now }).where(eq(designs.id, designId)).run();
 
       return { kind: "image-note-stored", note };
     });
@@ -451,12 +450,12 @@ export async function writeImages(
     return database.transaction((tx) => {
       if (!designExists(tx, designId)) return { kind: "design-missing" };
 
-      const note = noteFrom(tx, designId, change.noteId);
+      const note = findNote(tx, designId, change.noteId);
 
       if (!note) return { kind: "image-note-missing", noteId: change.noteId };
 
-      tx.delete(imageNotes).where(eq(imageNotes.id, note.id)).run();
-      tx.update(designs).set({ updatedAt: now }).where(eq(designs.id, designId)).run();
+      tx.db.delete(imageNotes).where(eq(imageNotes.id, note.id)).run();
+      tx.db.update(designs).set({ updatedAt: now }).where(eq(designs.id, designId)).run();
 
       return { kind: "image-note-removed", note };
     });
@@ -465,7 +464,7 @@ export async function writeImages(
   return database.transaction((tx) => {
     if (!designExists(tx, designId)) return { kind: "design-missing" };
 
-    const image = imageFrom(tx, designId, change.imageId);
+    const image = findImage(tx, designId, change.imageId);
 
     if (!image) return { kind: "image-missing", imageId: change.imageId };
 
@@ -473,22 +472,22 @@ export async function writeImages(
       // The same kind again is not a structural change: no row, no Event, and
       // no moved `updatedAt`.
       if (image.kind === change.to) {
-        return { kind: "stored", images: imagesFrom(tx, designId), event: null };
+        return { kind: "stored", images: listDesignImages(tx, designId), event: null };
       }
 
       const to: Image = { ...image, kind: change.to };
 
-      tx.update(images).set({ kind: to.kind }).where(eq(images.id, image.id)).run();
-      tx.update(designs).set({ updatedAt: now }).where(eq(designs.id, designId)).run();
+      tx.db.update(images).set({ kind: to.kind }).where(eq(images.id, image.id)).run();
+      tx.db.update(designs).set({ updatedAt: now }).where(eq(designs.id, designId)).run();
 
       const event = recordImageChange(tx, {
-        id: database.newId(),
+        id: tx.newId(),
         designId,
         changes: { reclassified: [{ from: image, to }] },
         createdAt: now,
       });
 
-      return { kind: "stored", images: imagesFrom(tx, designId), event };
+      return { kind: "stored", images: listDesignImages(tx, designId), event };
     }
 
     // A reclassification touches no stored file; only a removal releases one.
@@ -500,11 +499,11 @@ export async function writeImages(
 
     // The image's notes go with it: the foreign key cascades inside this same
     // delete, silently, so no note outlives the picture it explains.
-    tx.delete(images).where(eq(images.id, image.id)).run();
-    tx.update(designs).set({ updatedAt: now }).where(eq(designs.id, designId)).run();
+    tx.db.delete(images).where(eq(images.id, image.id)).run();
+    tx.db.update(designs).set({ updatedAt: now }).where(eq(designs.id, designId)).run();
 
     const event = recordImageChange(tx, {
-      id: database.newId(),
+      id: tx.newId(),
       designId,
       changes: { removed: [image] },
       createdAt: now,
@@ -515,18 +514,8 @@ export async function writeImages(
       extension: image.extension,
     });
 
-    return { kind: "stored", images: imagesFrom(tx, designId), event };
+    return { kind: "stored", images: listDesignImages(tx, designId), event };
   });
-}
-
-/** One Design's images, oldest first. */
-export function listDesignImages(database: Database, designId: string): Image[] {
-  return imagesFrom(database.db, designId);
-}
-
-/** Every note on one Design's images, oldest first. */
-export function listDesignImageNotes(database: Database, designId: string): ImageNote[] {
-  return notesFrom(database.db, designId);
 }
 
 /** The one row shape the Design images read produces, before status. */

@@ -8,7 +8,6 @@ import {
   designs,
   images,
   type Database,
-  type DatabaseHandle,
   type LiveReadDeclaration,
 } from "@/features/database";
 import { getDesign, type Design } from "@/features/designs";
@@ -100,7 +99,7 @@ export function listTrashedDesigns(database: Database): TrashedDesign[] {
     .where(isNotNull(designs.deletedAt))
     .orderBy(desc(designs.deletedAt))
     .all();
-  const names = readTaxonomyNames(database.db);
+  const names = readTaxonomyNames(database);
 
   return rows.flatMap((row) => {
     if (row.deletedAt === null) return [];
@@ -140,8 +139,8 @@ export const trashedDesignsRead: LiveReadDeclaration<TrashRows> = declareLiveRea
 export type PurgeResult = { kind: "purged" } | { kind: "design-missing" } | { kind: "not-trashed" };
 
 /** The distinct stored files one Design's Images hold, read before the purge. */
-function filesOf(db: DatabaseHandle, designId: string): ImageFile[] {
-  const rows = db
+function filesOf(database: Database, designId: string): ImageFile[] {
+  const rows = database.db
     .select({ contentHash: images.contentHash, extension: images.extension })
     .from(images)
     .where(eq(images.designId, designId))
@@ -177,17 +176,17 @@ export function purgeDesign(
   if (!design) return { kind: "design-missing" };
   if (design.deletedAt === null) return { kind: "not-trashed" };
 
-  const files = filesOf(database.db, designId);
+  const files = filesOf(database, designId);
 
   database.transaction((tx) => {
-    tx.delete(designMaterials).where(eq(designMaterials.designId, designId)).run();
-    tx.delete(designEvents).where(eq(designEvents.designId, designId)).run();
-    tx.delete(images).where(eq(images.designId, designId)).run();
-    tx.delete(designs).where(eq(designs.id, designId)).run();
+    tx.db.delete(designMaterials).where(eq(designMaterials.designId, designId)).run();
+    tx.db.delete(designEvents).where(eq(designEvents.designId, designId)).run();
+    tx.db.delete(images).where(eq(images.designId, designId)).run();
+    tx.db.delete(designs).where(eq(designs.id, designId)).run();
   });
 
   if (store) {
-    for (const file of files) releaseIfUnreferenced(database.db, store, file);
+    for (const file of files) releaseIfUnreferenced(database, store, file);
   }
 
   return { kind: "purged" };

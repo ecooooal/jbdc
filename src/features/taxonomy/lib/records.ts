@@ -1,5 +1,5 @@
 import { and, asc, count, eq, isNull } from "drizzle-orm";
-import type { Database, DatabaseHandle } from "@/features/database";
+import type { Database } from "@/features/database";
 import { categories, collections, declareLiveRead, designs } from "@/features/database";
 
 /** A name is trimmed and must survive trimming; this is the only cap. */
@@ -222,12 +222,12 @@ export type TaxonomyNames = {
 };
 
 /** Reads every Category and Collection name once, deleted entries included. */
-export function readTaxonomyNames(db: DatabaseHandle): TaxonomyNames {
-  const categoryRows = db
+export function readTaxonomyNames(database: Database): TaxonomyNames {
+  const categoryRows = database.db
     .select({ id: categories.id, name: categories.name })
     .from(categories)
     .all();
-  const collectionRows = db
+  const collectionRows = database.db
     .select({ id: collections.id, name: collections.name, year: collections.year })
     .from(collections)
     .all();

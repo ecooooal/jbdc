@@ -1,7 +1,6 @@
 import { desc, eq, sql } from "drizzle-orm";
 import type {
   Database,
-  DatabaseHandle,
   DesignEventKind,
   ImageKind,
   LiveReadDeclaration,
@@ -248,7 +247,7 @@ export function designHistoryRead(designId: string): LiveReadDeclaration<DesignH
     tables: [designEvents, categories, collections],
     read: (database) => ({
       events: designEventsQuery(database, designId).all().map(toDesignEvent),
-      taxonomy: readTaxonomyNames(database.db),
+      taxonomy: readTaxonomyNames(database),
     }),
     empty: {
       events: [],
@@ -290,7 +289,7 @@ export function recordEdit(
     createdAt: now,
   };
 
-  appendDesignEvent(database.db, event);
+  appendDesignEvent(database, event);
 
   return event;
 }
@@ -335,12 +334,12 @@ function recordedImageChanges(changes: ImageChangeRows): ImageChangeDiff {
  * Database port; History projects its own record of each, so a field it keeps
  * changes only here. This writer owns the kind and the diff's projection, and
  * nothing else appends an image Event; the database's append owns the row and
- * its JSON encoding. It writes through `db` so the images module can pass its
- * transaction's handle, keeping the Event beside the rows it describes. An
+ * its JSON encoding. It writes through the port so the images module can pass
+ * its transaction's port, keeping the Event beside the rows it describes. An
  * empty change writes nothing and returns null.
  */
 export function recordImageChange(
-  db: DatabaseHandle,
+  database: Database,
   {
     id,
     designId,
@@ -360,7 +359,7 @@ export function recordImageChange(
     createdAt,
   };
 
-  appendDesignEvent(db, event);
+  appendDesignEvent(database, event);
 
   return event;
 }

@@ -283,7 +283,7 @@ describe("recordEdit", () => {
   test("an Event written before the materials key still reads its Material use", () => {
     const design = createDesign(database, { name: "Silk slip dress" }, 10);
 
-    appendDesignEvent(database.db, {
+    appendDesignEvent(database, {
       id: "event-old",
       designId: design.id,
       kind: "edit",
@@ -413,7 +413,7 @@ describe("recordImageChange", () => {
       createdAt: 1000,
     };
 
-    const event = recordImageChange(database.db, {
+    const event = recordImageChange(database, {
       id: "event-image",
       designId: design.id,
       changes: {

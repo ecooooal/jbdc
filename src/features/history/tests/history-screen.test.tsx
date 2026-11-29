@@ -87,7 +87,7 @@ test("renders an image Event as a card with its Images section and summary line"
 
   // Seed through the module's own writer — the same call the images write path
   // makes inside its transaction — not through the full image-store stack.
-  recordImageChange(database.db, {
+  recordImageChange(database, {
     id: "event-image",
     designId: design.id,
     changes: {

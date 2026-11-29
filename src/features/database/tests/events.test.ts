@@ -38,7 +38,7 @@ describe("appendDesignEvent", () => {
   beforeEach(insertDesign);
 
   test("one call writes exactly one Event row", () => {
-    appendDesignEvent(database.db, {
+    appendDesignEvent(database, {
       id: "event-1",
       designId: DESIGN_ID,
       kind: "edit",
@@ -54,7 +54,7 @@ describe("appendDesignEvent", () => {
       materials: { added: [] },
     };
 
-    appendDesignEvent(database.db, {
+    appendDesignEvent(database, {
       id: "event-1",
       designId: DESIGN_ID,
       kind: "edit",
@@ -66,7 +66,7 @@ describe("appendDesignEvent", () => {
   });
 
   test("stores a null diff as SQL NULL", () => {
-    appendDesignEvent(database.db, {
+    appendDesignEvent(database, {
       id: "event-1",
       designId: DESIGN_ID,
       kind: "decision",
@@ -82,7 +82,7 @@ describe("appendDesignEvent", () => {
   test("stores every column it was handed", () => {
     const diff = { status: { from: "concept", to: "rejected" } };
 
-    appendDesignEvent(database.db, {
+    appendDesignEvent(database, {
       id: "event-decision",
       designId: DESIGN_ID,
       kind: "decision",
@@ -104,7 +104,7 @@ describe("appendDesignEvent", () => {
   });
 
   test("defaults an absent why and diff to SQL NULL", () => {
-    appendDesignEvent(database.db, {
+    appendDesignEvent(database, {
       id: "event-1",
       designId: DESIGN_ID,
       kind: "status_change",

@@ -99,7 +99,7 @@ test("a collection created from its sheet keeps the optional year", async () => 
     expect(
       collection === null || collection === undefined
         ? null
-        : readTaxonomyNames(database.db).collections.get(collection),
+        : readTaxonomyNames(database).collections.get(collection),
     ).toMatchObject({ name: "Spring 2027", year: 2027 });
     expect(listDesigns(database)).toEqual([
       expect.objectContaining({ name: "Silk slip dress", collectionId: collection }),

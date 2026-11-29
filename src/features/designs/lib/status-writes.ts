@@ -3,7 +3,7 @@ import type { Database, DesignStatus } from "@/features/database";
 import { designs } from "@/features/database";
 import { appendDesignEvent } from "@/features/database/events";
 import { normalizeOptionalText } from "./optional-text";
-import { designFrom, type Design } from "./records";
+import { getDesign, type Design } from "./records";
 
 /** The why a rejection or a later decision records. Blank text is stored as null. */
 export type DecisionFields = {
@@ -47,7 +47,7 @@ export function changeStatus(
   now: number = Date.now(),
 ): StatusWriteResult {
   return database.transaction((tx) => {
-    const current = designFrom(tx, designId);
+    const current = getDesign(tx, designId);
 
     if (!current) return { kind: "design-missing" };
     if (current.status === change.status) return { kind: "stored", design: current };
@@ -55,12 +55,13 @@ export function changeStatus(
     const rejection = change.status === "rejected" ? change : null;
     const move: StatusMove = { from: current.status, to: change.status };
 
-    tx.update(designs)
+    tx.db
+      .update(designs)
       .set({ status: change.status, updatedAt: now })
       .where(eq(designs.id, designId))
       .run();
     appendDesignEvent(tx, {
-      id: database.newId(),
+      id: tx.newId(),
       designId,
       kind: rejection ? "decision" : "status_change",
       reason: rejection ? normalizeOptionalText(rejection.reason) : null,
@@ -92,16 +93,16 @@ export function recordDecision(
   const potentialImprovements = normalizeOptionalText(decision.potentialImprovements);
 
   return database.transaction((tx) => {
-    const current = designFrom(tx, designId);
+    const current = getDesign(tx, designId);
 
     if (!current) return { kind: "design-missing" };
     if (reason === null && potentialImprovements === null) {
       return { kind: "stored", design: current };
     }
 
-    tx.update(designs).set({ updatedAt: now }).where(eq(designs.id, designId)).run();
+    tx.db.update(designs).set({ updatedAt: now }).where(eq(designs.id, designId)).run();
     appendDesignEvent(tx, {
-      id: database.newId(),
+      id: tx.newId(),
       designId,
       kind: "decision",
       reason,

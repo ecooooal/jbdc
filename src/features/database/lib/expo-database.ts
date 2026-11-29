@@ -2,7 +2,7 @@ import { drizzle } from "drizzle-orm/expo-sqlite";
 import { randomUUID } from "expo-crypto";
 import { addDatabaseChangeListener, openDatabaseSync } from "expo-sqlite";
 import type { LiveReadSubscribe } from "./live-read";
-import { createDatabase, type Database } from "./port";
+import { createDatabase, type DatabaseConnection } from "./port";
 
 const DATABASE_NAME = "jbdc.db";
 
@@ -12,7 +12,7 @@ const DATABASE_NAME = "jbdc.db";
  * changes from every other file. The provider opens it once.
  */
 export function openAppDatabaseWithLiveReads(): {
-  database: Database;
+  database: DatabaseConnection;
   subscribe: LiveReadSubscribe;
 } {
   const client = openDatabaseSync(DATABASE_NAME, { enableChangeListener: true });

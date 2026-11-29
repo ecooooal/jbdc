@@ -1,5 +1,5 @@
 import { asc, eq, isNull } from "drizzle-orm";
-import type { Database, DatabaseHandle } from "@/features/database";
+import type { Database } from "@/features/database";
 import { declareLiveRead, materials } from "@/features/database";
 
 /** A name is trimmed and must survive trimming; this is the only cap. */
@@ -71,8 +71,8 @@ export const materialsRead = declareLiveRead<MaterialsRows>({
  * before a Material was removed keeps its name. The live picker uses
  * `materialsQuery`, which hides those rows.
  */
-export function readMaterialNames(db: DatabaseHandle): ReadonlyMap<string, string> {
-  const rows = db.select({ id: materials.id, name: materials.name }).from(materials).all();
+export function readMaterialNames(database: Database): ReadonlyMap<string, string> {
+  const rows = database.db.select({ id: materials.id, name: materials.name }).from(materials).all();
 
   return new Map(rows.map((row) => [row.id, row.name]));
 }

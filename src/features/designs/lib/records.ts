@@ -1,10 +1,5 @@
 import { and, desc, eq, getTableColumns, isNull, sql } from "drizzle-orm";
-import type {
-  Database,
-  DatabaseHandle,
-  LiveReadDeclaration,
-  MaterialUseRole,
-} from "@/features/database";
+import type { Database, LiveReadDeclaration, MaterialUseRole } from "@/features/database";
 import {
   categories,
   collections,
@@ -223,11 +218,11 @@ function buildSearchText(
 
 /** The names a Design's stored Category and Collection ids resolve to, or null. */
 function designTaxonomyNames(
-  db: DatabaseHandle,
+  database: Database,
   categoryId: string | null,
   collectionId: string | null,
 ): { category: string | null; collection: string | null } {
-  const names = readTaxonomyNames(db);
+  const names = readTaxonomyNames(database);
 
   return {
     category: categoryId ? (names.categories.get(categoryId) ?? null) : null,
@@ -254,12 +249,12 @@ function compareMaterialUses(left: MaterialUse, right: MaterialUse): number {
  * included, so a use written before a Material was removed keeps its name.
  * A write passes the read it already made, so a write reads names once.
  */
-function materialUsesFrom(
-  db: DatabaseHandle,
+export function listMaterialUses(
+  database: Database,
   designId: string,
-  names: ReadonlyMap<string, string> = readMaterialNames(db),
+  names: ReadonlyMap<string, string> = readMaterialNames(database),
 ): MaterialUse[] {
-  const rows = db
+  const rows = database.db
     .select({
       id: designMaterials.id,
       designId: designMaterials.designId,
@@ -314,7 +309,7 @@ export function createDesign(
   const description = normalizeOptionalText(input.description);
   const categoryId = input.categoryId ?? null;
   const collectionId = input.collectionId ?? null;
-  const taxonomy = designTaxonomyNames(database.db, categoryId, collectionId);
+  const taxonomy = designTaxonomyNames(database, categoryId, collectionId);
   const design: Design = {
     id: database.newId(),
     name,
@@ -358,7 +353,7 @@ export function writeDesign(
   return database.transaction((tx) => {
     // Read the row first: a refusal is about a row that exists, so a missing
     // Design answers `design-missing` whatever the changes hold.
-    const current = designFrom(tx, designId);
+    const current = getDesign(tx, designId);
     if (!current) return { kind: "design-missing" };
 
     // Validate inside the transaction: a refusal stores nothing, and no row
@@ -409,7 +404,7 @@ export function writeDesign(
     // One name read and one use read per write. Both the search rebuild and the
     // returned uses work from these, so a write never walks either table twice.
     const names = readMaterialNames(tx);
-    const beforeUses = materialUsesFrom(tx, designId, names);
+    const beforeUses = listMaterialUses(tx, designId, names);
     const next = { ...current, ...fieldsAfterPatch(current, fields) };
 
     const working = beforeUses.slice();
@@ -418,7 +413,7 @@ export function writeDesign(
     for (const change of uses) {
       if (change.kind === "add") {
         const use: MaterialUse = {
-          id: database.newId(),
+          id: tx.newId(),
           designId,
           materialId: change.input.materialId,
           materialName: names.get(change.input.materialId) ?? change.input.materialId,
@@ -471,7 +466,8 @@ export function writeDesign(
 
     const taxonomy = designTaxonomyNames(tx, next.categoryId, next.collectionId);
 
-    tx.update(designs)
+    tx.db
+      .update(designs)
       .set({
         ...editableValues(next),
         updatedAt: now,
@@ -489,7 +485,8 @@ export function writeDesign(
       if (outcome.kind === "add") {
         const use = outcome.materialUse;
 
-        tx.insert(designMaterials)
+        tx.db
+          .insert(designMaterials)
           .values({
             id: use.id,
             designId,
@@ -505,7 +502,8 @@ export function writeDesign(
       if (outcome.kind === "correct") {
         const use = outcome.materialUse;
 
-        tx.update(designMaterials)
+        tx.db
+          .update(designMaterials)
           .set({ materialId: use.materialId, colour: use.colour, role: use.role })
           .where(eq(designMaterials.id, use.id))
           .run();
@@ -513,7 +511,7 @@ export function writeDesign(
       }
 
       if (outcome.kind === "remove") {
-        tx.delete(designMaterials).where(eq(designMaterials.id, outcome.materialUse.id)).run();
+        tx.db.delete(designMaterials).where(eq(designMaterials.id, outcome.materialUse.id)).run();
       }
     }
 
@@ -523,12 +521,8 @@ export function writeDesign(
 
 /** Reads one live Design; a soft-deleted row is gone as far as readers are concerned. */
 export function getDesign(database: Database, id: string): Design | null {
-  return designFrom(database.db, id);
-}
-
-export function designFrom(db: DatabaseHandle, id: string): Design | null {
   return (
-    db
+    database.db
       .select(designColumns)
       .from(designs)
       .where(and(eq(designs.id, id), isNull(designs.deletedAt)))
@@ -554,9 +548,9 @@ function designDetailQuery(database: Database, id: string) {
  * order History reads Events in, so a later Decision written in the same
  * millisecond still wins.
  */
-function latestDecisionFrom(db: DatabaseHandle, designId: string): LatestDecision | null {
+function readLatestDecision(database: Database, designId: string): LatestDecision | null {
   return (
-    db
+    database.db
       .select({
         reason: designEvents.reason,
         potentialImprovements: designEvents.potentialImprovements,
@@ -581,15 +575,15 @@ export function getDesignDetail(database: Database, id: string): DesignDetail | 
 
   if (!design) return null;
 
-  const names = readTaxonomyNames(database.db);
+  const names = readTaxonomyNames(database);
   const collection = design.collectionId ? names.collections.get(design.collectionId) : undefined;
 
   return {
     ...design,
     category: design.categoryId ? (names.categories.get(design.categoryId) ?? null) : null,
     collection: collection ? taxonomyLabel(collection) : null,
-    materialUses: materialUsesFrom(database.db, id),
-    latestDecision: latestDecisionFrom(database.db, id),
+    materialUses: listMaterialUses(database, id),
+    latestDecision: readLatestDecision(database, id),
   };
 }
 
@@ -619,9 +613,4 @@ export function listDesigns(database: Database): Design[] {
     .where(isNull(designs.deletedAt))
     .orderBy(desc(designs.updatedAt))
     .all();
-}
-
-/** One Design's Material uses, ordered by role then Material name. */
-export function listMaterialUses(database: Database, designId: string): MaterialUse[] {
-  return materialUsesFrom(database.db, designId);
 }

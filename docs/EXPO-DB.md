@@ -17,10 +17,17 @@ tables, and the status vocabulary. They never import `expo-sqlite` or
 | `@/features/database/testing` | Jest suites only | better-sqlite3 on a temp file, synchronous `subscribe` |
 | `@/features/database/testing-live` | Jest suites for declared reads | nothing; mounts a read in the provider seam |
 
-The port opens a connection, applies migrations, applies the seed, and hands
-out the query handle, an identity generator for new rows, and transactions.
-Feature reads and writes take the `Database` port and run their drizzle queries
-through `database.db`; only the adapters know which driver is underneath:
+The adapter opens a connection, applies migrations and the seed, and returns a
+`DatabaseConnection`: the narrow `Database` plus `close`. `Database` is the one
+query surface every feature takes — the raw drizzle handle (`database.db`), an
+identity generator for new rows, and transactions. A transaction hands its body
+that same `Database`, not a driver handle, so a read written against the port
+answers inside and outside a transaction; a nested transaction is a savepoint,
+and a body that throws rolls its own transaction back whole. The provider keeps
+the connection's one `close` and hands screens the narrow `Database`, so no
+screen can close the catalog. Feature reads and writes take the `Database` port
+and run their drizzle queries through `database.db`; only the adapters know
+which driver is underneath:
 
 ```ts
 function addSilkSlip(database: Database) {
@@ -84,11 +91,15 @@ afterEach(() => dispose());
 
 No mocks, no in-memory fakes. Only the two thin driver adapters are untested.
 
-Render tests keep the same real database. `DatabaseProvider` accepts `database`
-and `subscribe` props: pass a `createTempDatabase()` handle and the synchronous
-adapter from `createSyncSubscribe()`, then call `notify(table)` after a write
-the read should observe. The app passes neither, so it still opens expo-sqlite
-and uses its change listener filtered to its own file and the declared tables.
+Render tests keep the same real database. `createTempDatabase()` returns the
+open connection, so a suite may close and reopen it like a relaunch;
+`dispose()` closes it and removes the file. `DatabaseProvider` accepts
+`database` and `subscribe` props: pass the connection's narrow `Database` and
+the synchronous adapter from `createSyncSubscribe()`, then call `notify(table)`
+after a write the read should observe. The provider stores a close only for the
+connection it opens itself, so an injected database is never closed by it. The
+app passes neither, so it still opens expo-sqlite and uses its change listener
+filtered to its own file and the declared tables.
 
 A feature test for a declared live read uses `expectLiveReadReruns` from
 `@/features/database/testing-live`: the test performs a real write to the table,

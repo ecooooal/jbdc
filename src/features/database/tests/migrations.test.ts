@@ -192,7 +192,8 @@ describe("database migrations", () => {
     const before = countDesigns();
 
     database.transaction((tx) => {
-      tx.insert(designs)
+      tx.db
+        .insert(designs)
         .values({
           id: "tx-commit",
           name: "Committed",
@@ -208,7 +209,8 @@ describe("database migrations", () => {
 
     expect(() =>
       database.transaction((tx) => {
-        tx.insert(designs)
+        tx.db
+          .insert(designs)
           .values({
             id: "tx-rollback",
             name: "Rolled back",

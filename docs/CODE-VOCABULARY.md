@@ -2,6 +2,11 @@
 
 The words issues use come in three kinds: domain words (GLOSSARY.md owns them), code vocabulary (this file owns them — the codebase's own words for its mechanisms and parts), and plain English. Entries are added lazily, when an issue first uses the word.
 
+## The database port
+
+**DatabaseConnection**:
+The open handle an adapter returns, which is a `Database` that can close. The provider holds the one it opened — the close beside the narrow port — and hands every screen the `Database`, so no screen can close the catalog. A transaction body receives a `Database` too, a nested transaction is a savepoint, and a body that throws rolls its own transaction back whole.
+
 ## The write pattern
 
 The designs package's Edit visit proved this shape; the images gallery adopts it.
@@ -37,7 +42,7 @@ The visit's one write of the drafts it still owes. Leaving a text row, changing 
 ## The Event append
 
 **the append**:
-`src/features/database/events.ts`: the one insert into `design_events`, kept beside the table it writes. `appendDesignEvent` takes the caller's query handle and one Event's data — the id the caller made with the port's `newId()`, the Design's id, the kind, the why, the diff, and the time — and owns the row's columns, the null defaults, and the diff's JSON encoding (`object | null`, stored as JSON text or SQL NULL). It reads no vocabulary inside the diff and makes no id, so each writer keeps its own emptiness rule, its own projection into the stored diff, its own return value, and its own transaction; a new kind or column is one edit.
+`src/features/database/events.ts`: the one insert into `design_events`, kept beside the table it writes. `appendDesignEvent` takes the caller's port and one Event's data — the id the caller made with the port's `newId()`, the Design's id, the kind, the why, the diff, and the time — and owns the row's columns, the null defaults, and the diff's JSON encoding (`object | null`, stored as JSON text or SQL NULL). It reads no vocabulary inside the diff and makes no id, so each writer keeps its own emptiness rule, its own projection into the stored diff, its own return value, and its own transaction; a new kind or column is one edit.
 
 ## The Trash
 
