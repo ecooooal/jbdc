@@ -53,7 +53,7 @@ typography:
     fontFamily: "Cormorant Garamond, Georgia, serif"
     fontSize: "24px"
     fontWeight: 600
-    lineHeight: 1.25
+    lineHeight: 1.17
     letterSpacing: "-0.025em"
   subtitle:
     fontFamily: "Cormorant Garamond, Georgia, serif"
@@ -75,27 +75,27 @@ typography:
     fontFamily: "DM Sans, -apple-system, Roboto, sans-serif"
     fontSize: "14px"
     fontWeight: 400
-    lineHeight: 1.4
+    lineHeight: 1.43
   label:
     fontFamily: "DM Sans, -apple-system, Roboto, sans-serif"
     fontSize: "14px"
     fontWeight: 500
-    lineHeight: 1.4
+    lineHeight: 1.43
   label-sm:
     fontFamily: "DM Sans, -apple-system, Roboto, sans-serif"
     fontSize: "12px"
     fontWeight: 500
-    lineHeight: 1.2
+    lineHeight: 1.33
   mono:
     fontFamily: "DM Mono, SFMono-Regular, monospace"
     fontSize: "14px"
     fontWeight: 400
-    lineHeight: 1.4
+    lineHeight: 1.43
   mono-sm:
     fontFamily: "DM Mono, SFMono-Regular, monospace"
     fontSize: "12px"
     fontWeight: 400
-    lineHeight: 1.2
+    lineHeight: 1.33
 rounded:
   sm: "6px"
   md: "8px"
@@ -188,6 +188,59 @@ components:
     typography: "{typography.label-sm}"
     rounded: "{rounded.full}"
     padding: "2px 8px"
+  choice-row:
+    textColor: "{colors.foreground}"
+    typography: "{typography.label}"
+    height: "44px"
+    padding: "12px 16px"
+  choice-row-selected:
+    backgroundColor: "{colors.selection}"
+    textColor: "{colors.selection-foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.xl}"
+    height: "44px"
+    padding: "12px 16px"
+  filter-status-concept:
+    backgroundColor: "{colors.surface-secondary}"
+    textColor: "{colors.foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.full}"
+    height: "44px"
+    padding: "0 12px"
+  filter-status-in-development:
+    backgroundColor: "{colors.green}"
+    textColor: "{colors.green-foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.full}"
+    height: "44px"
+    padding: "0 12px"
+  filter-status-approved:
+    backgroundColor: "{colors.wood}"
+    textColor: "{colors.wood-foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.full}"
+    height: "44px"
+    padding: "0 12px"
+  filter-status-produced:
+    backgroundColor: "{colors.selection}"
+    textColor: "{colors.selection-foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.full}"
+    height: "44px"
+    padding: "0 12px"
+  filter-status-rejected:
+    backgroundColor: "{colors.destructive}"
+    textColor: "{colors.destructive-foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.full}"
+    height: "44px"
+    padding: "0 12px"
+  list-group:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.xl}"
+  section-heading:
+    textColor: "{colors.foreground-secondary}"
+    typography: "{typography.label-sm}"
   section-index:
     textColor: "{colors.foreground}"
     typography: "{typography.body}"
@@ -258,9 +311,12 @@ Rules:
 - The Ink-and-Paper Rule. Color is state, not decoration.
 - The Detail Ground Rule. The Design detail is the one page that inverts the mat: Unbleached Paper underfoot, Warm Paper for its cards and stage tabs.
 - The Two Voices Rule. Cormorant speaks only for titles — the names of screens, designs, and dialogs.
+- The Index Line Rule. Every section names itself the same way: a muted label, a Thread Line rule to the edge, and a mono count when it can be counted.
 - The Flat-Archive Rule. A surface's importance is read from its tone, never from its shadow.
 - The Pill Rule. Pills are for state and selection — badges, counters, toggles.
+- The Bounded List Rule. A list of records or choices is one Thread Line box, square outside and rounded inside, its rows divided by a top hairline.
 - The Quiet Turn Rule. Motion never announces — it only arrives and leaves, in 200ms or less.
+- The Press Beat Rule. Every press answers on press-in in 120ms: a 0.98 dip under its Kraft wash; a full-width row takes the wash alone and photography takes an ink veil.
 - The Separate Exit Rule. The one Status that ends a Design never shares a box with the Statuses that move it onward.
 Elevation:
 - Whisper: 0 1px 3px 0 rgba(0,0,0,0.05), 0 1px 2px -1px rgba(0,0,0,0.05)
@@ -269,6 +325,8 @@ Don't:
 - Don't introduce any accent hue beyond wood, sage, and red.
 - Don't lift a card with a shadow heavier than the 5% whisper; no glass, no gradients, no blur backdrops — the single view's details panel may blur only the photography beneath it.
 - Don't set a status in anything but a pill — never a rectangle, a banner, or a colored row.
+- Don't mark a single choice with a check; the Deep Wood fill and the ink crossing are its mark. The check belongs to multiple choice.
+- Don't turn the filter's Statuses into a list; they are five named pills, and the ending Status takes its own line below the four that move a Design on.
 - Don't fill an empty stage with illustration or icon decoration; the dashed frame is the empty state.
 - Don't place persistent paper chrome on a photograph; use the translucent-black pill.
 - Don't announce a save with a toast or a banner; History is a screen the Owner opens.
@@ -276,8 +334,9 @@ Don't:
 - Don't add a second pure white or a black fill to the paper world; Warm Paper is its one white.
 Do:
 - Do resolve every color through the slot table in Colors — wood is `primary`, sage is `secondary`, Kraft is `muted`/`accent`.
+- Do name every section on one index line: a muted label, a Thread Line rule to the edge, and a mono count when the section can be counted.
 - Do read the Library's active filter back as one wrapping row of pills under the control band — one value named, several counted; the default four Statuses show none.
-- (+8 more)
+- (+9 more)
 Map: src/global.css
 Map: docs/design-token.md
 Map: GLOSSARY.md
