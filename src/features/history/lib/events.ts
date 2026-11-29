@@ -3,7 +3,6 @@ import type {
   Database,
   DatabaseHandle,
   DesignEventKind,
-  DesignStatus,
   ImageKind,
   LiveReadDeclaration,
 } from "@/features/database";
@@ -23,14 +22,9 @@ import {
   type DesignFields,
   type MaterialUse,
   type MaterialUsesPair,
+  type StatusMove,
 } from "@/features/designs";
 import type { HistoryLine } from "./lines";
-
-/** One Status move, recorded under the diff's `status` key. */
-export type StatusMove = {
-  from: DesignStatus;
-  to: DesignStatus;
-};
 
 /** One Material use a visit added, removed, or corrected, as History reads it back. */
 export type RecordedMaterialUse = Omit<MaterialUse, "designId" | "createdAt">;

@@ -14,3 +14,4 @@ export { designChange } from "./lib/design-change";
 export type { DesignChange, DesignFieldChange } from "./lib/design-change";
 export { designStatusLabel } from "./lib/status";
 export { changeStatus, recordDecision } from "./lib/status-writes";
+export type { StatusMove } from "./lib/status-writes";
