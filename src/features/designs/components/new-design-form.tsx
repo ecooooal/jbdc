@@ -19,18 +19,13 @@ import {
   createInitialNewDesignFormState,
   type InlineCreationKind,
   newDesignFormReducer,
+  rememberedNames,
 } from "../lib/new-design-form-reducer";
 import { DESIGN_NAME_MAX_LENGTH, InvalidDesignNameError } from "../lib/records";
 import { taxonomySelection } from "../lib/taxonomy-selection";
 import { ReadError } from "./read-error";
 import { RowPencil } from "./row-pencil";
 import { TaxonomyField } from "./taxonomy-field";
-
-/**
- * The create form has no stored Design, so no name read answers for it: every
- * label comes from the live rows the picker offers.
- */
-const NO_NAMES: ReadonlyMap<string, string> = new Map();
 
 /**
  * The create-design form. A name is the only required input; Category and
@@ -52,7 +47,8 @@ export function NewDesignForm() {
   const pickerReady = status === "ready";
   const taxonomy = taxonomySelection({
     ids: { categoryId: state.categoryId, collectionId: state.collectionId },
-    names: NO_NAMES,
+    // The live rows name the choice while the picker can answer, so no removed row is offered.
+    names: pickerReady ? new Map<string, string>() : rememberedNames(state),
     categories,
     collections,
     pickerReady,
@@ -177,7 +173,11 @@ export function NewDesignForm() {
               items={taxonomy.category.items}
               disabled={!pickerReady}
               onSelect={(category) =>
-                dispatch({ type: "category-chosen", categoryId: category?.id ?? null })
+                dispatch({
+                  type: "category-chosen",
+                  categoryId: category?.id ?? null,
+                  label: category?.name ?? null,
+                })
               }
             >
               <Button
@@ -198,7 +198,11 @@ export function NewDesignForm() {
               items={taxonomy.collection.items}
               disabled={!pickerReady}
               onSelect={(collection) =>
-                dispatch({ type: "collection-chosen", collectionId: collection?.id ?? null })
+                dispatch({
+                  type: "collection-chosen",
+                  collectionId: collection?.id ?? null,
+                  label: collection?.name ?? null,
+                })
               }
             >
               <Button

@@ -5,7 +5,12 @@ import { DatabaseProvider } from "@/features/database/react";
 import { createSyncSubscribe, createTempDatabase } from "@/features/database/testing";
 import { listDesigns } from "../lib/records";
 import { NewDesignForm } from "@/features/designs/react";
-import { listCategories, readTaxonomyNames } from "@/features/taxonomy";
+import {
+  createCategory,
+  deleteCategory,
+  listCategories,
+  readTaxonomyNames,
+} from "@/features/taxonomy";
 
 jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
 
@@ -99,6 +104,36 @@ test("a collection created from its sheet keeps the optional year", async () => 
     expect(listDesigns(database)).toEqual([
       expect.objectContaining({ name: "Silk slip dress", collectionId: collection }),
     ]);
+  } finally {
+    dispose();
+  }
+});
+
+test("a chosen category the ready picker no longer lists shows no removed row", async () => {
+  const { database, dispose } = createTempDatabase();
+  const user = userEvent.setup();
+
+  try {
+    const dresses = createCategory(database, { name: "Dresses" });
+
+    await renderForm(database);
+    await openTaxonomy();
+
+    await user.press(screen.getByRole("button", { name: "Category" }));
+    await user.press(
+      within(screen.getByTestId("choice-sheet")).getByRole("button", { name: "Dresses" }),
+    );
+
+    deleteCategory(database, dresses.id);
+    await act(async () => live.notify("categories"));
+
+    // The form has no stored value to keep: while the picker can answer, its
+    // live rows are the only label source, so a vanished row must not become
+    // a removed entry the owner could choose again.
+    expect(
+      screen.getByRole("button", { name: "Category and collection" }),
+    ).toHaveAccessibilityValue({ text: "No category or collection" });
+    expect(screen.queryByText(/\(removed\)/)).toBeNull();
   } finally {
     dispose();
   }
