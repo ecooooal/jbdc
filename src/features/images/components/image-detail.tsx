@@ -48,6 +48,20 @@ export function ImageDetail({
   const scroll = useRef<ScrollViewInstance>(null);
   const reduced = useReducedMotion();
 
+  // A close also arrives as the unmount itself — the gallery leaving with the
+  // detail open, or the detail dropping with it — and the visit still owes its
+  // net reclassification. The refs keep the last committed send and Image, so
+  // the cleanup reports what the owner last saw rather than the first render.
+  const latest = useRef({ send, image });
+
+  useEffect(() => {
+    latest.current = { send, image };
+  });
+
+  useEffect(() => {
+    return () => latest.current.send({ type: "detail-closed", image: latest.current.image });
+  }, []);
+
   // The question grows the end of the page, so the view follows it to keep the
   // whole block and its answer on screen. Reduced motion arrives on the spot
   // rather than sliding.

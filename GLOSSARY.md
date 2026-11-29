@@ -61,7 +61,7 @@ _Avoid_: sample, toile, mockup
 ## History
 
 **History**:
-The append-only sequence of Events kept for one design, newest first when read. A visit records at most one Event, and a structural image action records its own `image_change` Event immediately, so History reads as work, not keystrokes.
+The append-only sequence of Events kept for one design, newest first when read. A visit records at most one Event, and an image detail records one `image_change` Event for the kind its visit netted — an attach or a removal records that Event immediately — so History reads as work, not keystrokes.
 _Avoid_: audit log, activity feed, revision history
 
 **Visit**:
