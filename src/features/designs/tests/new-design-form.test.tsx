@@ -83,6 +83,10 @@ test("a collection created from its sheet keeps the optional year", async () => 
     expect(taxonomySheet.getByText("Spring 2027 (2027)")).toBeTruthy();
 
     await user.press(taxonomySheet.getByRole("button", { name: "Close category and collection" }));
+
+    // The block reads the same sentence as the picker row, year included.
+    expect(screen.getByText("No category · Spring 2027 (2027)")).toBeTruthy();
+
     await user.press(screen.getByRole("button", { name: "Create design" }));
 
     const collection = listDesigns(database)[0]?.collectionId;

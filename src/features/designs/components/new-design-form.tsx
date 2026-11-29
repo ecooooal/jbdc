@@ -6,7 +6,6 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useDatabase } from "@/features/database/react";
 import { createDesign } from "@/features/designs";
-import { taxonomyLabel } from "@/features/taxonomy";
 import { NewEntryForm, useTaxonomy } from "@/features/taxonomy/react";
 import { FormField } from "@/shared/components/form-field";
 import { Sheet, SheetBody } from "@/shared/components/sheet";
@@ -22,9 +21,16 @@ import {
   newDesignFormReducer,
 } from "../lib/new-design-form-reducer";
 import { DESIGN_NAME_MAX_LENGTH, InvalidDesignNameError } from "../lib/records";
+import { taxonomySelection } from "../lib/taxonomy-selection";
 import { ReadError } from "./read-error";
 import { RowPencil } from "./row-pencil";
 import { TaxonomyField } from "./taxonomy-field";
+
+/**
+ * The create form has no stored Design, so no name read answers for it: every
+ * label comes from the live rows the picker offers.
+ */
+const NO_NAMES: ReadonlyMap<string, string> = new Map();
 
 /**
  * The create-design form. A name is the only required input; Category and
@@ -43,13 +49,14 @@ export function NewDesignForm() {
     undefined,
     createInitialNewDesignFormState,
   );
-  const selectedCategory = categories.find((category) => category.id === state.categoryId) ?? null;
-  const selectedCollection =
-    collections.find((collection) => collection.id === state.collectionId) ?? null;
-  const hasTaxonomy = selectedCategory !== null || selectedCollection !== null;
-  const taxonomySummary = hasTaxonomy
-    ? `${selectedCategory?.name ?? "No category"} · ${selectedCollection?.name ?? "No collection"}`
-    : "No category or collection";
+  const pickerReady = status === "ready";
+  const taxonomy = taxonomySelection({
+    ids: { categoryId: state.categoryId, collectionId: state.collectionId },
+    names: NO_NAMES,
+    categories,
+    collections,
+    pickerReady,
+  });
 
   function openTaxonomy(): void {
     Keyboard.dismiss();
@@ -116,14 +123,14 @@ export function NewDesignForm() {
             onPress={openTaxonomy}
             accessibilityRole="button"
             accessibilityLabel="Category and collection"
-            accessibilityValue={{ text: taxonomySummary }}
+            accessibilityValue={{ text: taxonomy.sentence.text }}
             className="border-border active:bg-accent flex-row items-center justify-between gap-3 rounded-md border p-4"
           >
-            {hasTaxonomy ? (
-              <Text className="flex-1 leading-6">{taxonomySummary}</Text>
+            {taxonomy.sentence.parts ? (
+              <Text className="flex-1 leading-6">{taxonomy.sentence.text}</Text>
             ) : (
               <Text variant="muted" className="flex-1">
-                {taxonomySummary}
+                {taxonomy.sentence.text}
               </Text>
             )}
             <RowPencil />
@@ -166,9 +173,9 @@ export function NewDesignForm() {
             <TaxonomyField
               label="Category"
               placeholder="No category"
-              value={selectedCategory}
-              items={categories}
-              disabled={status !== "ready"}
+              value={taxonomy.category.value}
+              items={taxonomy.category.items}
+              disabled={!pickerReady}
               onSelect={(category) =>
                 dispatch({ type: "category-chosen", categoryId: category?.id ?? null })
               }
@@ -187,10 +194,9 @@ export function NewDesignForm() {
             <TaxonomyField
               label="Collection"
               placeholder="No collection"
-              value={selectedCollection}
-              items={collections}
-              disabled={status !== "ready"}
-              itemLabel={taxonomyLabel}
+              value={taxonomy.collection.value}
+              items={taxonomy.collection.items}
+              disabled={!pickerReady}
               onSelect={(collection) =>
                 dispatch({ type: "collection-chosen", collectionId: collection?.id ?? null })
               }
