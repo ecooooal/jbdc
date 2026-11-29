@@ -57,7 +57,7 @@ export type ImageChange =
 
 /**
  * What a structural change stored: the Design's images after it, and the one
- * Event it recorded (null when the write changed nothing).
+ * Event the write path recorded, null when it recorded none.
  */
 export type ImageStoredResult = {
   kind: "stored";
@@ -92,9 +92,13 @@ export type ImageAttachResult =
   | { kind: "design-missing" }
   | ImageStoreFailure;
 
-/** What one reclassification answered: what it stored, a refused kind, or a row it could not find. */
+/**
+ * What one reclassification answered: the images it stored — never an Event,
+ * because the image detail records the visit's net change when it closes — a
+ * refused kind, or a row it could not find.
+ */
 export type ImageReclassifyResult =
-  | ImageStoredResult
+  | { kind: "stored"; images: Image[]; event: null }
   | { kind: "refused"; field: "kind"; message: string }
   | { kind: "design-missing" }
   | { kind: "image-missing"; imageId: string };
@@ -237,15 +241,16 @@ export function releaseIfUnreferenced(
  * function copies the files it needs into the catalog's image directory, stores
  * the image rows or the note row — skipping an attach's file when its bytes are
  * already on the Design, and storing the first kind a repeated pick gives it —
- * moves the Design's `updatedAt`, and — for a structural action that stored
- * something — hands History the facts for one `image_change` Event, in one
- * transaction. The file of an image whose last reference goes is
- * deleted, and a removed image takes its notes with it. It answers once with
- * only the endings the declared change can produce: what it stored, the rule
- * that refused it, the store that could not take a file, or the row it could
- * not find. It never throws for a failed copy, a missing store, or a store that
- * cannot release a file. A note write needs no Image store, because it neither
- * copies nor releases a file.
+ * and moves the Design's `updatedAt`. Attach and remove hand History the facts
+ * for one `image_change` Event in the same transaction; a reclassification
+ * records none, because the image detail records the visit's net change when it
+ * closes. The file of an image whose last reference goes is deleted, and a
+ * removed image takes its notes with it. It answers once with only the endings
+ * the declared change can produce: what it stored, the rule that refused it, the
+ * store that could not take a file, or the row it could not find. It never
+ * throws for a failed copy, a missing store, or a store that cannot release a
+ * file. A note write needs no Image store, because it neither copies nor
+ * releases a file.
  */
 export function writeImages(
   database: Database,
@@ -469,25 +474,18 @@ export async function writeImages(
     if (!image) return { kind: "image-missing", imageId: change.imageId };
 
     if (change.kind === "reclassify") {
-      // The same kind again is not a structural change: no row, no Event, and
-      // no moved `updatedAt`.
+      // The same kind again is not a structural change: no row and no moved
+      // `updatedAt`. A reclassification records no Event here either: the image
+      // detail keeps the kind it opened on and records the visit's net change
+      // when it closes, at the close's time (#119).
       if (image.kind === change.to) {
         return { kind: "stored", images: listDesignImages(tx, designId), event: null };
       }
 
-      const to: Image = { ...image, kind: change.to };
-
-      tx.db.update(images).set({ kind: to.kind }).where(eq(images.id, image.id)).run();
+      tx.db.update(images).set({ kind: change.to }).where(eq(images.id, image.id)).run();
       tx.db.update(designs).set({ updatedAt: now }).where(eq(designs.id, designId)).run();
 
-      const event = recordImageChange(tx, {
-        id: tx.newId(),
-        designId,
-        changes: { reclassified: [{ from: image, to }] },
-        createdAt: now,
-      });
-
-      return { kind: "stored", images: listDesignImages(tx, designId), event };
+      return { kind: "stored", images: listDesignImages(tx, designId), event: null };
     }
 
     // A reclassification touches no stored file; only a removal releases one.

@@ -97,7 +97,7 @@ describe("reclassifying an image", () => {
     });
   });
 
-  test("records one image_change event carrying what it was and what it became", async () => {
+  test("stores the Image's new kind without recording an Event", async () => {
     const designId = createWoolCoat();
 
     await writeImages(
@@ -112,8 +112,9 @@ describe("reclassifying an image", () => {
     );
 
     const [image] = listDesignImages(database, designId);
+    const eventsBefore = listDesignEvents(database, designId);
 
-    await writeImages(
+    const result: ImageReclassifyResult = await writeImages(
       database,
       store,
       designId,
@@ -121,17 +122,14 @@ describe("reclassifying an image", () => {
       2000,
     );
 
-    const events = listDesignEvents(database, designId);
-    const reclassified = events.filter((event) => event.kind === "image_change");
-
-    expect(reclassified).toHaveLength(2);
-    expect(reclassified[0]).toMatchObject({
-      diff: {
-        images: {
-          reclassified: [{ from: { kind: "sketch" }, to: { kind: "prototype" } }],
-        },
-      },
+    expect(result).toEqual({
+      kind: "stored",
+      images: [{ ...image, kind: "prototype" }],
+      event: null,
     });
+    expect(listDesignImages(database, designId)).toEqual([{ ...image, kind: "prototype" }]);
+    expect(getDesign(database, designId)?.updatedAt).toBe(2000);
+    expect(listDesignEvents(database, designId)).toEqual(eventsBefore);
   });
 
   test("to the kind it already has stores nothing and records nothing", async () => {
