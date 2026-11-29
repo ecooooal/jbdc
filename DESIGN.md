@@ -331,7 +331,7 @@ Don't:
 - Don't place persistent paper chrome on a photograph; use the translucent-black pill.
 - Don't announce a save with a toast or a banner; History is a screen the Owner opens.
 - Don't animate an entrance longer than 200ms, or with a spring that bounces.
-- Don't add a second pure white or a black fill to the paper world; Warm Paper is its one white.
+- Don't add a second pure white or a near-black fill to the paper world; Warm Paper is its one white.
 Do:
 - Do resolve every color through the slot table in Colors — wood is `primary`, sage is `secondary`, Kraft is `muted`/`accent`.
 - Do name every section on one index line: a muted label, a Thread Line rule to the edge, and a mono count when the section can be counted.

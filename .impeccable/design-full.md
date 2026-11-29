@@ -19,7 +19,7 @@ colors:
   green-foreground: "#FFFFFF"
   destructive: "#B94B45"
   destructive-foreground: "#FFFFFF"
-  photography: "#000000"
+  photography: "#242424"
   photography-ink: "#FFFFFF"
   destructive-on-photography: "#E27770"
   overlay: "rgba(0, 0, 0, 0.60)"
@@ -308,7 +308,7 @@ JBDC is one designer's private catalog of her own clothing designs, and the inte
 
 The system is quiet archival. Depth comes from paper tonal steps and hairline borders, never from shadow play; press feedback is a tonal shift, not a bounce; motion is a short fade that honors the system Reduce Motion setting, with one small zoom-fade into a design's Detail. Color is spent on meaning only: Sanded Wood carries the marks that say chosen — the selected thumb, the Detail section rule, the radio and checkbox — and the filter's Approved pill is the one label it fills, under ink; its deeper Deep Wood fills the labelled primary action, the chosen row, and the pill of finished work; Muslin Sage marks work in progress and focus; and Rejection Red marks what did not proceed. Everything else is paper and ink.
 
-Photography has its own surfaces: the design pager's 3:4 black plate, the full-screen black image detail, and Kraft mounts where a cover is missing. The pager fits the whole image inside its stage. The paper world never floats over a photograph; the only thing allowed to blur is the single view's details panel, and it blurs only the cover beneath it. Chrome over a photograph is a translucent-black pill with white ink.
+Photography has its own surfaces: the design pager's 3:4 near-black plate, the full-screen near-black image detail, and Kraft mounts where a cover is missing. The pager fits the whole image inside its stage. The paper world never floats over a photograph; the only thing allowed to blur is the single view's details panel, and it blurs only the cover beneath it. Chrome over a photograph is a translucent-black pill with white ink.
 
 The palette is live in `src/global.css`; Cormorant Garamond 600, DM Sans 400/500/700, and DM Mono 400 are bundled at the root. `docs/design-token.md` records the core paper and accent values.
 
@@ -325,7 +325,7 @@ The palette is live in `src/global.css`; Cormorant Garamond 600, DM Sans 400/500
 
 ## Colors
 
-A warm, low-saturation paper palette whose only saturated voices are two accents with fixed meanings, plus a black photography surface with its own white-ink chrome.
+A warm, low-saturation paper palette whose only saturated voices are two accents with fixed meanings, plus a near-black photography ground with its own white-ink chrome.
 
 ### Primary
 
@@ -349,9 +349,9 @@ A warm, low-saturation paper palette whose only saturated voices are two accents
 - **Ink Thread** (`foreground`, #292724 / #F0EEE9): primary text — the ink of the ledger.
 - **Faded Thread** (`foreground-secondary`, #6E6A63 / #B5B0A7): secondary text — labels, meta lines, counts, quiet descriptions, placeholders.
 - **Thread Line** (`border`, #E8E5DF / #444444): hairline borders, row dividers, and input strokes.
-- **Photography Black** (`photography`, #000000): the full-screen image detail and the ground of the pager plate. It exists only on the photography surface.
-- **Photography Ink** (`photography-ink`, #FFFFFF): white text and glyphs on the black surface.
-- **Photography Red** (`destructive-on-photography`, #E27770): Rejection Red on Photography Black. The black ground takes the lifted red — the light scheme's #B94B45 reaches only 4.2:1 there, under the readable floor — so armed deletes, failed removals, and other destruction on the black surface stay legible in both schemes.
+- **Photography Ground** (`photography`, #242424): the near-black ground under the full-screen image detail and the pager plate. It exists only on the photography surface.
+- **Photography Ink** (`photography-ink`, #FFFFFF): white text and glyphs on the photography ground.
+- **Photography Red** (`destructive-on-photography`, #E27770): Rejection Red on Photography Ground. The near-black ground takes the lifted red — the light scheme's #B94B45 reaches only 3.1:1 there, under the readable floor — so armed deletes, failed removals, and other destruction on the photography ground stay legible in both schemes.
 - **Photography Overlay** (`overlay`, rgba(0, 0, 0, 0.60)): the translucent pill behind stage, position, note, and notes-count chrome over an image, and the scrim behind a floating sheet.
 - **Overlay Ink** (`overlay-foreground`, #FFFFFF): text and glyphs on a photography overlay pill.
 
@@ -376,7 +376,7 @@ The code's shadcn-style slot names resolve to this palette:
 | `destructive` | Rejection Red |
 | `destructive-foreground` | White (light) / ink (dark) on Rejection Red |
 | `border`, `input` | Thread Line |
-| `photography` | Photography Black |
+| `photography` | Photography Ground |
 | `photography-ink` | Photography Ink |
 | `destructive-on-photography` | Photography Red |
 | `overlay` | Photography Overlay |
@@ -454,7 +454,7 @@ Quiet archival: depth is read from tone, not shadow. The three paper steps (Warm
 
 Soft specimen-jar geometry: corners ascend with size — 6px on small details, 8px on buttons and inputs, 10px on compact thumbs, tabs, and segmented controls, 14px on cards, sections, dialogs, menus, and bounded lists, 16px on all four corners of a floating paper sheet. Status is always a full pill (9999px). A bounded list is one Thread Line box, square outside and rounded inside, with its rows divided by a top hairline — the first row carries none — so a row's wash and its chosen fill take the box's corners instead of painting past the plate. The dashed frame is the system's plate signature: an empty stage, an add-image card, a missing cover, the pager with no image, and every bottom sheet's inset frame draw it — a plate that holds nothing is a hole drawn as a hole, never decorated over. The frames that state an absence — a missing cover, an empty pager, a sheet's plate, a loading gallery — use Faded Thread (4.5:1 on Kraft) rather than the Thread Line hairline so the state is readable; the add card and a missing thumb, which invite a press rather than report a state, use the quieter Thread Line.
 
-Photography keeps a fixed stage: 4:5 for Library covers on tiles, 3:4 for the inset pager plate and for journey thumbs, and the image detail fits the whole image inside a bounded stage. On the pager the stage is fixed and the image is fitted whole inside it — a 3:4 image fills the plate, while a taller or wider reference keeps every edge on photography black. The layout never stretches to the image.
+Photography keeps a fixed stage: 4:5 for Library covers on tiles, 3:4 for the inset pager plate and for journey thumbs, and the image detail fits the whole image inside a bounded stage. On the pager the stage is fixed and the image is fitted whole inside it — a 3:4 image fills the plate, while a taller or wider reference keeps every edge on the photography ground. The layout never stretches to the image.
 
 ### Named Rules
 
@@ -552,7 +552,7 @@ One rounded tab row on the detail's Unbleached Paper ground: four equal tabs, al
 
 ### The gallery pager (signature)
 
-The Detail's visual home, on the detail's Unbleached Paper ground: a 3:4 plate inset to the page's gutters, carrying a Thread Line hairline and a 10px radius, walking every image in order and bounded at both ends. The stage is photography black when it holds an image, and the image is fitted whole on it — a 3:4 photograph fills the stage, while a screenshot, receipt or whiteboard keeps its edges on black. The journey counter sits top-left as a translucent-black pill with a 15% white hairline — the stage name in 12px semibold white, then `· 7 / 19`; the stage word cross-fades as a swipe crosses into another stage. The notes button sits at the bottom right as a matching pill with a notebook glyph and the count; it opens the notes sheet. The stage block beneath the pager is the thumbnail navigation: the active stage's row lists its images oldest first and ends in the dashed add-card. With no image selected, the stage becomes a Kraft mount with the dashed frame: `No photography yet` when the journey is empty, `No {Stage} images yet` when the chosen stage is; a journey with no images shows neither counter nor notes button.
+The Detail's visual home, on the detail's Unbleached Paper ground: a 3:4 plate inset to the page's gutters, carrying a Thread Line hairline and a 10px radius, walking every image in order and bounded at both ends. The stage is the photography ground when it holds an image, and the image is fitted whole on it — a 3:4 photograph fills the stage, while a screenshot, receipt or whiteboard keeps its edges on the ground. The journey counter sits top-left as a translucent-black pill with a 15% white hairline — the stage name in 12px semibold white, then `· 7 / 19`; the stage word cross-fades as a swipe crosses into another stage. The notes button sits at the bottom right as a matching pill with a notebook glyph and the count; it opens the notes sheet. The stage block beneath the pager is the thumbnail navigation: the active stage's row lists its images oldest first and ends in the dashed add-card. With no image selected, the stage becomes a Kraft mount with the dashed frame: `No photography yet` when the journey is empty, `No {Stage} images yet` when the chosen stage is; a journey with no images shows neither counter nor notes button.
 
 ### The attach sheet (signature)
 
@@ -574,7 +574,7 @@ The decision block — present when a Design has a latest decision or is Rejecte
 
 ### The image detail (signature)
 
-A full-screen black photography surface with white ink. The stage label sits top-left at 12px semibold 70% white, with a ghost close control opposite. The image is fit whole inside a bounded half-screen stage, inset to the screen's 24px margin, and a file that cannot be read keeps the dashed frame there with one line saying so — never a glyph. Classification is one pill per kind: the selected pill is white with black text; the rest are 40% white strokes that fill to 10% white when pressed. Notes read on the black surface with 60% white dates and 15% white hairlines. Remove waits as red text at the end of the page, under its hairline; it asks its one question in a 14px white/10 block, and a failed removal says so beside the control. Rejection Red lifts to Photography Red on this surface, because the light scheme's red does not reach the readable floor on black. No paper surface enters this screen.
+A full-screen near-black photography ground with white ink. The stage label sits top-left at 12px semibold 70% white, with a ghost close control opposite. The image is fit whole inside a bounded half-screen stage, inset to the screen's 24px margin, and a file that cannot be read keeps the dashed frame there with one line saying so — never a glyph. Classification is one pill per kind: the selected pill is white with near-black text; the rest are 40% white strokes that fill to 10% white when pressed. Notes read on the photography ground with 60% white dates and 15% white hairlines. Remove waits as red text at the end of the page, under its hairline; it asks its one question in a 14px white/10 block, and a failed removal says so beside the control. Rejection Red lifts to Photography Red on this surface, because the light scheme's red does not reach the readable floor on the ground. No paper surface enters this screen.
 
 ### The Library's floating action
 
@@ -627,4 +627,4 @@ One dashed frame for every missing Cover, drawn on a Kraft Layer mount and inset
 - **Don't** place persistent paper chrome on a photograph; use the translucent-black pill. Only a menu or sheet the Owner opens may be paper over an image.
 - **Don't** announce a save with a toast or a banner; History is a screen the Owner opens.
 - **Don't** animate an entrance longer than 200ms, or with a spring that bounces.
-- **Don't** add a second pure white or a black fill to the paper world; Warm Paper is its one white. Black is photography's ground and the scrim behind a sheet or dialog, never a paper surface.
+- **Don't** add a second pure white or a near-black fill to the paper world; Warm Paper is its one white. The near-black ground belongs to photography, and the scrim behind a sheet or dialog is the only black over paper.
