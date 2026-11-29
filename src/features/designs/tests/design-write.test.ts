@@ -163,6 +163,24 @@ describe("one Design write", () => {
     expect(storedSearchText(database)).toBe("wool coat wool charcoal");
   });
 
+  test("an unchanged write rebuilds no search text", () => {
+    const design = createDesign(database, { name: "Wool coat" }, 10);
+
+    // A sentinel no rebuild would produce: only skipping the write keeps it.
+    database.db
+      .update(designs)
+      .set({ searchText: "kept as it was" })
+      .where(eq(designs.id, design.id))
+      .run();
+
+    const result = stored(
+      writeDesign(database, design.id, { fields: { name: " Wool coat " } }, 20),
+    );
+
+    expect(result.design).toMatchObject({ name: "Wool coat", updatedAt: 10 });
+    expect(storedSearchText(database)).toBe("kept as it was");
+  });
+
   test("removing a use reports the removed use and rebuilds search text", () => {
     const design = createDesign(database, { name: "Wool coat" }, 10);
     const wool = createMaterial(database, { name: "Wool" });
