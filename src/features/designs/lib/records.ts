@@ -519,6 +519,47 @@ export function writeDesign(
   });
 }
 
+/**
+ * Rebuilds the `search_text` of every Design that names one Category or one
+ * Collection, from the Design's current fields and the entry's current name. It
+ * writes that one column and nothing else — no Event, no moved `updatedAt` —
+ * so a rename keeps History and the Library's most-recent order untouched. The
+ * caller runs it in the same transaction as the rename; a Collection
+ * contributes its name, never its label, exactly as every Design write already
+ * does. Answers how many Designs it rebuilt.
+ */
+export function rebuildTaxonomySearchText(
+  database: Database,
+  kind: "category" | "collection",
+  entryId: string,
+): number {
+  const taxonomy = readTaxonomyNames(database);
+  const materialNames = readMaterialNames(database);
+  const rows = database.db
+    .select(designColumns)
+    .from(designs)
+    .where(
+      kind === "category" ? eq(designs.categoryId, entryId) : eq(designs.collectionId, entryId),
+    )
+    .all();
+
+  for (const design of rows) {
+    const collection = design.collectionId
+      ? taxonomy.collections.get(design.collectionId)
+      : undefined;
+    const searchText = buildSearchText(
+      design,
+      design.categoryId ? (taxonomy.categories.get(design.categoryId) ?? null) : null,
+      collection?.name ?? null,
+      materialUseSearchParts(listMaterialUses(database, design.id, materialNames)),
+    );
+
+    database.db.update(designs).set({ searchText }).where(eq(designs.id, design.id)).run();
+  }
+
+  return rows.length;
+}
+
 /** Reads one live Design; a soft-deleted row is gone as far as readers are concerned. */
 export function getDesign(database: Database, id: string): Design | null {
   return (

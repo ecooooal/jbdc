@@ -10,6 +10,7 @@ export {
   listCategories,
   readTaxonomyNames,
   renameCategory,
+  renameCollection,
   taxonomyLabel,
 } from "./lib/records";
 export type { Collection, TaxonomyNames } from "./lib/records";
