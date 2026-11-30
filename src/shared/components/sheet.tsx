@@ -46,6 +46,11 @@ const SheetPresent = createContext(true);
  */
 const SHEET_SETTLE_MS = 200;
 
+/** Where the keys are right now. Only asked when a sheet starts listening. */
+function keyboardNow() {
+  return { open: KeyboardController.isVisible(), height: KeyboardController.state().height };
+}
+
 /**
  * The height the keys hold the card at, from the leading edge of the keyboard's
  * move in either direction.
@@ -58,14 +63,30 @@ const SHEET_SETTLE_MS = 200;
  *
  * The showing frame announces the height. A hiding frame announces none, so the
  * last shown height stays on hand until the next show replaces it.
+ *
+ * Only an open sheet listens. A card that is closed has no detent to lift, and
+ * a body that stays mounted while its card is closed — the filter sheet — would
+ * otherwise re-resolve its detents, a native layout pass over the whole card,
+ * every time a field on the screen behind it took the keys.
+ *
+ * Opening reads the keys afresh, in the render that opens the sheet, so a sheet
+ * opened while they are already up lands at their height on its first frame
+ * instead of waiting for a move that already happened. A sheet that closes keeps
+ * the height it last lifted to, so the detents stay still under the card as it
+ * leaves rather than re-anchoring its close; the next open reads them again.
  */
-function useKeyboardLift(): number {
-  const [keyboard, setKeyboard] = useState(() => ({
-    open: KeyboardController.isVisible(),
-    height: KeyboardController.state().height,
-  }));
+function useKeyboardLift(open: boolean): number {
+  const [keyboard, setKeyboard] = useState(keyboardNow);
+  const [wasOpen, setWasOpen] = useState(open);
+
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setKeyboard(keyboardNow());
+  }
 
   useEffect(() => {
+    if (!open) return;
+
     const show = KeyboardEvents.addListener("keyboardWillShow", (event) =>
       setKeyboard({ open: true, height: event.height }),
     );
@@ -77,7 +98,7 @@ function useKeyboardLift(): number {
       show.remove();
       hide.remove();
     };
-  }, []);
+  }, [open]);
 
   return keyboard.open ? keyboard.height : 0;
 }
@@ -132,8 +153,9 @@ export function Sheet({
   const insets = useSafeAreaInsets();
   // The keyboard's height while it is up. It replaces the bottom safe area the
   // keys now cover, so the card keeps its floating gap above them instead of
-  // letting them climb into the plate.
-  const keyboardLift = useKeyboardLift();
+  // letting them climb into the plate. It is tracked only while the card is
+  // open, and read afresh on the render that opens it.
+  const keyboardLift = useKeyboardLift(open);
   const id = useId();
   const depth = useSheetDepth(id, open);
 
