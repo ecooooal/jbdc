@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { categories, collections, designs } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
-import { createDesign, getDesign, writeDesign } from "@/features/designs";
+import { getDesign, writeDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import {
   DESIGN_NAME_MAX_LENGTH,
   getDesignDetail,
@@ -11,15 +12,6 @@ import {
 } from "../lib/records";
 import { listLibraryDesigns } from "@/features/library";
 import { createCategory, createCollection } from "@/features/taxonomy";
-
-/** Runs a seed create and returns its Design; a refusal fails the test. */
-function createStoredDesign(...args: Parameters<typeof createDesign>) {
-  const result = createDesign(...args);
-
-  if (result.kind !== "stored") throw new Error(result.message);
-
-  return result.design;
-}
 
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;

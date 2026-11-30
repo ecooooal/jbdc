@@ -4,19 +4,11 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { designs } from "@/features/database";
 import { DatabaseProvider } from "@/features/database/react";
 import { createSyncSubscribe, createTempDatabase } from "@/features/database/testing";
-import { createDesign, rebuildTaxonomySearchText } from "@/features/designs";
+import { rebuildTaxonomySearchText } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { renameTaxonomyEntry, type RenameEntry } from "@/features/taxonomy";
 import { TaxonomyScreen } from "@/features/taxonomy/react";
 import { createCategory, createCollection, listCategories, listCollections } from "../lib/records";
-
-/** Runs a seed create and returns its Design; a refusal fails the test. */
-function createStoredDesign(...args: Parameters<typeof createDesign>) {
-  const result = createDesign(...args);
-
-  if (result.kind !== "stored") throw new Error(result.message);
-
-  return result.design;
-}
 
 jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
 

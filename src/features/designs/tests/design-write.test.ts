@@ -1,19 +1,11 @@
 import { eq } from "drizzle-orm";
 import { designs } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
-import { createDesign, getDesign, writeDesign, type MaterialUse } from "@/features/designs";
+import { getDesign, writeDesign, type MaterialUse } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import type { ChangeOutcome, DesignWriteResult } from "../lib/records";
 import { listMaterialUses } from "../lib/records";
 import { createMaterial } from "@/features/materials";
-
-/** Runs a seed create and returns its Design; a refusal fails the test. */
-function createStoredDesign(...args: Parameters<typeof createDesign>) {
-  const result = createDesign(...args);
-
-  if (result.kind !== "stored") throw new Error(result.message);
-
-  return result.design;
-}
 
 function storedSearchText(database: ReturnType<typeof createTempDatabase>["database"]): string {
   return database.db.select({ searchText: designs.searchText }).from(designs).get()!.searchText;

@@ -10,21 +10,13 @@ import { appendDesignEvent } from "@/features/database/events";
 import { createTempDatabase } from "@/features/database/testing";
 import { expectLiveReadReruns } from "@/features/database/testing-live";
 import type { DesignFields, MaterialUse } from "@/features/designs";
-import { createDesign, writeDesign } from "@/features/designs";
+import { writeDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { listDesignEvents, recordEdit, recordImageChange } from "@/features/history";
 import { designEventCard } from "../lib/cards";
 import { designHistoryRead, materialUseLines } from "../lib/events";
 import { createMaterial } from "@/features/materials";
 import { createCategory, createCollection, renameCategory } from "@/features/taxonomy";
-
-/** Runs a seed create and returns its Design; a refusal fails the test. */
-function createStoredDesign(...args: Parameters<typeof createDesign>) {
-  const result = createDesign(...args);
-
-  if (result.kind !== "stored") throw new Error(result.message);
-
-  return result.design;
-}
 
 /** Seeds a recorded use through the visit's one write path. */
 function addMaterialUse(

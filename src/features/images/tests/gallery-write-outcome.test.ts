@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createTempDatabase } from "@/features/database/testing";
-import { createDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { writeImages } from "@/features/images";
 import { createTempImageStore } from "@/features/images/testing";
 import { writeOutcome, type GalleryEvent, type GalleryWriteAttempt } from "../lib/gallery-reducer";
@@ -16,15 +16,6 @@ import type {
   ImageRemoveNoteChange,
   ImageRemoveNoteResult,
 } from "../lib/records";
-
-/** Runs a seed create and returns its Design; a refusal fails the test. */
-function createStoredDesign(...args: Parameters<typeof createDesign>) {
-  const result = createDesign(...args);
-
-  if (result.kind !== "stored") throw new Error(result.message);
-
-  return result.design;
-}
 
 const NOW = 1_700_000_000_000;
 const NOTE_TEXT = "The collar sits high.";

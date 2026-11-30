@@ -10,7 +10,6 @@ export type { DesignEditableField } from "./lib/fields";
 export { DESIGN_SECTIONS } from "./lib/sections";
 export type { DesignSectionTab } from "./lib/sections";
 export {
-  createDesign,
   forgetDesign,
   getDesign,
   getDesignDetail,

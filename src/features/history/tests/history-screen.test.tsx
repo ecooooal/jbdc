@@ -2,18 +2,10 @@ import { render, screen, within } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { DatabaseProvider } from "@/features/database/react";
 import { createSyncSubscribe, createTempDatabase } from "@/features/database/testing";
-import { createDesign, type DesignFields } from "@/features/designs";
+import { type DesignFields } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { recordEdit, recordImageChange } from "@/features/history";
 import { HistoryScreen } from "@/features/history/react";
-
-/** Runs a seed create and returns its Design; a refusal fails the test. */
-function createStoredDesign(...args: Parameters<typeof createDesign>) {
-  const result = createDesign(...args);
-
-  if (result.kind !== "stored") throw new Error(result.message);
-
-  return result.design;
-}
 
 jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
 

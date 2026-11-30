@@ -1,4 +1,5 @@
-import { createDesign, getDesign } from "@/features/designs";
+import { getDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { listDesignEvents } from "@/features/history";
 import { writeImages } from "@/features/images";
 import { listDesignImages, type ImageAttachResult } from "../lib/records";
@@ -10,15 +11,6 @@ import {
   store,
   storedFiles,
 } from "./write-path-fixtures";
-
-/** Runs a seed create and returns its Design; a refusal fails the test. */
-function createStoredDesign(...args: Parameters<typeof createDesign>) {
-  const result = createDesign(...args);
-
-  if (result.kind !== "stored") throw new Error(result.message);
-
-  return result.design;
-}
 
 setupWritePathFixtures();
 

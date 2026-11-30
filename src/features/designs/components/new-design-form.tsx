@@ -5,7 +5,6 @@ import { Keyboard, Pressable, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useDatabase } from "@/features/database/react";
-import { createDesign } from "@/features/designs";
 import { NewEntryForm, useTaxonomy } from "@/features/taxonomy/react";
 import { FormField } from "@/shared/components/form-field";
 import { Sheet, SheetBody } from "@/shared/components/sheet";
@@ -20,6 +19,7 @@ import {
   newDesignFormReducer,
   rememberedNames,
 } from "../lib/new-design-form-reducer";
+import { createDesign } from "../lib/records";
 import { taxonomySelection } from "../lib/taxonomy-selection";
 import { ReadError } from "./read-error";
 import { RowPencil } from "./row-pencil";

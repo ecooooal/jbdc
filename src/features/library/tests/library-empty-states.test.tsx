@@ -1,16 +1,8 @@
 import { screen, userEvent, within } from "@testing-library/react-native";
 import { createTempDatabase } from "@/features/database/testing";
-import { changeStatus, createDesign } from "@/features/designs";
+import { changeStatus } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { renderLibraryScreen } from "./library-screen-fixtures";
-
-/** Runs a seed create and returns its Design; a refusal fails the test. */
-function createStoredDesign(...args: Parameters<typeof createDesign>) {
-  const result = createDesign(...args);
-
-  if (result.kind !== "stored") throw new Error(result.message);
-
-  return result.design;
-}
 
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 

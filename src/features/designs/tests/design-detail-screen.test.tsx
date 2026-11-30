@@ -3,19 +3,11 @@ import { eq } from "drizzle-orm";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { categories, materials, type Database } from "@/features/database";
-import { createDesign, writeDesign } from "@/features/designs";
+import { writeDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { createMaterial } from "@/features/materials";
 import { createCategory, createCollection } from "@/features/taxonomy";
 import { database, live, renderDetail, setupDesignDetailFixtures } from "./design-detail-fixtures";
-
-/** Runs a seed create and returns its Design; a refusal fails the test. */
-function createStoredDesign(...args: Parameters<typeof createDesign>) {
-  const result = createDesign(...args);
-
-  if (result.kind !== "stored") throw new Error(result.message);
-
-  return result.design;
-}
 
 jest.mock("expo-router", () => ({
   router: { back: jest.fn(), push: jest.fn() },

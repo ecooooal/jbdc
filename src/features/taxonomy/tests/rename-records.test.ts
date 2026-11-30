@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { categories, collections, designEvents } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
-import { createDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import {
   COLLECTION_YEAR_MAX,
   COLLECTION_YEAR_MIN,
@@ -18,15 +18,6 @@ import {
   renameTaxonomyEntry,
   TAXONOMY_NAME_MAX_LENGTH,
 } from "../lib/records";
-
-/** Runs a seed create and returns its Design; a refusal fails the test. */
-function createStoredDesign(...args: Parameters<typeof createDesign>) {
-  const result = createDesign(...args);
-
-  if (result.kind !== "stored") throw new Error(result.message);
-
-  return result.design;
-}
 
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;

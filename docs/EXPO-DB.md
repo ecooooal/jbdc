@@ -31,7 +31,9 @@ which driver is underneath:
 
 ```ts
 function addSilkSlip(database: Database) {
-  const design = createDesign(database, { name: 'Silk slip dress' });
+  const created = createDesign(database, { name: 'Silk slip dress' });
+  if (created.kind !== "stored") throw new Error(created.message);
+  const design = created.design;
   const rows = listLibraryDesigns(database);
 
   return { design, rows };

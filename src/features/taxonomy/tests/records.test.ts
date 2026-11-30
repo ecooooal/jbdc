@@ -8,7 +8,8 @@ import {
 } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
 import { expectLiveReadReruns } from "@/features/database/testing-live";
-import { changeStatus, createDesign, getDesignDetail } from "@/features/designs";
+import { changeStatus, getDesignDetail } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { trashDesign } from "@/features/trash";
 import {
   COLLECTION_YEAR_MAX,
@@ -28,15 +29,6 @@ import {
   taxonomyRead,
   TAXONOMY_NAME_MAX_LENGTH,
 } from "../lib/records";
-
-/** Runs a seed create and returns its Design; a refusal fails the test. */
-function createStoredDesign(...args: Parameters<typeof createDesign>) {
-  const result = createDesign(...args);
-
-  if (result.kind !== "stored") throw new Error(result.message);
-
-  return result.design;
-}
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 

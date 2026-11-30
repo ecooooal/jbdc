@@ -1,8 +1,10 @@
 import { eq, getTableColumns } from "drizzle-orm";
 import { designs } from "@/features/database";
 import { createTempDatabase, openTestDatabase } from "@/features/database/testing";
-import { createDesign, getDesign } from "@/features/designs";
+import { getDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import {
+  createDesign,
   DESIGN_NAME_MAX_LENGTH,
   designNameProblem,
   getDesignDetail,
@@ -12,15 +14,6 @@ import { listLibraryDesigns } from "@/features/library";
 import { createCategory, createCollection } from "@/features/taxonomy";
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-
-/** Seeds one Design; a refused seed fails the test rather than hiding the bug. */
-function createStoredDesign(...args: Parameters<typeof createDesign>) {
-  const result = createDesign(...args);
-
-  if (result.kind !== "stored") throw new Error(result.message);
-
-  return result.design;
-}
 
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;

@@ -9,18 +9,9 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { imageNotes, images, type ImageKind } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
-import { createDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { forgetDesign, writeImages, type ImageStore } from "@/features/images";
 import { createTempImageStore } from "@/features/images/testing";
-
-/** Runs a seed create and returns its Design; a refusal fails the test. */
-function createStoredDesign(...args: Parameters<typeof createDesign>) {
-  const result = createDesign(...args);
-
-  if (result.kind !== "stored") throw new Error(result.message);
-
-  return result.design;
-}
 
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;

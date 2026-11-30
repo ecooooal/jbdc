@@ -2,7 +2,8 @@ import { eq } from "drizzle-orm";
 import type { Database } from "@/features/database";
 import { designMaterials, designs, materials } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
-import { createDesign, getDesign, writeDesign, type MaterialUse } from "@/features/designs";
+import { getDesign, writeDesign, type MaterialUse } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import type {
   AddMaterialUseInput,
   DesignWriteResult,
@@ -11,15 +12,6 @@ import type {
 } from "../lib/records";
 import { listMaterialUses } from "../lib/records";
 import { createMaterial } from "@/features/materials";
-
-/** Runs a seed create and returns its Design; a refusal fails the test. */
-function createStoredDesign(...args: Parameters<typeof createDesign>) {
-  const result = createDesign(...args);
-
-  if (result.kind !== "stored") throw new Error(result.message);
-
-  return result.design;
-}
 
 /** The outcomes a stored answer holds; a refusal or a missing row holds none. */
 function outcomesOf(result: DesignWriteResult) {

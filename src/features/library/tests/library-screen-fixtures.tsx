@@ -2,19 +2,10 @@ import { render } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { DatabaseProvider } from "@/features/database/react";
 import { createSyncSubscribe, type createTempDatabase } from "@/features/database/testing";
-import { createDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { LibraryScreen } from "@/features/library/react";
 import { ThemeChoiceProvider } from "@/features/settings/react";
 import { createCollection } from "@/features/taxonomy";
-
-/** Runs a seed create and returns its Design; a refusal fails the test. */
-function createStoredDesign(...args: Parameters<typeof createDesign>) {
-  const result = createDesign(...args);
-
-  if (result.kind !== "stored") throw new Error(result.message);
-
-  return result.design;
-}
 
 /** The database one Library suite works against. */
 export type LibraryDatabase = ReturnType<typeof createTempDatabase>["database"];

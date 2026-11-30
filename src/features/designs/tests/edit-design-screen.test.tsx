@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, userEvent } from "@testing-library/react-native";
 import { AppState } from "react-native";
-import { createDesign, getDesign } from "@/features/designs";
+import { getDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { listDesignEvents } from "@/features/history";
 import { createMaterial } from "@/features/materials";
 import { createCategory, createCollection } from "@/features/taxonomy";
@@ -15,15 +16,6 @@ import {
   renderEdit,
   setupEditDesignFixtures,
 } from "./edit-design-screen-fixtures";
-
-/** Runs a seed create and returns its Design; a refusal fails the test. */
-function createStoredDesign(...args: Parameters<typeof createDesign>) {
-  const result = createDesign(...args);
-
-  if (result.kind !== "stored") throw new Error(result.message);
-
-  return result.design;
-}
 
 jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
 

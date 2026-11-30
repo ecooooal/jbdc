@@ -12,19 +12,11 @@ import {
 } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
 import { expectLiveReadReruns } from "@/features/database/testing-live";
-import { changeStatus, createDesign, recordDecision, writeDesign } from "@/features/designs";
+import { changeStatus, recordDecision, writeDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { designDetailRead, getDesignDetail } from "../lib/records";
 import { createMaterial } from "@/features/materials";
 import { createCategory, createCollection } from "@/features/taxonomy";
-
-/** Runs a seed create and returns its Design; a refusal fails the test. */
-function createStoredDesign(...args: Parameters<typeof createDesign>) {
-  const result = createDesign(...args);
-
-  if (result.kind !== "stored") throw new Error(result.message);
-
-  return result.design;
-}
 
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;
