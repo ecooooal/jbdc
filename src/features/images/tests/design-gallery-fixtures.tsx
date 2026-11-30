@@ -23,6 +23,15 @@ import type { ImagePicker } from "../lib/image-picker";
 import type { ImageStore } from "../lib/image-store";
 import { listDesignImages } from "../lib/records";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 /** The sync subscribe the provider uses; a test notifies it after a write. */
 export const live = createSyncSubscribe();
 
@@ -52,7 +61,7 @@ export function setupDesignGalleryFixtures(): void {
 
 /** A Design the gallery shows. */
 export function galleryDesign(name: string) {
-  return createDesign(database, { name });
+  return createStoredDesign(database, { name });
 }
 
 /** One stored image, its file copied by the real store. */

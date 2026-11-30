@@ -6,6 +6,15 @@ import type { ChangeOutcome, DesignWriteResult } from "../lib/records";
 import { listMaterialUses } from "../lib/records";
 import { createMaterial } from "@/features/materials";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 function storedSearchText(database: ReturnType<typeof createTempDatabase>["database"]): string {
   return database.db.select({ searchText: designs.searchText }).from(designs).get()!.searchText;
 }
@@ -39,7 +48,7 @@ describe("one Design write", () => {
   });
 
   test("a refused colour stores neither the row nor its search text", () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
     const wool = createMaterial(database, { name: "Wool" });
 
     expect(
@@ -64,7 +73,7 @@ describe("one Design write", () => {
   });
 
   test("a refused name answers instead of throwing", () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
 
     expect(writeDesign(database, design.id, { fields: { name: "   " } }, 20)).toEqual({
       kind: "refused",
@@ -75,7 +84,7 @@ describe("one Design write", () => {
   });
 
   test("applies field and Material use changes in one write and rebuilds search text once", () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
     const wool = createMaterial(database, { name: "Wool" });
     const silk = createMaterial(database, { name: "Silk crêpe" });
     const first = addedUse(
@@ -128,7 +137,7 @@ describe("one Design write", () => {
   });
 
   test("a write that changes nothing leaves the row and its search text alone", () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
     const wool = createMaterial(database, { name: "Wool" });
     const first = addedUse(
       stored(
@@ -164,7 +173,7 @@ describe("one Design write", () => {
   });
 
   test("an unchanged write rebuilds no search text", () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
 
     // A sentinel no rebuild would produce: only skipping the write keeps it.
     database.db
@@ -182,7 +191,7 @@ describe("one Design write", () => {
   });
 
   test("removing a use reports the removed use and rebuilds search text", () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
     const wool = createMaterial(database, { name: "Wool" });
     const first = addedUse(
       stored(
@@ -214,7 +223,7 @@ describe("one Design write", () => {
   });
 
   test("a use that is no longer stored answers use-missing in its declared place", () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
     const wool = createMaterial(database, { name: "Wool" });
     const first = addedUse(
       stored(
@@ -255,7 +264,7 @@ describe("one Design write", () => {
   });
 
   test("answers design-missing when the Design row is no longer in the catalog", () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
     const wool = createMaterial(database, { name: "Wool" });
     database.db.update(designs).set({ deletedAt: 15 }).where(eq(designs.id, design.id)).run();
 

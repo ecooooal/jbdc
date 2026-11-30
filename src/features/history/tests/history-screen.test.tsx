@@ -6,6 +6,15 @@ import { createDesign, type DesignFields } from "@/features/designs";
 import { recordEdit, recordImageChange } from "@/features/history";
 import { HistoryScreen } from "@/features/history/react";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
 
 const INITIAL_METRICS = {
@@ -62,7 +71,7 @@ async function renderHistory(designId: string) {
 }
 
 test("renders a field-edit Event as a card with its sections and timestamp", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, 10);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
   recordEdit(
     database,
@@ -83,7 +92,7 @@ test("renders a field-edit Event as a card with its sections and timestamp", asy
 });
 
 test("renders an image Event as a card with its Images section and summary line", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, 10);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
   // Seed through the module's own writer — the same call the images write path
   // makes inside its transaction — not through the full image-store stack.
@@ -113,7 +122,7 @@ test("renders an image Event as a card with its Images section and summary line"
 });
 
 test("a design with no Events says so plainly", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, 10);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
   await renderHistory(design.id);
 
@@ -121,7 +130,7 @@ test("a design with no Events says so plainly", async () => {
 });
 
 test("the subtitle names every recorded change rather than visits", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, 10);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
   await renderHistory(design.id);
 

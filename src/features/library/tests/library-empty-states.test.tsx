@@ -3,6 +3,15 @@ import { createTempDatabase } from "@/features/database/testing";
 import { changeStatus, createDesign } from "@/features/designs";
 import { renderLibraryScreen } from "./library-screen-fixtures";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 
 let database: ReturnType<typeof createTempDatabase>["database"];
@@ -43,7 +52,7 @@ test("an empty catalog reads The library is empty and keeps the way to add one",
 test("a filter that matches nothing reads No designs match and clears the search", async () => {
   const user = userEvent.setup();
 
-  createDesign(database, { name: "Wool coat" });
+  createStoredDesign(database, { name: "Wool coat" });
 
   await renderLibrary();
   await search(user, "zzz");
@@ -62,7 +71,7 @@ test("a filter that matches nothing reads No designs match and clears the search
 
 test("a catalog of only rejected Designs reads No active designs and Show all statuses reveals them", async () => {
   const user = userEvent.setup();
-  const rejected = createDesign(database, { name: "Rejected coat" }, 1000);
+  const rejected = createStoredDesign(database, { name: "Rejected coat" }, 1000);
 
   changeStatus(
     database,

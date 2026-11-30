@@ -13,6 +13,15 @@ import { createDesign } from "@/features/designs";
 import { forgetDesign, writeImages, type ImageStore } from "@/features/images";
 import { createTempImageStore } from "@/features/images/testing";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;
 let store: ImageStore;
@@ -74,7 +83,7 @@ function storedNotes(designId: string) {
 
 describe("Images forgetting one Design", () => {
   test("deletes the Design's Image rows", async () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
 
     await attach(design.id, sourceFile("sketch.jpg", "sketch bytes"), "sketch", 20);
 
@@ -86,7 +95,7 @@ describe("Images forgetting one Design", () => {
   });
 
   test("deletes an Image's notes with the Image", async () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
     const image = await attach(design.id, sourceFile("sketch.jpg", "sketch bytes"), "sketch", 20);
 
     await writeImages(
@@ -105,10 +114,10 @@ describe("Images forgetting one Design", () => {
   });
 
   test("leaves every other Design's Images and their notes", async () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
     await attach(design.id, sourceFile("sketch.jpg", "sketch bytes"), "sketch", 20);
 
-    const other = createDesign(database, { name: "Linen shirt" }, 30);
+    const other = createStoredDesign(database, { name: "Linen shirt" }, 30);
     const otherImage = await attach(other.id, sourceFile("final.jpg", "final bytes"), "final", 40);
 
     await writeImages(
@@ -126,7 +135,7 @@ describe("Images forgetting one Design", () => {
   });
 
   test("answers each stored file once", async () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
     const image = await attach(design.id, sourceFile("sketch.jpg", "sketch bytes"), "sketch", 20);
 
     // An old catalog may hold two rows for the same bytes; the duplicate rule

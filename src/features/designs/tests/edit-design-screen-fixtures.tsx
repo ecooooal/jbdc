@@ -14,6 +14,15 @@ import { createDesign, writeDesign } from "@/features/designs";
 import { EditDesignScreen } from "@/features/designs/react";
 import { trashDesign } from "@/features/trash";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 /** The sync subscribe the provider uses; a test notifies it after a write. */
 export const live = createSyncSubscribe();
 
@@ -55,7 +64,7 @@ export async function renderEdit(designId: string) {
 
 /** A seeded Design with a name and description. */
 export function newDesign() {
-  return createDesign(database, {
+  return createStoredDesign(database, {
     name: "Silk slip dress",
     description: "Bias cut",
   });

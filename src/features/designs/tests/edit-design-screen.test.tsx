@@ -16,6 +16,15 @@ import {
   setupEditDesignFixtures,
 } from "./edit-design-screen-fixtures";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
 
 setupEditDesignFixtures();
@@ -80,7 +89,7 @@ describe("edit hero", () => {
   });
 
   test("an empty description reads as not recorded and opens in place", async () => {
-    const design = createDesign(database, { name: "Silk slip dress" });
+    const design = createStoredDesign(database, { name: "Silk slip dress" });
 
     await renderEdit(design.id);
 
@@ -93,7 +102,7 @@ describe("edit hero", () => {
   test("the hero shows the Status, Category, and Collection", async () => {
     const category = createCategory(database, { name: "Knitwear" });
     const collection = createCollection(database, { name: "Spring 2027", year: 2027 });
-    const design = createDesign(database, {
+    const design = createStoredDesign(database, {
       name: "Silk slip dress",
       categoryId: category.id,
       collectionId: collection.id,
@@ -115,7 +124,7 @@ describe("edit hero", () => {
 
   test("tapping Category · Collection opens the taxonomy sheet and Close returns to the screen", async () => {
     const category = createCategory(database, { name: "Knitwear" });
-    const design = createDesign(database, {
+    const design = createStoredDesign(database, {
       name: "Silk slip dress",
       categoryId: category.id,
     });

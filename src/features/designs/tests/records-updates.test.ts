@@ -12,6 +12,15 @@ import {
 import { listLibraryDesigns } from "@/features/library";
 import { createCategory, createCollection } from "@/features/taxonomy";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;
 
@@ -44,7 +53,7 @@ describe("design updates", () => {
     const oldCategory = createCategory(database, { name: "Bridal" });
     const category = createCategory(database, { name: "Knitwear" });
     const collection = createCollection(database, { name: "Spring 2027", year: 2027 });
-    const design = createDesign(
+    const design = createStoredDesign(
       database,
       {
         name: "Silk slip",
@@ -93,7 +102,7 @@ describe("design updates", () => {
   test("an identity write rebuilds search text and moves Updated through the write entry point", () => {
     const category = createCategory(database, { name: "Knitwear" });
     const collection = createCollection(database, { name: "Spring 2027", year: 2027 });
-    const design = createDesign(database, { name: "Silk slip", description: "Bias cut" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip", description: "Bias cut" }, 10);
 
     const updated = updateDesign(
       database,
@@ -121,7 +130,7 @@ describe("design updates", () => {
   test("a soft-deleted Category and Collection still resolve into search text on an identity write", () => {
     const category = createCategory(database, { name: "Knitwear" });
     const collection = createCollection(database, { name: "Spring 2027", year: 2027 });
-    const design = createDesign(
+    const design = createStoredDesign(
       database,
       { name: "Silk slip", categoryId: category.id, collectionId: collection.id },
       10,
@@ -145,7 +154,7 @@ describe("design updates", () => {
   });
 
   test("persists every Specification field and rebuilds search text", () => {
-    const design = createDesign(database, { name: "Silk slip" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip" }, 10);
 
     const updated = updateDesign(
       database,
@@ -180,7 +189,7 @@ describe("design updates", () => {
   });
 
   test("persists every Creative direction field and rebuilds search text", () => {
-    const design = createDesign(database, { name: "Sunday Afternoon" }, 10);
+    const design = createStoredDesign(database, { name: "Sunday Afternoon" }, 10);
 
     const updated = updateDesign(
       database,
@@ -215,7 +224,7 @@ describe("design updates", () => {
   });
 
   test("clears a Creative direction field with null or whitespace alone", () => {
-    const design = createDesign(
+    const design = createStoredDesign(
       database,
       { name: "Sunday Afternoon", mood: "Romantic", palette: "Ivory" },
       10,
@@ -229,7 +238,7 @@ describe("design updates", () => {
   });
 
   test("an update leaves Creative direction fields it does not name alone", () => {
-    const design = createDesign(
+    const design = createStoredDesign(
       database,
       { name: "Sunday Afternoon", concept: "Slow summer day", palette: "Ivory" },
       10,
@@ -244,7 +253,7 @@ describe("design updates", () => {
   });
 
   test("clears a Specification field with null or whitespace alone", () => {
-    const design = createDesign(
+    const design = createStoredDesign(
       database,
       { name: "Silk slip", neckline: "Wide boat neck", sizeRange: "UK 8–16" },
       10,
@@ -260,7 +269,7 @@ describe("design updates", () => {
   });
 
   test("an update leaves Specification fields it does not name alone", () => {
-    const design = createDesign(
+    const design = createStoredDesign(
       database,
       { name: "Silk slip", silhouette: "Relaxed A-line", measurements: "Bust 96" },
       10,
@@ -277,7 +286,7 @@ describe("design updates", () => {
   test("clears the description, Category, and Collection", () => {
     const category = createCategory(database, { name: "Knitwear" });
     const collection = createCollection(database, { name: "Resort", year: 2028 });
-    const design = createDesign(
+    const design = createStoredDesign(
       database,
       {
         name: "Silk slip",
@@ -311,7 +320,7 @@ describe("design updates", () => {
   });
 
   test("refuses a blank name and keeps the previous one", () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
 
     expect(writeDesign(database, design.id, { fields: { name: "   " } }, 20)).toEqual({
       kind: "refused",
@@ -326,7 +335,7 @@ describe("design updates", () => {
   });
 
   test("accepts the name limit and refuses one character more", () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
 
     expect(
       updateDesign(database, design.id, { name: "a".repeat(DESIGN_NAME_MAX_LENGTH) }, 20),
@@ -346,7 +355,7 @@ describe("design updates", () => {
   });
 
   test("an update that changes nothing leaves the timestamp alone", () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
 
     expect(updateDesign(database, design.id, { name: " Wool coat " }, 20)).toMatchObject({
       name: "Wool coat",
@@ -355,7 +364,7 @@ describe("design updates", () => {
   });
 
   test("returns null for a design that is unknown or already gone", () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
 
     database.db.update(designs).set({ deletedAt: 15 }).where(eq(designs.id, design.id)).run();
 

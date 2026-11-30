@@ -19,6 +19,15 @@ import {
   TAXONOMY_NAME_MAX_LENGTH,
 } from "../lib/records";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;
 
@@ -137,7 +146,7 @@ describe("renaming a Category", () => {
 
   test("writes no Event for a Design that uses the Category", () => {
     const knitwear = createCategory(database, { name: "Knitwear" });
-    createDesign(database, { name: "Ribbed top", categoryId: knitwear.id });
+    createStoredDesign(database, { name: "Ribbed top", categoryId: knitwear.id });
 
     renameCategory(database, knitwear.id, { name: "Tailoring" });
 

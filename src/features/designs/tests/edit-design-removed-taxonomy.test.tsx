@@ -8,6 +8,15 @@ import {
   setupEditDesignFixtures,
 } from "./edit-design-screen-fixtures";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
 
 setupEditDesignFixtures();
@@ -26,7 +35,7 @@ async function openCategoryPicker() {
 /** A Design filed under a Category that was removed from the picker. */
 function designWithRemovedCategory() {
   const category = createCategory(database, { name: "Knitwear" });
-  const design = createDesign(database, {
+  const design = createStoredDesign(database, {
     name: "Silk slip dress",
     categoryId: category.id,
   });

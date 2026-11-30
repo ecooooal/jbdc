@@ -11,6 +11,15 @@ import {
   storedFiles,
 } from "./write-path-fixtures";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 setupWritePathFixtures();
 
 /** The only opening an attach can answer, raised so a test fails on any other. */
@@ -219,7 +228,7 @@ describe("a partial attach", () => {
 
 test("another Design may attach the same file", async () => {
   const firstDesign = createWoolCoat();
-  const secondDesign = createDesign(database, { name: "Silk slip" }, 500).id;
+  const secondDesign = createStoredDesign(database, { name: "Silk slip" }, 500).id;
   const sourcePath = sourceFile("shared.jpg", "shared bytes");
 
   await firstPick(firstDesign, sourcePath, 1000);

@@ -21,7 +21,7 @@ import {
   newDesignFormReducer,
   rememberedNames,
 } from "../lib/new-design-form-reducer";
-import { DESIGN_NAME_MAX_LENGTH, InvalidDesignNameError } from "../lib/records";
+import { DESIGN_NAME_MAX_LENGTH } from "../lib/records";
 import { taxonomySelection } from "../lib/taxonomy-selection";
 import { ReadError } from "./read-error";
 import { RowPencil } from "./row-pencil";
@@ -64,16 +64,14 @@ export function NewDesignForm() {
   }
 
   function create() {
-    try {
-      createDesign(database, {
-        name: state.name,
-        categoryId: state.categoryId,
-        collectionId: state.collectionId,
-      });
-    } catch (caught) {
-      if (!(caught instanceof InvalidDesignNameError)) throw caught;
+    const result = createDesign(database, {
+      name: state.name,
+      categoryId: state.categoryId,
+      collectionId: state.collectionId,
+    });
 
-      dispatch({ type: "design-creation-refused", message: caught.message });
+    if (result.kind === "refused") {
+      dispatch({ type: "design-creation-refused", message: result.message });
       return;
     }
 

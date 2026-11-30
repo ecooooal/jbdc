@@ -9,6 +9,15 @@ import { createTempDatabase } from "@/features/database/testing";
 import { createDesign, forgetDesign, getDesign, writeDesign } from "@/features/designs";
 import { createMaterial } from "@/features/materials";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;
 
@@ -22,7 +31,7 @@ afterEach(() => {
 
 /** One Design with one Material use, as the Designs write stores them. */
 function designWithUse(name: string, now: number) {
-  const design = createDesign(database, { name }, now);
+  const design = createStoredDesign(database, { name }, now);
   const wool = createMaterial(database, { name: `${name} wool` }, now);
 
   writeDesign(

@@ -16,6 +16,15 @@ import { createCategory, createCollection } from "@/features/taxonomy";
 import { TrashScreen } from "../react";
 import { trashDesign } from "../lib/records";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 jest.mock("expo-router", () => ({
   router: { back: jest.fn(), dismissTo: jest.fn() },
 }));
@@ -79,7 +88,7 @@ function storedFiles(): string[] {
 function trashedDesign(now = 10) {
   const category = createCategory(database, { name: "Knitwear" });
   const collection = createCollection(database, { name: "Spring", year: 2027 });
-  const design = createDesign(
+  const design = createStoredDesign(
     database,
     { name: "Wool coat", categoryId: category.id, collectionId: collection.id },
     now,
@@ -92,7 +101,7 @@ function trashedDesign(now = 10) {
 
 /** One Design in Trash carrying an Image, so a purge has a file to release. */
 async function trashedDesignWithImage() {
-  const design = createDesign(database, { name: "Wool coat" }, 10);
+  const design = createStoredDesign(database, { name: "Wool coat" }, 10);
 
   await writeImages(
     database,

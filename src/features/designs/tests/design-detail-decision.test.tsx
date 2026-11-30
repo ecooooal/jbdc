@@ -5,6 +5,15 @@ import { changeStatus, createDesign, getDesign } from "@/features/designs";
 import { listDesignEvents } from "@/features/history";
 import { database, live, renderDetail, setupDesignDetailFixtures } from "./design-detail-fixtures";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 jest.mock("expo-router", () => ({
   router: { back: jest.fn(), push: jest.fn() },
 }));
@@ -29,7 +38,7 @@ function decisionBlock() {
 }
 
 test("the block shows the latest decision, dated, with its potential improvements", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, DECIDED_AT - 1000);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, DECIDED_AT - 1000);
 
   reject(design.id, "The fabric cost too much", "Try the wool blend");
 
@@ -41,7 +50,7 @@ test("the block shows the latest decision, dated, with its potential improvement
 });
 
 test("a decision with no reason reads Rejected · no reason recorded", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, DECIDED_AT - 1000);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, DECIDED_AT - 1000);
 
   reject(design.id, null);
 
@@ -53,7 +62,7 @@ test("a decision with no reason reads Rejected · no reason recorded", async () 
 });
 
 test("a rejected Design with no decision Event shows the action and no date", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" });
+  const design = createStoredDesign(database, { name: "Silk slip dress" });
 
   database.db.update(designs).set({ status: "rejected" }).where(eq(designs.id, design.id)).run();
 
@@ -65,7 +74,7 @@ test("a rejected Design with no decision Event shows the action and no date", as
 });
 
 test("a revived Design keeps the dated rejection record and loses Add a decision", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, DECIDED_AT - 1000);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, DECIDED_AT - 1000);
 
   reject(design.id, "The fabric cost too much", "Try the wool blend");
   changeStatus(database, design.id, { status: "in_development" }, DECIDED_AT + 1000);
@@ -78,7 +87,7 @@ test("a revived Design keeps the dated rejection record and loses Add a decision
 });
 
 test("a Design that has never been rejected has no decision block", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" });
+  const design = createStoredDesign(database, { name: "Silk slip dress" });
 
   await renderDetail(design.id);
 
@@ -87,7 +96,7 @@ test("a Design that has never been rejected has no decision block", async () => 
 });
 
 test("the decision block sits directly under the identity block, above the gallery", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" });
+  const design = createStoredDesign(database, { name: "Silk slip dress" });
 
   reject(design.id, "The fabric cost too much");
 
@@ -109,7 +118,7 @@ function decisionSheet() {
 }
 
 test("Add a decision opens the decision sheet prefilled from the latest decision", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, DECIDED_AT - 1000);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, DECIDED_AT - 1000);
 
   reject(design.id, "The fabric cost too much", "Try the wool blend");
 
@@ -126,7 +135,7 @@ test("Add a decision opens the decision sheet prefilled from the latest decision
 });
 
 test("a rejected Design with no decision opens an empty decision sheet", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" });
+  const design = createStoredDesign(database, { name: "Silk slip dress" });
 
   database.db.update(designs).set({ status: "rejected" }).where(eq(designs.id, design.id)).run();
 
@@ -140,7 +149,7 @@ test("a rejected Design with no decision opens an empty decision sheet", async (
 });
 
 test("Save decision is disabled while both fields are empty and enables once either has text", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" });
+  const design = createStoredDesign(database, { name: "Silk slip dress" });
 
   database.db.update(designs).set({ status: "rejected" }).where(eq(designs.id, design.id)).run();
 
@@ -168,7 +177,7 @@ test("Save decision is disabled while both fields are empty and enables once eit
 });
 
 test("saving a decision appends one Event with no Status diff and the block follows it", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, DECIDED_AT - 1000);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, DECIDED_AT - 1000);
 
   reject(design.id, "The fabric cost too much", "Try the wool blend");
 
@@ -206,7 +215,7 @@ test("saving a decision appends one Event with no Status diff and the block foll
 });
 
 test("dismissing the decision sheet writes nothing and keeps the block", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, DECIDED_AT - 1000);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, DECIDED_AT - 1000);
 
   reject(design.id, "The fabric cost too much");
 

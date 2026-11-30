@@ -17,6 +17,15 @@ import {
   storedFiles,
 } from "./write-path-fixtures";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 setupWritePathFixtures();
 
 describe("attaching images", () => {
@@ -205,7 +214,7 @@ describe("removing an image", () => {
 
   test("counts references by bytes and extension, so a sibling extension's file survives", async () => {
     const firstDesign = createWoolCoat();
-    const secondDesign = createDesign(database, { name: "Silk slip" }, 500).id;
+    const secondDesign = createStoredDesign(database, { name: "Silk slip" }, 500).id;
     const jpeg = sourceFile("a.jpg", "the same bytes");
     const png = sourceFile("a.png", "the same bytes");
 
@@ -249,7 +258,7 @@ describe("removing an image", () => {
 
   test("keeps a file another design still references", async () => {
     const firstDesign = createWoolCoat();
-    const secondDesign = createDesign(database, { name: "Silk slip" }, 500).id;
+    const secondDesign = createStoredDesign(database, { name: "Silk slip" }, 500).id;
     const sourcePath = sourceFile("shared.jpg", "shared bytes");
 
     await writeImages(
@@ -497,7 +506,7 @@ describe("refused writes", () => {
 
   test("an image is reached only through the design it belongs to", async () => {
     const firstDesign = createWoolCoat();
-    const secondDesign = createDesign(database, { name: "Silk slip" }, 500).id;
+    const secondDesign = createStoredDesign(database, { name: "Silk slip" }, 500).id;
 
     await writeImages(
       database,

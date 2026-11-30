@@ -8,6 +8,15 @@ import { createTempDatabase } from "@/features/database/testing";
 import { changeStatus, createDesign } from "@/features/designs";
 import { forgetDesign, listDesignEvents } from "@/features/history";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;
 
@@ -21,7 +30,7 @@ afterEach(() => {
 
 /** One Design with two recorded Events, as Status moves append them. */
 function designWithEvents(name: string, now: number) {
-  const design = createDesign(database, { name }, now);
+  const design = createStoredDesign(database, { name }, now);
 
   changeStatus(database, design.id, { status: "in_development" }, now + 1);
   changeStatus(database, design.id, { status: "approved" }, now + 2);

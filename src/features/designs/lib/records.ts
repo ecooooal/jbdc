@@ -36,6 +36,13 @@ export type DesignFields = Pick<Design, DesignEditableField>;
 export type CreateDesignInput = { name: string } & Partial<Omit<DesignFields, "name">>;
 
 /**
+ * The one answer a create gives: the row it stored, or the name rule that
+ * refused it. It never throws.
+ */
+export type CreateDesignResult =
+  { kind: "stored"; design: Design } | { kind: "refused"; field: "name"; message: string };
+
+/**
  * The fields one write changes: an absent field is left alone, while an
  * explicit null clears an optional one. A Specifications field clears just like
  * description. Status is never editable.
@@ -145,13 +152,6 @@ function nameProblemMessage(problem: "empty" | "too_long"): string {
     : `A design name can be at most ${DESIGN_NAME_MAX_LENGTH} characters.`;
 }
 
-export class InvalidDesignNameError extends Error {
-  constructor(readonly reason: "empty" | "too_long") {
-    super(nameProblemMessage(reason));
-    this.name = "InvalidDesignNameError";
-  }
-}
-
 /** The one sentence a refused colour carries. */
 const EMPTY_COLOUR_MESSAGE = "A material use needs a colour.";
 
@@ -179,15 +179,6 @@ function optionalTextValues<Field extends DesignSectionField>(
   }
 
   return values;
-}
-
-function normalizeName(raw: string): string {
-  const name = raw.trim();
-  const problem = designNameProblem(name);
-
-  if (problem) throw new InvalidDesignNameError(problem);
-
-  return name;
 }
 
 /**
@@ -296,17 +287,24 @@ function storedColour(raw: string): string | null {
 }
 
 /**
- * Writes one Design and returns it. A name is the only required input; a blank,
- * whitespace-only, or over-long name throws before anything is written. The
- * Category and Collection are optional and arrive as the ids the pickers chose;
- * the Specification and Creative direction fields are optional text.
+ * Writes one Design and answers what it did. A name is the only required input;
+ * a blank, whitespace-only, or over-long name is refused before anything is
+ * written. The Category and Collection are optional and arrive as the ids the
+ * pickers chose; the Specification and Creative direction fields are optional
+ * text.
  */
 export function createDesign(
   database: Database,
   input: CreateDesignInput,
   now: number = Date.now(),
-): Design {
-  const name = normalizeName(input.name);
+): CreateDesignResult {
+  const name = input.name.trim();
+  const problem = designNameProblem(name);
+
+  if (problem) {
+    return { kind: "refused", field: "name", message: nameProblemMessage(problem) };
+  }
+
   const description = normalizeOptionalText(input.description);
   const categoryId = input.categoryId ?? null;
   const collectionId = input.collectionId ?? null;
@@ -333,7 +331,7 @@ export function createDesign(
     })
     .run();
 
-  return design;
+  return { kind: "stored", design };
 }
 
 /**

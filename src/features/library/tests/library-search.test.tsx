@@ -3,6 +3,15 @@ import { createTempDatabase } from "@/features/database/testing";
 import { createDesign } from "@/features/designs";
 import { renderLibraryScreen } from "./library-screen-fixtures";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 
 let database: ReturnType<typeof createTempDatabase>["database"];
@@ -23,8 +32,8 @@ async function renderLibrary() {
 
 /** Two designs, one of which the query "crepe" matches. */
 function seedSearchableDesigns() {
-  createDesign(database, { name: "Crepe slip" }, 2000);
-  createDesign(database, { name: "Wool coat" }, 1000);
+  createStoredDesign(database, { name: "Crepe slip" }, 2000);
+  createStoredDesign(database, { name: "Wool coat" }, 1000);
 }
 
 /** The search sheet's body, once Search has opened it. */

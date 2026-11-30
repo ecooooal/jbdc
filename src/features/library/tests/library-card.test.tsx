@@ -14,6 +14,15 @@ import type { LibraryDesign } from "../lib/query";
 import { LibraryCard } from "../components/library-card";
 import type { PressHighlightHandlers } from "../components/press-highlight";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 /** A card no finger is on, whose tap the test does not read. */
 const IDLE_PRESS: PressHighlightHandlers = {
   pressed: false,
@@ -70,7 +79,7 @@ async function renderCard(design: LibraryDesign) {
 }
 
 test("the card renders the Cover from the store", async () => {
-  const designId = createDesign(database, { name: "Wool coat" }, 500).id;
+  const designId = createStoredDesign(database, { name: "Wool coat" }, 500).id;
 
   await attach(designId, "sketch", "sketch bytes", 1000);
   await attach(designId, "final", "final bytes", 2000);
@@ -87,7 +96,7 @@ test("the card renders the Cover from the store", async () => {
 });
 
 test("an image-less design keeps the plate in place of a Cover", async () => {
-  createDesign(database, { name: "Early concept" }, 500);
+  createStoredDesign(database, { name: "Early concept" }, 500);
 
   const design = libraryDesign("Early concept");
 
@@ -101,7 +110,7 @@ test("an image-less design keeps the plate in place of a Cover", async () => {
 });
 
 test("the tile names the Design in the card body, not twice in the plate", async () => {
-  createDesign(database, { name: "Early concept" }, 500);
+  createStoredDesign(database, { name: "Early concept" }, 500);
 
   const design = libraryDesign("Early concept");
 
@@ -116,7 +125,7 @@ test("the tile leaves taxonomy to the single view", async () => {
   const category = createCategory(database, { name: "Knitwear" }, 1);
   const collection = createCollection(database, { name: "Summer", year: 2026 }, 2);
 
-  createDesign(
+  createStoredDesign(
     database,
     { name: "Wool coat", categoryId: category.id, collectionId: collection.id },
     500,
@@ -130,7 +139,7 @@ test("the tile leaves taxonomy to the single view", async () => {
 });
 
 test("the tile keeps Status in its pill", async () => {
-  createDesign(database, { name: "Early concept" }, 500);
+  createStoredDesign(database, { name: "Early concept" }, 500);
 
   await renderCard(libraryDesign("Early concept"));
 
@@ -138,7 +147,7 @@ test("the tile keeps Status in its pill", async () => {
 });
 
 test("a rejected Design wears the standard card's Rejected pill and no reason", async () => {
-  const design = createDesign(database, { name: "Rejected coat" }, 500);
+  const design = createStoredDesign(database, { name: "Rejected coat" }, 500);
 
   changeStatus(
     database,

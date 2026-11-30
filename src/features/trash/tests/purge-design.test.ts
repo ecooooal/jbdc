@@ -10,6 +10,15 @@ import { createTempImageStore } from "@/features/images/testing";
 import { createMaterial } from "@/features/materials";
 import { purgeDesign, trashDesign } from "../lib/records";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;
 let store: ImageStore;
@@ -48,7 +57,7 @@ function storedFiles(): string[] {
  * Events, one Image, and one note on that Image. It is in Trash when returned.
  */
 async function trashedDesignWithRecords(name = "Wool coat", now = 10) {
-  const design = createDesign(database, { name }, now);
+  const design = createStoredDesign(database, { name }, now);
   const wool = createMaterial(database, { name: "Wool" });
 
   writeDesign(
@@ -127,7 +136,7 @@ describe("purging a trashed Design", () => {
 
   test("keeps an image file another Design references", async () => {
     const design = await trashedDesignWithRecords();
-    const other = createDesign(database, { name: "Linen shirt" }, 200);
+    const other = createStoredDesign(database, { name: "Linen shirt" }, 200);
 
     await writeImages(
       database,
@@ -154,7 +163,7 @@ describe("purging a trashed Design", () => {
   });
 
   test("refuses a Design outside Trash", async () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
 
     await writeImages(
       database,
@@ -181,7 +190,7 @@ describe("purging a trashed Design", () => {
 
   test("writes no Event", async () => {
     const design = await trashedDesignWithRecords();
-    const survivor = createDesign(database, { name: "Linen shirt" }, 200);
+    const survivor = createStoredDesign(database, { name: "Linen shirt" }, 200);
 
     changeStatus(database, survivor.id, { status: "approved" }, 210);
 

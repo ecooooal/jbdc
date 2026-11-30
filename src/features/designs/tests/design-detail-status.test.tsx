@@ -4,6 +4,15 @@ import { changeStatus, createDesign, getDesign } from "@/features/designs";
 import { listDesignEvents } from "@/features/history";
 import { database, renderDetail, setupDesignDetailFixtures } from "./design-detail-fixtures";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 jest.mock("expo-router", () => ({
   router: { back: jest.fn(), push: jest.fn() },
 }));
@@ -35,7 +44,7 @@ async function openStatusSheet() {
 }
 
 test("Change status opens the status sheet with five rows", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" });
+  const design = createStoredDesign(database, { name: "Silk slip dress" });
 
   await renderDetail(design.id);
   await openStatusSheet();
@@ -56,7 +65,7 @@ test("Change status opens the status sheet with five rows", async () => {
 });
 
 test("the status sheet never offers Archived", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" });
+  const design = createStoredDesign(database, { name: "Silk slip dress" });
 
   await renderDetail(design.id);
   await openStatusSheet();
@@ -66,7 +75,7 @@ test("the status sheet never offers Archived", async () => {
 });
 
 test("the status sheet checks the Design's current Status", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, 10);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
   changeStatus(database, design.id, { status: "approved" }, 20);
 
@@ -82,7 +91,7 @@ test("the status sheet checks the Design's current Status", async () => {
 });
 
 test("pressing a non-rejected Status writes and closes the sheet", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, 10);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
   await renderDetail(design.id);
   await openStatusSheet();
@@ -99,7 +108,7 @@ test("pressing a non-rejected Status writes and closes the sheet", async () => {
 });
 
 test("pressing the checked Status closes without a write", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, 10);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
   await renderDetail(design.id);
   await openStatusSheet();
@@ -111,7 +120,7 @@ test("pressing the checked Status closes without a write", async () => {
 });
 
 test("pressing Rejected expands empty Reason and Potential improvements fields", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" });
+  const design = createStoredDesign(database, { name: "Silk slip dress" });
 
   await renderDetail(design.id);
   await openStatusSheet();
@@ -124,7 +133,7 @@ test("pressing Rejected expands empty Reason and Potential improvements fields",
 });
 
 test("expanding Rejected keeps all five Status rows and the current check", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, 10);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
   changeStatus(database, design.id, { status: "approved" }, 20);
 
@@ -146,7 +155,7 @@ test("expanding Rejected keeps all five Status rows and the current check", asyn
 });
 
 test("dismissing the expanded rejection writes nothing", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" });
+  const design = createStoredDesign(database, { name: "Silk slip dress" });
 
   await renderDetail(design.id);
   await openStatusSheet();
@@ -163,7 +172,7 @@ test("dismissing the expanded rejection writes nothing", async () => {
 });
 
 test("Reject design writes one decision carrying the why and closes", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, 10);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
   await renderDetail(design.id);
   await openStatusSheet();
@@ -191,7 +200,7 @@ test("Reject design writes one decision carrying the why and closes", async () =
 });
 
 test("a blank rejection writes one decision with no reason", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, 10);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
   await renderDetail(design.id);
   await openStatusSheet();

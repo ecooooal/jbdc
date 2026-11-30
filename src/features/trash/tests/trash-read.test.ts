@@ -6,6 +6,15 @@ import { createDesign } from "@/features/designs";
 import { createCategory, createCollection, deleteCategory } from "@/features/taxonomy";
 import { listTrashedDesigns, trashDesign, trashedDesignsRead } from "../lib/records";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;
 
@@ -19,7 +28,7 @@ afterEach(() => {
 
 /** One Design moved to Trash at a known time. */
 function trashed(name: string, deletedAt: number, now = 10) {
-  const design = createDesign(database, { name }, now);
+  const design = createStoredDesign(database, { name }, now);
 
   trashDesign(database, design.id, deletedAt);
 
@@ -28,7 +37,7 @@ function trashed(name: string, deletedAt: number, now = 10) {
 
 describe("the Trash read", () => {
   test("returns only trashed Designs", () => {
-    const live = createDesign(database, { name: "Wool coat" }, 10);
+    const live = createStoredDesign(database, { name: "Wool coat" }, 10);
     const removed = trashed("Linen shirt", 20);
 
     expect(listTrashedDesigns(database).map((row) => row.id)).toEqual([removed.id]);
@@ -49,7 +58,7 @@ describe("the Trash read", () => {
 
   test("carries the Category name", () => {
     const category = createCategory(database, { name: "Knitwear" });
-    const design = createDesign(database, { name: "Wool coat", categoryId: category.id }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat", categoryId: category.id }, 10);
 
     trashDesign(database, design.id, 20);
 
@@ -66,7 +75,11 @@ describe("the Trash read", () => {
 
   test("carries the Collection label", () => {
     const collection = createCollection(database, { name: "Spring", year: 2027 });
-    const design = createDesign(database, { name: "Wool coat", collectionId: collection.id }, 10);
+    const design = createStoredDesign(
+      database,
+      { name: "Wool coat", collectionId: collection.id },
+      10,
+    );
 
     trashDesign(database, design.id, 20);
 
@@ -75,7 +88,7 @@ describe("the Trash read", () => {
 
   test("keeps resolving a removed Category's name", () => {
     const category = createCategory(database, { name: "Knitwear" });
-    const design = createDesign(database, { name: "Wool coat", categoryId: category.id }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat", categoryId: category.id }, 10);
 
     deleteCategory(database, category.id, 15);
     trashDesign(database, design.id, 20);
@@ -84,7 +97,7 @@ describe("the Trash read", () => {
   });
 
   test("is empty when no Design is in Trash", () => {
-    createDesign(database, { name: "Wool coat" }, 10);
+    createStoredDesign(database, { name: "Wool coat" }, 10);
 
     expect(listTrashedDesigns(database)).toEqual([]);
   });
@@ -93,7 +106,7 @@ describe("the Trash read", () => {
 describe("the Trash live read", () => {
   test("re-runs on designs", async () => {
     await expectLiveReadReruns(trashedDesignsRead, designs, database, (db) => {
-      const design = createDesign(db, { name: "Wool coat" }, 10);
+      const design = createStoredDesign(db, { name: "Wool coat" }, 10);
 
       trashDesign(db, design.id, 20);
     });

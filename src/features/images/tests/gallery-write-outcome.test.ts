@@ -17,6 +17,15 @@ import type {
   ImageRemoveNoteResult,
 } from "../lib/records";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 const NOW = 1_700_000_000_000;
 const NOTE_TEXT = "The collar sits high.";
 /** An id that is no row, so the write path answers the row-missing ending. */
@@ -59,7 +68,7 @@ beforeEach(async () => {
   ({ database, dispose } = createTempDatabase());
   sourceDirectory = mkdtempSync(join(tmpdir(), "jbdc-outcome-sources-"));
   ({ store, dispose: disposeStore } = createTempImageStore());
-  designId = createDesign(database, { name: "Silk slip" }, NOW).id;
+  designId = createStoredDesign(database, { name: "Silk slip" }, NOW).id;
 
   const attached = await writeImages(
     database,

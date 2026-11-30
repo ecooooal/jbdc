@@ -9,6 +9,15 @@ import { renameTaxonomyEntry, type RenameEntry } from "@/features/taxonomy";
 import { TaxonomyScreen } from "@/features/taxonomy/react";
 import { createCategory, createCollection, listCategories, listCollections } from "../lib/records";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
 
 const INITIAL_METRICS = {
@@ -65,8 +74,12 @@ function row(kind: "category" | "collection", id: string) {
 test("each section's rows carry the number of Designs that use them", async () => {
   const knitwear = createCategory(database, { name: "Knitwear" });
   const spring = createCollection(database, { name: "Spring", year: 2027 });
-  createDesign(database, { name: "Ribbed top", categoryId: knitwear.id, collectionId: spring.id });
-  createDesign(database, { name: "Wool dress", categoryId: knitwear.id });
+  createStoredDesign(database, {
+    name: "Ribbed top",
+    categoryId: knitwear.id,
+    collectionId: spring.id,
+  });
+  createStoredDesign(database, { name: "Wool dress", categoryId: knitwear.id });
 
   await renderList();
 
@@ -137,8 +150,8 @@ test("a refused new collection names its label and keeps the draft", async () =>
 
 test("the delete confirmation names how many Designs use the entry", async () => {
   const knitwear = createCategory(database, { name: "Knitwear" });
-  createDesign(database, { name: "Ribbed top", categoryId: knitwear.id });
-  createDesign(database, { name: "Wool dress", categoryId: knitwear.id });
+  createStoredDesign(database, { name: "Ribbed top", categoryId: knitwear.id });
+  createStoredDesign(database, { name: "Wool dress", categoryId: knitwear.id });
   const user = userEvent.setup();
 
   await renderList();
@@ -219,7 +232,7 @@ test("saving a renamed Category updates the row", async () => {
 
 test("saving a renamed Category rebuilds its Designs' search text", async () => {
   const knitwear = createCategory(database, { name: "Knitwear" });
-  const design = createDesign(database, { name: "Silk slip dress", categoryId: knitwear.id });
+  const design = createStoredDesign(database, { name: "Silk slip dress", categoryId: knitwear.id });
   const user = userEvent.setup();
 
   await renderList();

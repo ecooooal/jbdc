@@ -10,6 +10,15 @@ import type { ImageStore } from "../lib/image-store";
 import { createTempImageStore } from "@/features/images/testing";
 import { designImagesRead, listDesignImageNotes, listDesignImages } from "../lib/records";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;
 let sourceDirectory: string;
@@ -38,7 +47,7 @@ function sourceFile(name: string, contents: string): string {
 
 describe("the Design images live read", () => {
   test("keeps its declared default and matches the direct read", () => {
-    const design = createDesign(database, { name: "Wool coat" });
+    const design = createStoredDesign(database, { name: "Wool coat" });
     const declaration = designImagesRead(design.id);
 
     expect(declaration.empty).toEqual({ images: [], imageNotes: [] });
@@ -49,7 +58,7 @@ describe("the Design images live read", () => {
   });
 
   test("re-runs when the images table changes", async () => {
-    const design = createDesign(database, { name: "Wool coat" });
+    const design = createStoredDesign(database, { name: "Wool coat" });
 
     await expectLiveReadReruns(designImagesRead(design.id), images, database, async (db) => {
       await writeImages(
@@ -66,7 +75,7 @@ describe("the Design images live read", () => {
   });
 
   test("re-runs when an image note is added, so the notes follow", async () => {
-    const design = createDesign(database, { name: "Wool coat" });
+    const design = createStoredDesign(database, { name: "Wool coat" });
 
     await writeImages(
       database,

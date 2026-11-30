@@ -18,6 +18,15 @@ import { listLibraryDesigns } from "@/features/library";
 import { createMaterial } from "@/features/materials";
 import { trashDesign } from "../lib/records";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;
 let sourceDirectory: string;
@@ -49,7 +58,7 @@ function sourceFile(): string {
  * History Event, and an Image. The Image write is last, so `updatedAt` is 40.
  */
 async function designWithRecords() {
-  const design = createDesign(database, { name: "Wool coat" }, 10);
+  const design = createStoredDesign(database, { name: "Wool coat" }, 10);
   const wool = createMaterial(database, { name: "Wool" });
 
   writeDesign(
@@ -92,7 +101,7 @@ describe("moving a Design to Trash", () => {
 
   test("leaves the Design out of the Library read", async () => {
     const design = await designWithRecords();
-    const kept = createDesign(database, { name: "Linen shirt" }, 60);
+    const kept = createStoredDesign(database, { name: "Linen shirt" }, 60);
 
     trashDesign(database, design.id, 50);
 
@@ -161,7 +170,7 @@ describe("moving a Design to Trash", () => {
   });
 
   test("answers null for an unknown or already trashed Design", async () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
 
     expect(trashDesign(database, "design-gone", 50)).toBeNull();
 

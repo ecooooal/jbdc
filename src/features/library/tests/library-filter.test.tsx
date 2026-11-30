@@ -6,6 +6,15 @@ import { createMaterial } from "@/features/materials";
 import { createCollection } from "@/features/taxonomy";
 import { renderLibraryScreen } from "./library-screen-fixtures";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 
 // The native dropdown's portal waits for a trigger measurement Jest never
@@ -58,8 +67,8 @@ function seedFilterableDesigns() {
   const spring = createCollection(database, { name: "Spring" }, 1);
   const autumn = createCollection(database, { name: "Autumn" }, 2);
 
-  createDesign(database, { name: "Spring dress", collectionId: spring.id }, 2000);
-  createDesign(database, { name: "Autumn coat", collectionId: autumn.id }, 1000);
+  createStoredDesign(database, { name: "Spring dress", collectionId: spring.id }, 2000);
+  createStoredDesign(database, { name: "Autumn coat", collectionId: autumn.id }, 1000);
 
   return { spring, autumn };
 }
@@ -145,7 +154,7 @@ test("several Collections count the facet pill and its X resets the facet", asyn
 test("a facet with nothing to offer reads one quiet line", async () => {
   const user = userEvent.setup();
 
-  createDesign(database, { name: "Only design" }, 1000);
+  createStoredDesign(database, { name: "Only design" }, 1000);
 
   await renderLibrary();
   await openFilters(user);
@@ -157,7 +166,7 @@ test("a facet with nothing to offer reads one quiet line", async () => {
 test("Clear filters waits, disabled, until a facet leaves its default", async () => {
   const user = userEvent.setup();
 
-  createDesign(database, { name: "Only design" }, 1000);
+  createStoredDesign(database, { name: "Only design" }, 1000);
 
   await renderLibrary();
   await openFilters(user);
@@ -179,8 +188,8 @@ test("Clear filters waits, disabled, until a facet leaves its default", async ()
 test("Clear filters returns the Status facet to the default four", async () => {
   const user = userEvent.setup();
 
-  createDesign(database, { name: "Active dress" }, 2000);
-  const rejected = createDesign(database, { name: "Rejected coat" }, 1000);
+  createStoredDesign(database, { name: "Active dress" }, 2000);
+  const rejected = createStoredDesign(database, { name: "Rejected coat" }, 1000);
 
   changeStatus(
     database,
@@ -213,9 +222,9 @@ test("the single view pages the filtered result and its counter tells the truth"
   const spring = createCollection(database, { name: "Spring" }, 1);
 
   createCollection(database, { name: "Autumn" }, 2);
-  createDesign(database, { name: "Spring skirt", collectionId: spring.id }, 2000);
-  createDesign(database, { name: "Spring dress", collectionId: spring.id }, 1500);
-  createDesign(database, { name: "Autumn coat" }, 1000);
+  createStoredDesign(database, { name: "Spring skirt", collectionId: spring.id }, 2000);
+  createStoredDesign(database, { name: "Spring dress", collectionId: spring.id }, 1500);
+  createStoredDesign(database, { name: "Autumn coat" }, 1000);
 
   await renderLibrary();
   await openFilters(user);

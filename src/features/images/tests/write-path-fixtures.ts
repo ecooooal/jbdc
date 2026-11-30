@@ -14,6 +14,15 @@ import { createDesign } from "@/features/designs";
 import { createTempImageStore } from "@/features/images/testing";
 import type { ImageStore } from "../lib/image-store";
 
+/** Runs a seed create and returns its Design; a refusal fails the test. */
+function createStoredDesign(...args: Parameters<typeof createDesign>) {
+  const result = createDesign(...args);
+
+  if (result.kind !== "stored") throw new Error(result.message);
+
+  return result.design;
+}
+
 /** The database this test's writes run against. */
 export let database: ReturnType<typeof createTempDatabase>["database"];
 /** The store this test's writes copy into. */
@@ -73,7 +82,7 @@ export function storeThatCannotRelease(): ImageStore {
 
 /** A Design the write path attaches images to. */
 export function createWoolCoat(now = 500): string {
-  return createDesign(database, { name: "Wool coat" }, now).id;
+  return createStoredDesign(database, { name: "Wool coat" }, now).id;
 }
 
 /** The names of the files the store holds. */
