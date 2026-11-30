@@ -2,14 +2,9 @@ import {
   clearInlineRefusal,
   createInitialInlineCreationState,
   inlineCreationReducer,
-  inlineCreationResult,
   type InlineCreationEvent,
   type InlineCreationState,
 } from "../lib/inline-creation-reducer";
-
-class NameRefusal extends Error {}
-class YearRefusal extends Error {}
-class Bug extends Error {}
 
 function send(state: InlineCreationState, ...facts: InlineCreationEvent[]): InlineCreationState {
   return facts.reduce(inlineCreationReducer, state);
@@ -80,34 +75,5 @@ describe("inline creation slice", () => {
     );
 
     expect(created).toEqual({ open: false, name: "", error: null });
-  });
-
-  test("the create adapter reports the id a create stored", () => {
-    expect(inlineCreationResult(() => ({ id: "material-silk" }), NameRefusal)).toEqual({
-      type: "created",
-      id: "material-silk",
-    });
-  });
-
-  test("the create adapter reports a refusal message and rethrows other errors", () => {
-    const refused = inlineCreationResult<{ id: string }>(
-      () => {
-        throw new YearRefusal("A collection year must be a whole number.");
-      },
-      NameRefusal,
-      YearRefusal,
-    );
-
-    expect(refused).toEqual({
-      type: "refused",
-      message: "A collection year must be a whole number.",
-    });
-
-    const bug = new Bug("not a refusal");
-    expect(() =>
-      inlineCreationResult(() => {
-        throw bug;
-      }, NameRefusal),
-    ).toThrow(bug);
   });
 });

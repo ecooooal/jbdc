@@ -21,29 +21,6 @@ export function createInitialInlineCreationState(): InlineCreationState {
   return { open: false, name: "", error: null };
 }
 
-/** The error a create's own rule throws; any other error is a bug, not an answer. */
-type Refusal = abstract new (...args: never[]) => Error;
-
-/**
- * The one create adapter. A caller supplies how to create and which errors are
- * refusals; the adapter turns the answer into the fact the reducer handles. Any
- * other error is rethrown, so a bug is never shown as a refusal.
- */
-export function inlineCreationResult<Created extends { id: string }>(
-  create: () => Created,
-  ...refusals: Refusal[]
-): InlineCreationEvent {
-  try {
-    return { type: "created", id: create().id };
-  } catch (caught) {
-    if (refusals.some((refusal) => caught instanceof refusal)) {
-      return { type: "refused", message: (caught as Error).message };
-    }
-
-    throw caught;
-  }
-}
-
 /**
  * Clear a recorded refusal without disturbing what the owner typed or whether
  * the panel is open. A caller editing another field of the same panel uses

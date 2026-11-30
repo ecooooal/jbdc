@@ -144,6 +144,22 @@ describe("the New material sheet", () => {
     ]);
   });
 
+  test("a refused name keeps the sheet open with the write's sentence and the draft", async () => {
+    const design = newDesign();
+
+    createStoredMaterial(database, { name: "Wool" });
+
+    await renderEdit(design.id);
+    await openAddSheet();
+    await userEvent.press(addSheet().getByRole("button", { name: "New material" }));
+    await userEvent.type(newMaterialSheet().getByLabelText("New material name"), "Wool");
+    await userEvent.press(newMaterialSheet().getByRole("button", { name: "Add to list" }));
+
+    expect(screen.getByTestId("new-material-sheet")).toBeTruthy();
+    expect(newMaterialSheet().getByText("That material is already in the list.")).toBeTruthy();
+    expect(newMaterialSheet().getByLabelText("New material name")).toHaveDisplayValue("Wool");
+  });
+
   test("Cancel returns to Add material with its choices intact", async () => {
     const design = newDesign();
 
