@@ -6,7 +6,8 @@
 import { eq } from "drizzle-orm";
 import { designMaterials, designs } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
-import { createDesign, forgetDesign, getDesign, writeDesign } from "@/features/designs";
+import { forgetDesign, getDesign, writeDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { createMaterial } from "@/features/materials";
 
 let database: ReturnType<typeof createTempDatabase>["database"];
@@ -22,7 +23,7 @@ afterEach(() => {
 
 /** One Design with one Material use, as the Designs write stores them. */
 function designWithUse(name: string, now: number) {
-  const design = createDesign(database, { name }, now);
+  const design = createStoredDesign(database, { name }, now);
   const wool = createMaterial(database, { name: `${name} wool` }, now);
 
   writeDesign(

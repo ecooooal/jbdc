@@ -10,7 +10,8 @@ import { appendDesignEvent } from "@/features/database/events";
 import { createTempDatabase } from "@/features/database/testing";
 import { expectLiveReadReruns } from "@/features/database/testing-live";
 import type { DesignFields, MaterialUse } from "@/features/designs";
-import { createDesign, writeDesign } from "@/features/designs";
+import { writeDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { listDesignEvents, recordEdit, recordImageChange } from "@/features/history";
 import { designEventCard } from "../lib/cards";
 import { designHistoryRead, materialUseLines } from "../lib/events";
@@ -100,7 +101,7 @@ describe("the History live read", () => {
   });
 
   test("re-runs when any table it reads changes", async () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
     const declaration = designHistoryRead(design.id);
     const writes = new Map<LiveReadTable, (db: Database) => void>([
       [
@@ -123,7 +124,7 @@ describe("the History live read", () => {
   });
 
   test("a past card reads a renamed Category's new name from the name read", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
     const knitwear = createCategory(database, { name: "Knitwear" }, 15);
     const event = recordEdit(
       database,
@@ -153,7 +154,7 @@ describe("the History live read", () => {
   });
 
   test("keeps the names of a Category and a Collection soft-deleted after an edit", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
     const dress = createCategory(database, { name: "Knitwear" }, 15);
     const spring = createCollection(database, { name: "Spring", year: 2027 }, 15);
 
@@ -217,7 +218,7 @@ describe("recordEdit", () => {
   });
 
   test("an edit visit appends one event whose diff reads as an object", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
     const event = recordEdit(
       database,
@@ -244,7 +245,7 @@ describe("recordEdit", () => {
   });
 
   test("one visit that changes fields and Material uses writes one Event carrying both", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
     const silk = createMaterial(database, { name: "Silk crêpe" });
     const ivory = addMaterialUse(
       database,
@@ -278,7 +279,7 @@ describe("recordEdit", () => {
   });
 
   test("a visit that only adds a Material use still writes one event", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
     const wool = createMaterial(database, { name: "Wool" });
     const materialUse = addMaterialUse(
       database,
@@ -312,7 +313,7 @@ describe("recordEdit", () => {
   });
 
   test("an Event written before the materials key still reads its Material use", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
     appendDesignEvent(database, {
       id: "event-old",
@@ -334,7 +335,7 @@ describe("recordEdit", () => {
   });
 
   test("a visit that changed nothing writes no event", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
     expect(
       recordEdit(database, design.id, { before: BEFORE, after: { ...BEFORE } }, 20),
@@ -343,7 +344,7 @@ describe("recordEdit", () => {
   });
 
   test("an unchanged Material uses pair writes no event either", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
     expect(
       recordEdit(
@@ -361,7 +362,7 @@ describe("recordEdit", () => {
   });
 
   test("two visits are two events, both kept as written", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
     const renamed = { ...BEFORE, name: "Silk slip" };
 
     recordEdit(database, design.id, { before: BEFORE, after: renamed }, 20);
@@ -379,7 +380,7 @@ describe("recordEdit", () => {
   });
 
   test("reads newest first", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
     const renamed = { ...BEFORE, name: "Silk slip" };
 
     recordEdit(database, design.id, { before: BEFORE, after: renamed }, 20);
@@ -394,7 +395,7 @@ describe("recordEdit", () => {
   });
 
   test("two events in the same millisecond read in the order they were written", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
     const renamed = { ...BEFORE, name: "Silk slip" };
 
     recordEdit(database, design.id, { before: BEFORE, after: renamed }, 20);
@@ -412,8 +413,8 @@ describe("recordEdit", () => {
   });
 
   test("events of one design are kept apart from another design", () => {
-    const first = createDesign(database, { name: "Silk slip dress" }, 10);
-    const second = createDesign(database, { name: "Wool coat" }, 10);
+    const first = createStoredDesign(database, { name: "Silk slip dress" }, 10);
+    const second = createStoredDesign(database, { name: "Wool coat" }, 10);
 
     recordEdit(database, first.id, { before: BEFORE, after: { ...BEFORE, name: "Silk slip" } }, 20);
 
@@ -434,7 +435,7 @@ describe("recordImageChange", () => {
   });
 
   test("keeps its own record of each whole image row it is handed", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
     const image = {
       id: "image-1",
       designId: design.id,

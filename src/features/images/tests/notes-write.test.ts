@@ -2,7 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createTempDatabase } from "@/features/database/testing";
-import { createDesign, getDesign } from "@/features/designs";
+import { getDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { writeImages } from "@/features/images";
 import type { ImageStore } from "../lib/image-store";
 import { createTempImageStore } from "@/features/images/testing";
@@ -44,7 +45,7 @@ function sourceFile(name: string, contents: string): string {
 }
 
 function createWoolCoat(now = 500): string {
-  return createDesign(database, { name: "Wool coat" }, now).id;
+  return createStoredDesign(database, { name: "Wool coat" }, now).id;
 }
 
 /** One Design with one attached image, and that image's id. */
@@ -296,7 +297,7 @@ describe("notes dying with their image", () => {
 describe("notes reached only through their Design", () => {
   test("a note cannot be added to another Design's image", async () => {
     const { imageId } = await designWithImage();
-    const otherDesign = createDesign(database, { name: "Silk slip" }, 500).id;
+    const otherDesign = createStoredDesign(database, { name: "Silk slip" }, 500).id;
 
     expect(
       await writeImages(
@@ -311,7 +312,7 @@ describe("notes reached only through their Design", () => {
 
   test("a note cannot be removed through another Design", async () => {
     const { designId, imageId } = await designWithImage();
-    const otherDesign = createDesign(database, { name: "Silk slip" }, 500).id;
+    const otherDesign = createStoredDesign(database, { name: "Silk slip" }, 500).id;
     const stored = await writeImages(
       database,
       store,

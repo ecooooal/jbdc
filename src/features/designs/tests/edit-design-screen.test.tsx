@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, userEvent } from "@testing-library/react-native";
 import { AppState } from "react-native";
-import { createDesign, getDesign } from "@/features/designs";
+import { getDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { listDesignEvents } from "@/features/history";
 import { createMaterial } from "@/features/materials";
 import { createCategory, createCollection } from "@/features/taxonomy";
@@ -80,7 +81,7 @@ describe("edit hero", () => {
   });
 
   test("an empty description reads as not recorded and opens in place", async () => {
-    const design = createDesign(database, { name: "Silk slip dress" });
+    const design = createStoredDesign(database, { name: "Silk slip dress" });
 
     await renderEdit(design.id);
 
@@ -93,7 +94,7 @@ describe("edit hero", () => {
   test("the hero shows the Status, Category, and Collection", async () => {
     const category = createCategory(database, { name: "Knitwear" });
     const collection = createCollection(database, { name: "Spring 2027", year: 2027 });
-    const design = createDesign(database, {
+    const design = createStoredDesign(database, {
       name: "Silk slip dress",
       categoryId: category.id,
       collectionId: collection.id,
@@ -115,7 +116,7 @@ describe("edit hero", () => {
 
   test("tapping Category · Collection opens the taxonomy sheet and Close returns to the screen", async () => {
     const category = createCategory(database, { name: "Knitwear" });
-    const design = createDesign(database, {
+    const design = createStoredDesign(database, {
       name: "Silk slip dress",
       categoryId: category.id,
     });

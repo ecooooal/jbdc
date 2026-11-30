@@ -1,4 +1,5 @@
-import { createDesign, getDesign } from "@/features/designs";
+import { getDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { listDesignEvents } from "@/features/history";
 import { writeImages } from "@/features/images";
 import { listDesignImages, type ImageAttachResult } from "../lib/records";
@@ -219,7 +220,7 @@ describe("a partial attach", () => {
 
 test("another Design may attach the same file", async () => {
   const firstDesign = createWoolCoat();
-  const secondDesign = createDesign(database, { name: "Silk slip" }, 500).id;
+  const secondDesign = createStoredDesign(database, { name: "Silk slip" }, 500).id;
   const sourcePath = sourceFile("shared.jpg", "shared bytes");
 
   await firstPick(firstDesign, sourcePath, 1000);

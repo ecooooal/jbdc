@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { designEvents, designMaterials, designs, imageNotes, images } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
-import { changeStatus, createDesign, getDesignDetail, writeDesign } from "@/features/designs";
+import { changeStatus, getDesignDetail, writeDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { writeImages, type ImageStore } from "@/features/images";
 import { createTempImageStore } from "@/features/images/testing";
 import { createMaterial } from "@/features/materials";
@@ -48,7 +49,7 @@ function storedFiles(): string[] {
  * Events, one Image, and one note on that Image. It is in Trash when returned.
  */
 async function trashedDesignWithRecords(name = "Wool coat", now = 10) {
-  const design = createDesign(database, { name }, now);
+  const design = createStoredDesign(database, { name }, now);
   const wool = createMaterial(database, { name: "Wool" });
 
   writeDesign(
@@ -127,7 +128,7 @@ describe("purging a trashed Design", () => {
 
   test("keeps an image file another Design references", async () => {
     const design = await trashedDesignWithRecords();
-    const other = createDesign(database, { name: "Linen shirt" }, 200);
+    const other = createStoredDesign(database, { name: "Linen shirt" }, 200);
 
     await writeImages(
       database,
@@ -154,7 +155,7 @@ describe("purging a trashed Design", () => {
   });
 
   test("refuses a Design outside Trash", async () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
 
     await writeImages(
       database,
@@ -181,7 +182,7 @@ describe("purging a trashed Design", () => {
 
   test("writes no Event", async () => {
     const design = await trashedDesignWithRecords();
-    const survivor = createDesign(database, { name: "Linen shirt" }, 200);
+    const survivor = createStoredDesign(database, { name: "Linen shirt" }, 200);
 
     changeStatus(database, survivor.id, { status: "approved" }, 210);
 

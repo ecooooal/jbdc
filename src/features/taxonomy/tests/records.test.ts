@@ -8,7 +8,8 @@ import {
 } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
 import { expectLiveReadReruns } from "@/features/database/testing-live";
-import { changeStatus, createDesign, getDesignDetail } from "@/features/designs";
+import { changeStatus, getDesignDetail } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { trashDesign } from "@/features/trash";
 import {
   COLLECTION_YEAR_MAX,
@@ -77,7 +78,7 @@ describe("the Taxonomy management live read", () => {
 
   test("re-runs when a Design, a Category, or a Collection changes", async () => {
     const writes = new Map<LiveReadTable, (db: Database) => void>([
-      [designs, (db) => createDesign(db, { name: "Silk slip dress" })],
+      [designs, (db) => createStoredDesign(db, { name: "Silk slip dress" })],
       [categories, (db) => createCategory(db, { name: "Knitwear" })],
       [collections, (db) => createCollection(db, { name: "Spring", year: 2027 })],
     ]);
@@ -329,7 +330,7 @@ describe("removing a taxonomy entry", () => {
   test("a deleted Category still resolves for an existing Design", () => {
     const dress = listCategories(database).find((category) => category.name === "Dress");
     if (!dress) throw new Error("the Dress seed should be listed");
-    const design = createDesign(database, { name: "Silk slip dress", categoryId: dress.id });
+    const design = createStoredDesign(database, { name: "Silk slip dress", categoryId: dress.id });
 
     deleteCategory(database, dress.id, 500);
 
@@ -338,7 +339,10 @@ describe("removing a taxonomy entry", () => {
 
   test("a deleted Collection still resolves for an existing Design", () => {
     const spring = createCollection(database, { name: "SS24", year: 2022 });
-    const design = createDesign(database, { name: "Silk slip dress", collectionId: spring.id });
+    const design = createStoredDesign(database, {
+      name: "Silk slip dress",
+      collectionId: spring.id,
+    });
 
     deleteCollection(database, spring.id, 600);
 
@@ -377,13 +381,13 @@ describe("the taxonomy management read", () => {
     const knitwear = createCategory(database, { name: "Knitwear" });
     const spring = createCollection(database, { name: "Spring", year: 2027 });
 
-    createDesign(database, {
+    createStoredDesign(database, {
       name: "Silk slip dress",
       categoryId: dress.id,
       collectionId: spring.id,
     });
-    createDesign(database, { name: "Wool dress", categoryId: dress.id });
-    createDesign(database, { name: "Ribbed top", categoryId: knitwear.id });
+    createStoredDesign(database, { name: "Wool dress", categoryId: dress.id });
+    createStoredDesign(database, { name: "Ribbed top", categoryId: knitwear.id });
 
     const rows = readTaxonomyManagement(database);
 
@@ -405,7 +409,7 @@ describe("the taxonomy management read", () => {
 
   test("does not count a trashed Design", () => {
     const knitwear = createCategory(database, { name: "Knitwear" });
-    const design = createDesign(database, { name: "Ribbed top", categoryId: knitwear.id });
+    const design = createStoredDesign(database, { name: "Ribbed top", categoryId: knitwear.id });
 
     expect(usageOf("category", knitwear.id)).toBe(1);
 
@@ -416,7 +420,7 @@ describe("the taxonomy management read", () => {
 
   test("counts a rejected Design", () => {
     const knitwear = createCategory(database, { name: "Knitwear" });
-    const design = createDesign(database, { name: "Ribbed top", categoryId: knitwear.id });
+    const design = createStoredDesign(database, { name: "Ribbed top", categoryId: knitwear.id });
 
     changeStatus(database, design.id, {
       status: "rejected",
@@ -429,7 +433,10 @@ describe("the taxonomy management read", () => {
 
   test("counts a Collection's Designs the same way", () => {
     const spring = createCollection(database, { name: "Spring", year: 2027 });
-    const design = createDesign(database, { name: "Silk slip dress", collectionId: spring.id });
+    const design = createStoredDesign(database, {
+      name: "Silk slip dress",
+      collectionId: spring.id,
+    });
 
     expect(usageOf("collection", spring.id)).toBe(1);
 

@@ -5,7 +5,6 @@ import { Keyboard, Pressable, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useDatabase } from "@/features/database/react";
-import { createDesign } from "@/features/designs";
 import { NewEntryForm, useTaxonomy } from "@/features/taxonomy/react";
 import { FormField } from "@/shared/components/form-field";
 import { Sheet, SheetBody } from "@/shared/components/sheet";
@@ -15,13 +14,12 @@ import { Icon } from "@/shared/components/ui/icon";
 import { Input } from "@/shared/components/ui/input";
 import { Text } from "@/shared/components/ui/text";
 import {
-  canCreateDesign,
   createInitialNewDesignFormState,
   type InlineCreationKind,
   newDesignFormReducer,
   rememberedNames,
 } from "../lib/new-design-form-reducer";
-import { DESIGN_NAME_MAX_LENGTH, InvalidDesignNameError } from "../lib/records";
+import { createDesign } from "../lib/records";
 import { taxonomySelection } from "../lib/taxonomy-selection";
 import { ReadError } from "./read-error";
 import { RowPencil } from "./row-pencil";
@@ -34,7 +32,8 @@ import { TaxonomyField } from "./taxonomy-field";
  * editing it. Either list can gain an entry without leaving the form: the
  * new-entry sheet stacks above the taxonomy sheet, keeps a refusal with the
  * name, and selects what it creates. Submitting writes one Design and returns
- * to the Library, which shows it through its live query.
+ * to the Library, which shows it through its live query; a refused name keeps
+ * the draft and shows the write's own sentence.
  */
 export function NewDesignForm() {
   const database = useDatabase();
@@ -64,23 +63,19 @@ export function NewDesignForm() {
   }
 
   function create() {
-    try {
-      createDesign(database, {
-        name: state.name,
-        categoryId: state.categoryId,
-        collectionId: state.collectionId,
-      });
-    } catch (caught) {
-      if (!(caught instanceof InvalidDesignNameError)) throw caught;
+    const result = createDesign(database, {
+      name: state.name,
+      categoryId: state.categoryId,
+      collectionId: state.collectionId,
+    });
 
-      dispatch({ type: "design-creation-refused", message: caught.message });
+    if (result.kind === "refused") {
+      dispatch({ type: "design-creation-refused", message: result.message });
       return;
     }
 
     router.back();
   }
-
-  const canCreate = canCreateDesign(state);
 
   return (
     <SafeAreaView style={{ flex: 1 }} className="bg-background" edges={["top", "left", "right"]}>
@@ -107,8 +102,7 @@ export function NewDesignForm() {
             placeholder="Silk slip dress"
             autoFocus
             returnKeyType="done"
-            onSubmitEditing={canCreate ? create : undefined}
-            maxLength={DESIGN_NAME_MAX_LENGTH}
+            onSubmitEditing={create}
             accessibilityLabel="Design name"
           />
           {state.error ? <Text className="text-destructive text-sm">{state.error}</Text> : null}
@@ -144,7 +138,7 @@ export function NewDesignForm() {
           <Button variant="ghost" className="flex-1" onPress={() => router.back()}>
             <Text>Cancel</Text>
           </Button>
-          <Button className="flex-1" disabled={!canCreate} onPress={create}>
+          <Button className="flex-1" onPress={create}>
             <Text>Create design</Text>
           </Button>
         </View>

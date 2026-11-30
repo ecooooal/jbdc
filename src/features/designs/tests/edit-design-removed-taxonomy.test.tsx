@@ -1,5 +1,5 @@
 import { screen, userEvent } from "@testing-library/react-native";
-import { createDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { createCategory, deleteCategory } from "@/features/taxonomy";
 import {
   database,
@@ -26,7 +26,7 @@ async function openCategoryPicker() {
 /** A Design filed under a Category that was removed from the picker. */
 function designWithRemovedCategory() {
   const category = createCategory(database, { name: "Knitwear" });
-  const design = createDesign(database, {
+  const design = createStoredDesign(database, {
     name: "Silk slip dress",
     categoryId: category.id,
   });

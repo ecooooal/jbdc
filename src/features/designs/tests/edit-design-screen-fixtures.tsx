@@ -10,7 +10,8 @@ import { PortalHost } from "@rn-primitives/portal";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { DatabaseProvider } from "@/features/database/react";
 import { createSyncSubscribe, createTempDatabase } from "@/features/database/testing";
-import { createDesign, writeDesign } from "@/features/designs";
+import { writeDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { EditDesignScreen } from "@/features/designs/react";
 import { trashDesign } from "@/features/trash";
 
@@ -55,7 +56,7 @@ export async function renderEdit(designId: string) {
 
 /** A seeded Design with a name and description. */
 export function newDesign() {
-  return createDesign(database, {
+  return createStoredDesign(database, {
     name: "Silk slip dress",
     description: "Bias cut",
   });

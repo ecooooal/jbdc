@@ -1,6 +1,7 @@
 import { screen, userEvent, within } from "@testing-library/react-native";
 import { createTempDatabase } from "@/features/database/testing";
-import { changeStatus, createDesign } from "@/features/designs";
+import { changeStatus } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { renderLibraryScreen } from "./library-screen-fixtures";
 
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
@@ -43,7 +44,7 @@ test("an empty catalog reads The library is empty and keeps the way to add one",
 test("a filter that matches nothing reads No designs match and clears the search", async () => {
   const user = userEvent.setup();
 
-  createDesign(database, { name: "Wool coat" });
+  createStoredDesign(database, { name: "Wool coat" });
 
   await renderLibrary();
   await search(user, "zzz");
@@ -62,7 +63,7 @@ test("a filter that matches nothing reads No designs match and clears the search
 
 test("a catalog of only rejected Designs reads No active designs and Show all statuses reveals them", async () => {
   const user = userEvent.setup();
-  const rejected = createDesign(database, { name: "Rejected coat" }, 1000);
+  const rejected = createStoredDesign(database, { name: "Rejected coat" }, 1000);
 
   changeStatus(
     database,

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createTempDatabase } from "@/features/database/testing";
-import { createDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { writeImages } from "@/features/images";
 import { createTempImageStore } from "@/features/images/testing";
 import { writeOutcome, type GalleryEvent, type GalleryWriteAttempt } from "../lib/gallery-reducer";
@@ -59,7 +59,7 @@ beforeEach(async () => {
   ({ database, dispose } = createTempDatabase());
   sourceDirectory = mkdtempSync(join(tmpdir(), "jbdc-outcome-sources-"));
   ({ store, dispose: disposeStore } = createTempImageStore());
-  designId = createDesign(database, { name: "Silk slip" }, NOW).id;
+  designId = createStoredDesign(database, { name: "Silk slip" }, NOW).id;
 
   const attached = await writeImages(
     database,

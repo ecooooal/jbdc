@@ -16,7 +16,8 @@ import {
 } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
 import { expectLiveReadReruns } from "@/features/database/testing-live";
-import { changeStatus, createDesign, writeDesign } from "@/features/designs";
+import { changeStatus, writeDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { writeImages, type ImageStore } from "@/features/images";
 import { createTempImageStore } from "@/features/images/testing";
 import { listLibraryDesigns } from "@/features/library";
@@ -55,7 +56,7 @@ function names(changes: Partial<LibraryFilter> = {}): string[] {
 
 /** Creates a Design and moves it to `status`, so both the row and its search text exist. */
 function designWithStatus(name: string, status: DesignStatus, now: number): string {
-  const design = createDesign(database, { name }, now - 1);
+  const design = createStoredDesign(database, { name }, now - 1);
 
   if (status !== "concept") {
     changeStatus(
@@ -101,13 +102,13 @@ describe("the Library read's live declarations", () => {
       [
         designs,
         (db) => {
-          createDesign(db, { name: "Wool coat" });
+          createStoredDesign(db, { name: "Wool coat" });
         },
       ],
       [
         designMaterials,
         (db) => {
-          const design = createDesign(db, { name: "Wool coat" }, 100);
+          const design = createStoredDesign(db, { name: "Wool coat" }, 100);
           const wool = createMaterial(db, { name: "Wool" }, 200);
 
           useMaterial(design.id, wool.id, "Oyster", 300);
@@ -116,7 +117,7 @@ describe("the Library read's live declarations", () => {
       [
         images,
         async (db) => {
-          const design = createDesign(db, { name: "Wool coat" }, 100);
+          const design = createStoredDesign(db, { name: "Wool coat" }, 100);
 
           await writeImages(
             db,
@@ -196,34 +197,34 @@ describe("the Library read's Statuses", () => {
 
 describe("the Library read's text", () => {
   test("matches a name substring, ignoring case and surrounding whitespace", () => {
-    createDesign(database, { name: "Silk slip dress" }, 10);
-    createDesign(database, { name: "Wool coat" }, 20);
+    createStoredDesign(database, { name: "Silk slip dress" }, 10);
+    createStoredDesign(database, { name: "Wool coat" }, 20);
 
     expect(names({ text: "  SILK  " })).toEqual(["Silk slip dress"]);
   });
 
   test("matches a description substring", () => {
-    createDesign(database, { name: "Dress", description: "Bias cut with a cowl neck" }, 10);
-    createDesign(database, { name: "Coat", description: "Double breasted" }, 20);
+    createStoredDesign(database, { name: "Dress", description: "Bias cut with a cowl neck" }, 10);
+    createStoredDesign(database, { name: "Coat", description: "Double breasted" }, 20);
 
     expect(names({ text: "cowl" })).toEqual(["Dress"]);
   });
 
   test("matches a Specification substring", () => {
-    createDesign(
+    createStoredDesign(
       database,
       { name: "Dress", garmentDetails: "Hand-finished hem", constructionNotes: "French seams" },
       10,
     );
-    createDesign(database, { name: "Coat" }, 20);
+    createStoredDesign(database, { name: "Coat" }, 20);
 
     expect(names({ text: "hand-finished" })).toEqual(["Dress"]);
     expect(names({ text: "french seams" })).toEqual(["Dress"]);
   });
 
   test("matches a Creative direction substring", () => {
-    createDesign(database, { name: "Dress", mood: "Quiet storm", concept: "Weathering" }, 10);
-    createDesign(database, { name: "Coat", palette: "Ochre" }, 20);
+    createStoredDesign(database, { name: "Dress", mood: "Quiet storm", concept: "Weathering" }, 10);
+    createStoredDesign(database, { name: "Coat", palette: "Ochre" }, 20);
 
     expect(names({ text: "quiet storm" })).toEqual(["Dress"]);
     expect(names({ text: "weathering" })).toEqual(["Dress"]);
@@ -232,8 +233,8 @@ describe("the Library read's text", () => {
   test("matches a Category name", () => {
     const knitwear = createCategory(database, { name: "Knitwear" }, 1);
 
-    createDesign(database, { name: "Dress", categoryId: knitwear.id }, 10);
-    createDesign(database, { name: "Coat" }, 20);
+    createStoredDesign(database, { name: "Dress", categoryId: knitwear.id }, 10);
+    createStoredDesign(database, { name: "Coat" }, 20);
 
     expect(names({ text: "knitwear" })).toEqual(["Dress"]);
   });
@@ -241,40 +242,40 @@ describe("the Library read's text", () => {
   test("matches a Collection name", () => {
     const spring = createCollection(database, { name: "Spring", year: 2027 }, 1);
 
-    createDesign(database, { name: "Dress", collectionId: spring.id }, 10);
-    createDesign(database, { name: "Coat" }, 20);
+    createStoredDesign(database, { name: "Dress", collectionId: spring.id }, 10);
+    createStoredDesign(database, { name: "Coat" }, 20);
 
     expect(names({ text: "spring" })).toEqual(["Dress"]);
   });
 
   test("matches a Material name and a Material colour", () => {
     const silk = createMaterial(database, { name: "Silk crêpe" }, 1);
-    const design = createDesign(database, { name: "Dress" }, 10);
+    const design = createStoredDesign(database, { name: "Dress" }, 10);
 
     useMaterial(design.id, silk.id, "Oyster", 20);
-    createDesign(database, { name: "Coat" }, 30);
+    createStoredDesign(database, { name: "Coat" }, 30);
 
     expect(names({ text: "crêpe" })).toEqual(["Dress"]);
     expect(names({ text: "oyster" })).toEqual(["Dress"]);
   });
 
   test("treats a percent sign as a literal character", () => {
-    createDesign(database, { name: "Dress", description: "50% wool" }, 10);
-    createDesign(database, { name: "Coat", description: "Linen" }, 20);
+    createStoredDesign(database, { name: "Dress", description: "50% wool" }, 10);
+    createStoredDesign(database, { name: "Coat", description: "Linen" }, 20);
 
     expect(names({ text: "%" })).toEqual(["Dress"]);
   });
 
   test("treats an underscore as a literal character", () => {
-    createDesign(database, { name: "Dress", description: "silk_crepe" }, 10);
-    createDesign(database, { name: "Coat", description: "silk crepe" }, 20);
+    createStoredDesign(database, { name: "Dress", description: "silk_crepe" }, 10);
+    createStoredDesign(database, { name: "Coat", description: "silk crepe" }, 20);
 
     expect(names({ text: "_" })).toEqual(["Dress"]);
   });
 
   test("an empty text adds no predicate", () => {
-    createDesign(database, { name: "Dress" }, 10);
-    createDesign(database, { name: "Coat" }, 20);
+    createStoredDesign(database, { name: "Dress" }, 10);
+    createStoredDesign(database, { name: "Coat" }, 20);
 
     expect(names({ text: "   " })).toEqual(["Coat", "Dress"]);
   });
@@ -285,9 +286,9 @@ describe("the Library read's facets", () => {
     const spring = createCollection(database, { name: "Spring" }, 1);
     const autumn = createCollection(database, { name: "Autumn" }, 2);
 
-    createDesign(database, { name: "Spring dress", collectionId: spring.id }, 10);
-    createDesign(database, { name: "Autumn coat", collectionId: autumn.id }, 20);
-    createDesign(database, { name: "Unfiled skirt" }, 30);
+    createStoredDesign(database, { name: "Spring dress", collectionId: spring.id }, 10);
+    createStoredDesign(database, { name: "Autumn coat", collectionId: autumn.id }, 20);
+    createStoredDesign(database, { name: "Unfiled skirt" }, 30);
 
     expect(names({ collectionIds: [spring.id, autumn.id] })).toEqual([
       "Autumn coat",
@@ -299,9 +300,9 @@ describe("the Library read's facets", () => {
   test("the Material filter returns only Designs using a chosen Material", () => {
     const silk = createMaterial(database, { name: "Silk" }, 1);
     const wool = createMaterial(database, { name: "Wool" }, 2);
-    const silkDress = createDesign(database, { name: "Silk dress" }, 10);
-    const woolCoat = createDesign(database, { name: "Wool coat" }, 20);
-    const both = createDesign(database, { name: "Silk-wool jacket" }, 30);
+    const silkDress = createStoredDesign(database, { name: "Silk dress" }, 10);
+    const woolCoat = createStoredDesign(database, { name: "Wool coat" }, 20);
+    const both = createStoredDesign(database, { name: "Silk-wool jacket" }, 30);
 
     useMaterial(silkDress.id, silk.id, "Ivory", 11);
     useMaterial(woolCoat.id, wool.id, "Charcoal", 21);
@@ -316,15 +317,23 @@ describe("the Library read's facets", () => {
     const spring = createCollection(database, { name: "Spring" }, 1);
     const silk = createMaterial(database, { name: "Silk" }, 2);
     const wool = createMaterial(database, { name: "Wool" }, 3);
-    const matching = createDesign(database, { name: "Silk dress", collectionId: spring.id }, 10);
-    const wrongText = createDesign(database, { name: "Silk coat", collectionId: spring.id }, 20);
-    const wrongStatus = createDesign(
+    const matching = createStoredDesign(
+      database,
+      { name: "Silk dress", collectionId: spring.id },
+      10,
+    );
+    const wrongText = createStoredDesign(
+      database,
+      { name: "Silk coat", collectionId: spring.id },
+      20,
+    );
+    const wrongStatus = createStoredDesign(
       database,
       { name: "Silk dress rejected", collectionId: spring.id },
       30,
     );
-    const wrongCollection = createDesign(database, { name: "Silk dress unfiled" }, 40);
-    const wrongMaterial = createDesign(
+    const wrongCollection = createStoredDesign(database, { name: "Silk dress unfiled" }, 40);
+    const wrongMaterial = createStoredDesign(
       database,
       { name: "Silk dress wool", collectionId: spring.id },
       50,
@@ -365,9 +374,9 @@ describe("the Library read's facets", () => {
 
 describe("the Library read's rows", () => {
   test("orders Designs most recently updated first", () => {
-    createDesign(database, { name: "Oldest" }, 10);
-    createDesign(database, { name: "Newest" }, 30);
-    createDesign(database, { name: "Middle" }, 20);
+    createStoredDesign(database, { name: "Oldest" }, 10);
+    createStoredDesign(database, { name: "Newest" }, 30);
+    createStoredDesign(database, { name: "Middle" }, 20);
 
     expect(names()).toEqual(["Newest", "Middle", "Oldest"]);
   });
@@ -376,12 +385,12 @@ describe("the Library read's rows", () => {
     const category = createCategory(database, { name: "Knitwear" }, 1);
     const collection = createCollection(database, { name: "Spring 2027", year: 2027 }, 2);
 
-    createDesign(
+    createStoredDesign(
       database,
       { name: "In a collection", categoryId: category.id, collectionId: collection.id },
       10,
     );
-    createDesign(database, { name: "Bare design" }, 20);
+    createStoredDesign(database, { name: "Bare design" }, 20);
 
     const [bare, inCollection] = listLibraryDesigns(database, DEFAULT_LIBRARY_FILTER);
 
@@ -394,9 +403,9 @@ describe("the Library read's rows", () => {
   });
 
   test("carries each Design's derived Cover, and none for an image-less Design", async () => {
-    const covered = createDesign(database, { name: "Covered" }, 10);
+    const covered = createStoredDesign(database, { name: "Covered" }, 10);
 
-    createDesign(database, { name: "Bare" }, 20);
+    createStoredDesign(database, { name: "Bare" }, 20);
 
     await attachImage(covered.id, "sketch", "sketch.jpg", "sketch bytes", 100);
     await attachImage(covered.id, "final", "final-old.jpg", "old final bytes", 200);
@@ -418,13 +427,13 @@ describe("the Library read's rows", () => {
   test("reports whether the catalog holds a live Design", () => {
     expect(catalogHasDesigns(database)).toBe(false);
 
-    const trashed = createDesign(database, { name: "Trashed" }, 10);
+    const trashed = createStoredDesign(database, { name: "Trashed" }, 10);
 
     database.db.update(designs).set({ deletedAt: 20 }).where(eq(designs.id, trashed.id)).run();
 
     expect(catalogHasDesigns(database)).toBe(false);
 
-    const rejected = createDesign(database, { name: "Rejected" }, 30);
+    const rejected = createStoredDesign(database, { name: "Rejected" }, 30);
 
     changeStatus(
       database,

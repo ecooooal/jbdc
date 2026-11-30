@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { designEvents, designs } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
-import { changeStatus, createDesign } from "@/features/designs";
+import { changeStatus } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { listDesignEvents } from "@/features/history";
 import { listLibraryDesigns } from "@/features/library";
 import { restoreDesign, trashDesign } from "../lib/records";
@@ -24,7 +25,7 @@ function storedDesign(designId: string) {
 
 describe("restoring a Design", () => {
   test("clears the deleted time", () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
 
     trashDesign(database, design.id, 50);
 
@@ -40,7 +41,7 @@ describe("restoring a Design", () => {
   });
 
   test("bumps the updated time", () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
 
     trashDesign(database, design.id, 50);
     restoreDesign(database, design.id, 70);
@@ -49,8 +50,8 @@ describe("restoring a Design", () => {
   });
 
   test("returns the Design to the top of the Library", () => {
-    const coat = createDesign(database, { name: "Wool coat" }, 10);
-    const dress = createDesign(database, { name: "Linen dress" }, 20);
+    const coat = createStoredDesign(database, { name: "Wool coat" }, 10);
+    const dress = createStoredDesign(database, { name: "Linen dress" }, 20);
 
     trashDesign(database, coat.id, 50);
     restoreDesign(database, coat.id, 70);
@@ -59,7 +60,7 @@ describe("restoring a Design", () => {
   });
 
   test("writes no Event", () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
 
     changeStatus(database, design.id, { status: "approved" }, 20);
     trashDesign(database, design.id, 50);
@@ -75,7 +76,7 @@ describe("restoring a Design", () => {
   });
 
   test("answers design-missing for an unknown Design or one that is not in Trash", () => {
-    const live = createDesign(database, { name: "Wool coat" }, 10);
+    const live = createStoredDesign(database, { name: "Wool coat" }, 10);
 
     expect(restoreDesign(database, "design-gone", 70)).toEqual({ kind: "design-missing" });
     expect(restoreDesign(database, live.id, 70)).toEqual({ kind: "design-missing" });

@@ -4,13 +4,8 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { designEvents, designMaterials, designs, images } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
-import {
-  changeStatus,
-  createDesign,
-  getDesign,
-  getDesignDetail,
-  writeDesign,
-} from "@/features/designs";
+import { changeStatus, getDesign, getDesignDetail, writeDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { listDesignEvents } from "@/features/history";
 import { writeImages, type ImageStore } from "@/features/images";
 import { createTempImageStore } from "@/features/images/testing";
@@ -49,7 +44,7 @@ function sourceFile(): string {
  * History Event, and an Image. The Image write is last, so `updatedAt` is 40.
  */
 async function designWithRecords() {
-  const design = createDesign(database, { name: "Wool coat" }, 10);
+  const design = createStoredDesign(database, { name: "Wool coat" }, 10);
   const wool = createMaterial(database, { name: "Wool" });
 
   writeDesign(
@@ -92,7 +87,7 @@ describe("moving a Design to Trash", () => {
 
   test("leaves the Design out of the Library read", async () => {
     const design = await designWithRecords();
-    const kept = createDesign(database, { name: "Linen shirt" }, 60);
+    const kept = createStoredDesign(database, { name: "Linen shirt" }, 60);
 
     trashDesign(database, design.id, 50);
 
@@ -161,7 +156,7 @@ describe("moving a Design to Trash", () => {
   });
 
   test("answers null for an unknown or already trashed Design", async () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
 
     expect(trashDesign(database, "design-gone", 50)).toBeNull();
 

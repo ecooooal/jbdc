@@ -10,7 +10,7 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createTempDatabase } from "@/features/database/testing";
-import { createDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { createTempImageStore } from "@/features/images/testing";
 import type { ImageStore } from "../lib/image-store";
 
@@ -73,7 +73,7 @@ export function storeThatCannotRelease(): ImageStore {
 
 /** A Design the write path attaches images to. */
 export function createWoolCoat(now = 500): string {
-  return createDesign(database, { name: "Wool coat" }, now).id;
+  return createStoredDesign(database, { name: "Wool coat" }, now).id;
 }
 
 /** The names of the files the store holds. */

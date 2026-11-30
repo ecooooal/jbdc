@@ -12,7 +12,8 @@ import {
 } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
 import { expectLiveReadReruns } from "@/features/database/testing-live";
-import { changeStatus, createDesign, recordDecision, writeDesign } from "@/features/designs";
+import { changeStatus, recordDecision, writeDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { designDetailRead, getDesignDetail } from "../lib/records";
 import { createMaterial } from "@/features/materials";
 import { createCategory, createCollection } from "@/features/taxonomy";
@@ -30,7 +31,7 @@ afterEach(() => {
 
 describe("the Detail live read", () => {
   test("keeps its declared default and matches the direct read", () => {
-    const design = createDesign(database, { name: "Wool coat" });
+    const design = createStoredDesign(database, { name: "Wool coat" });
     const declaration = designDetailRead(design.id);
 
     expect(declaration.empty).toEqual({ design: null });
@@ -38,7 +39,7 @@ describe("the Detail live read", () => {
   });
 
   test("re-runs when any table it reads changes", async () => {
-    const design = createDesign(database, { name: "Wool coat" });
+    const design = createStoredDesign(database, { name: "Wool coat" });
     const declaration = designDetailRead(design.id);
     const material = createMaterial(database, { name: "Wool" });
     const writes = new Map<LiveReadTable, (db: Database) => void>([
@@ -277,7 +278,7 @@ describe("the Detail read's latest decision", () => {
 
   /** A rejected Design whose one Decision records a reason and improvements. */
   function rejectedDesign() {
-    const design = createDesign(database, { name: "Silk slip dress" }, DECIDED_AT - 1000);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, DECIDED_AT - 1000);
 
     changeStatus(
       database,
@@ -294,7 +295,7 @@ describe("the Detail read's latest decision", () => {
   }
 
   test("is null when the Design has no Decision", () => {
-    const design = createDesign(database, { name: "Silk slip dress" });
+    const design = createStoredDesign(database, { name: "Silk slip dress" });
 
     expect(getDesignDetail(database, design.id)?.latestDecision).toBeNull();
   });
@@ -327,7 +328,7 @@ describe("the Detail read's latest decision", () => {
   });
 
   test("a blank rejection reads nulls for its why", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, DECIDED_AT - 1000);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, DECIDED_AT - 1000);
 
     changeStatus(
       database,
@@ -344,7 +345,7 @@ describe("the Detail read's latest decision", () => {
   });
 
   test("a Status move that is not a rejection is not a Decision", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, DECIDED_AT - 1000);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, DECIDED_AT - 1000);
 
     changeStatus(database, design.id, { status: "approved" }, DECIDED_AT);
 

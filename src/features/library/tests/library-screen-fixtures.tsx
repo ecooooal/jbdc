@@ -2,7 +2,7 @@ import { render } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { DatabaseProvider } from "@/features/database/react";
 import { createSyncSubscribe, type createTempDatabase } from "@/features/database/testing";
-import { createDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { LibraryScreen } from "@/features/library/react";
 import { ThemeChoiceProvider } from "@/features/settings/react";
 import { createCollection } from "@/features/taxonomy";
@@ -33,9 +33,9 @@ export async function renderLibraryScreen(database: LibraryDatabase) {
 
 /** Three designs with no Collection, freshest first as the default read orders them. */
 export function seedStream(database: LibraryDatabase) {
-  createDesign(database, { name: "Freshest dress" }, 3000);
-  createDesign(database, { name: "Middle skirt" }, 2000);
-  createDesign(database, { name: "Oldest coat" }, 1000);
+  createStoredDesign(database, { name: "Freshest dress" }, 3000);
+  createStoredDesign(database, { name: "Middle skirt" }, 2000);
+  createStoredDesign(database, { name: "Oldest coat" }, 1000);
 }
 
 /** Two Collections, four designs in Spring, one in none; Spring is freshest, then Autumn. */
@@ -43,10 +43,10 @@ export function seedCollections(database: LibraryDatabase) {
   const spring = createCollection(database, { name: "Spring" }, 1);
   const autumn = createCollection(database, { name: "Autumn" }, 2);
 
-  createDesign(database, { name: "Autumn coat", collectionId: autumn.id }, 1000);
-  createDesign(database, { name: "Spring scarf", collectionId: spring.id }, 500);
-  createDesign(database, { name: "Spring skirt", collectionId: spring.id }, 2000);
-  createDesign(database, { name: "No season dress" }, 3000);
-  createDesign(database, { name: "Spring blouse", collectionId: spring.id }, 4000);
-  createDesign(database, { name: "Spring dress", collectionId: spring.id }, 1500);
+  createStoredDesign(database, { name: "Autumn coat", collectionId: autumn.id }, 1000);
+  createStoredDesign(database, { name: "Spring scarf", collectionId: spring.id }, 500);
+  createStoredDesign(database, { name: "Spring skirt", collectionId: spring.id }, 2000);
+  createStoredDesign(database, { name: "No season dress" }, 3000);
+  createStoredDesign(database, { name: "Spring blouse", collectionId: spring.id }, 4000);
+  createStoredDesign(database, { name: "Spring dress", collectionId: spring.id }, 1500);
 }

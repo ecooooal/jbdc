@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { categories, collections, designEvents } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
-import { createDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import {
   COLLECTION_YEAR_MAX,
   COLLECTION_YEAR_MIN,
@@ -137,7 +137,7 @@ describe("renaming a Category", () => {
 
   test("writes no Event for a Design that uses the Category", () => {
     const knitwear = createCategory(database, { name: "Knitwear" });
-    createDesign(database, { name: "Ribbed top", categoryId: knitwear.id });
+    createStoredDesign(database, { name: "Ribbed top", categoryId: knitwear.id });
 
     renameCategory(database, knitwear.id, { name: "Tailoring" });
 

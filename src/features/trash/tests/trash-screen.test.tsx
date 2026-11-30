@@ -8,7 +8,8 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { designEvents, designs } from "@/features/database";
 import { DatabaseProvider } from "@/features/database/react";
 import { createSyncSubscribe, createTempDatabase } from "@/features/database/testing";
-import { createDesign, getDesign } from "@/features/designs";
+import { getDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { writeImages, type ImageStore } from "@/features/images";
 import { ImageStoreProvider } from "@/features/images/react";
 import { createTempImageStore } from "@/features/images/testing";
@@ -79,7 +80,7 @@ function storedFiles(): string[] {
 function trashedDesign(now = 10) {
   const category = createCategory(database, { name: "Knitwear" });
   const collection = createCollection(database, { name: "Spring", year: 2027 });
-  const design = createDesign(
+  const design = createStoredDesign(
     database,
     { name: "Wool coat", categoryId: category.id, collectionId: collection.id },
     now,
@@ -92,7 +93,7 @@ function trashedDesign(now = 10) {
 
 /** One Design in Trash carrying an Image, so a purge has a file to release. */
 async function trashedDesignWithImage() {
-  const design = createDesign(database, { name: "Wool coat" }, 10);
+  const design = createStoredDesign(database, { name: "Wool coat" }, 10);
 
   await writeImages(
     database,

@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { designs, designEvents, type DesignStatus } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
-import { createDesign, getDesign, writeDesign } from "@/features/designs";
+import { getDesign, writeDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { listLibraryDesigns } from "@/features/library";
 import { createMaterial } from "@/features/materials";
 import {
@@ -46,7 +47,7 @@ function namesFoundBy(text: string): string[] {
 describe("rebuilding search text after a taxonomy rename", () => {
   test("a renamed Category rebuilds its Design and moves nothing else", () => {
     const knitwear = createCategory(database, { name: "Knitwear" }, 1);
-    const design = createDesign(
+    const design = createStoredDesign(
       database,
       { name: "Silk slip dress", description: "Bias cut", categoryId: knitwear.id },
       10,
@@ -71,7 +72,7 @@ describe("rebuilding search text after a taxonomy rename", () => {
     const knitwear = createCategory(database, { name: "Knitwear" }, 1);
     const spring = createCollection(database, { name: "Spring", year: 2027 }, 2);
     const wool = createMaterial(database, { name: "Wool" }, 3);
-    const design = createDesign(
+    const design = createStoredDesign(
       database,
       {
         name: "Silk slip dress",
@@ -106,8 +107,12 @@ describe("rebuilding search text after a taxonomy rename", () => {
   test("rebuilds only the Designs that use the entry", () => {
     const knitwear = createCategory(database, { name: "Knitwear" }, 1);
     const tailoring = createCategory(database, { name: "Tailoring" }, 2);
-    const using = createDesign(database, { name: "Ribbed top", categoryId: knitwear.id }, 10);
-    const untouched = createDesign(database, { name: "Wool coat", categoryId: tailoring.id }, 20);
+    const using = createStoredDesign(database, { name: "Ribbed top", categoryId: knitwear.id }, 10);
+    const untouched = createStoredDesign(
+      database,
+      { name: "Wool coat", categoryId: tailoring.id },
+      20,
+    );
     const before = getDesign(database, untouched.id);
     if (!before) throw new Error("the Design should be stored");
 

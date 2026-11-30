@@ -15,7 +15,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import type { ImageKind } from "@/features/database";
 import { DatabaseProvider } from "@/features/database/react";
 import { createSyncSubscribe, createTempDatabase } from "@/features/database/testing";
-import { createDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { writeImages } from "@/features/images";
 import { DesignGallery, ImagePickerProvider, ImageStoreProvider } from "@/features/images/react";
 import { createTempImageStore } from "@/features/images/testing";
@@ -52,7 +52,7 @@ export function setupDesignGalleryFixtures(): void {
 
 /** A Design the gallery shows. */
 export function galleryDesign(name: string) {
-  return createDesign(database, { name });
+  return createStoredDesign(database, { name });
 }
 
 /** One stored image, its file copied by the real store. */

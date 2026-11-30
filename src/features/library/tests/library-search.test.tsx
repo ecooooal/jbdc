@@ -1,6 +1,6 @@
 import { screen, userEvent, within } from "@testing-library/react-native";
 import { createTempDatabase } from "@/features/database/testing";
-import { createDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { renderLibraryScreen } from "./library-screen-fixtures";
 
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
@@ -23,8 +23,8 @@ async function renderLibrary() {
 
 /** Two designs, one of which the query "crepe" matches. */
 function seedSearchableDesigns() {
-  createDesign(database, { name: "Crepe slip" }, 2000);
-  createDesign(database, { name: "Wool coat" }, 1000);
+  createStoredDesign(database, { name: "Crepe slip" }, 2000);
+  createStoredDesign(database, { name: "Wool coat" }, 1000);
 }
 
 /** The search sheet's body, once Search has opened it. */

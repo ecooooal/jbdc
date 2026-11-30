@@ -5,7 +5,8 @@
 import { eq } from "drizzle-orm";
 import { designEvents } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
-import { changeStatus, createDesign } from "@/features/designs";
+import { changeStatus } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { forgetDesign, listDesignEvents } from "@/features/history";
 
 let database: ReturnType<typeof createTempDatabase>["database"];
@@ -21,7 +22,7 @@ afterEach(() => {
 
 /** One Design with two recorded Events, as Status moves append them. */
 function designWithEvents(name: string, now: number) {
-  const design = createDesign(database, { name }, now);
+  const design = createStoredDesign(database, { name }, now);
 
   changeStatus(database, design.id, { status: "in_development" }, now + 1);
   changeStatus(database, design.id, { status: "approved" }, now + 2);
