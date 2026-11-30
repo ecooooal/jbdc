@@ -1,4 +1,3 @@
-import { designNameProblem } from "./limits";
 import {
   clearInlineRefusal,
   createInitialInlineCreationState,
@@ -56,14 +55,6 @@ export function createInitialNewDesignFormState(): NewDesignFormState {
     inlineYear: "",
     error: null,
   };
-}
-
-/**
- * A name is the only field the create action needs; it is trimmed before the
- * records module sees it, so whitespace alone never enables Create.
- */
-export function canCreateDesign(state: NewDesignFormState): boolean {
-  return designNameProblem(state.name) === null;
 }
 
 /**

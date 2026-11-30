@@ -21,6 +21,10 @@ const INITIAL_METRICS = {
 
 const live = createSyncSubscribe();
 
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
 function renderForm(database: ReturnType<typeof createTempDatabase>["database"]) {
   return render(
     <SafeAreaProvider initialMetrics={INITIAL_METRICS}>
@@ -35,6 +39,30 @@ function renderForm(database: ReturnType<typeof createTempDatabase>["database"])
 async function openTaxonomy() {
   await userEvent.press(screen.getByRole("button", { name: "Category and collection" }));
 }
+
+test("a blank name shows its sentence and keeps the form open until a name stores it", async () => {
+  const { database, dispose } = createTempDatabase();
+  const user = userEvent.setup();
+
+  try {
+    await renderForm(database);
+
+    await user.press(screen.getByRole("button", { name: "Create design" }));
+
+    expect(screen.getByText("A design needs a name.")).toBeTruthy();
+    expect(router.back).not.toHaveBeenCalled();
+    expect(listDesigns(database)).toEqual([]);
+
+    await user.type(screen.getByLabelText("Design name"), "Silk slip dress");
+    await user.press(screen.getByRole("button", { name: "Create design" }));
+
+    expect(screen.queryByText("A design needs a name.")).toBeNull();
+    expect(listDesigns(database)).toEqual([expect.objectContaining({ name: "Silk slip dress" })]);
+    expect(router.back).toHaveBeenCalledTimes(1);
+  } finally {
+    dispose();
+  }
+});
 
 test("a category created from its sheet is selected and saved with the design", async () => {
   const { database, dispose } = createTempDatabase();

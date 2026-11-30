@@ -1,5 +1,4 @@
 import {
-  canCreateDesign,
   createInitialNewDesignFormState,
   newDesignFormReducer,
   type NewDesignFormEvent,
@@ -79,16 +78,13 @@ describe("new design form reducer", () => {
     expect(closed.inline.open).toBe(false);
   });
 
-  test("a non-blank name is enough to create the design", () => {
-    const empty = createInitialNewDesignFormState();
-
-    expect(canCreateDesign(empty)).toBe(false);
-
-    const named = send(empty, { type: "name-changed", name: "  Silk slip dress " });
+  test("the name draft keeps exactly what the owner typed", () => {
+    const named = send(createInitialNewDesignFormState(), {
+      type: "name-changed",
+      name: "  Silk slip dress ",
+    });
 
     expect(named.name).toBe("  Silk slip dress ");
-    expect(canCreateDesign(named)).toBe(true);
-    expect(canCreateDesign(send(empty, { type: "name-changed", name: " \n\t " }))).toBe(false);
   });
 
   test("choosing a category and a collection keeps each independent", () => {
