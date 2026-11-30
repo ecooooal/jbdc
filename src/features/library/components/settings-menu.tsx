@@ -10,6 +10,7 @@ import {
 import { Pressable, View } from "react-native";
 import type { CardDensity } from "@/features/settings";
 import { Button } from "@/shared/components/ui/button";
+import { TermMark } from "@/shared/components/term-mark";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -154,6 +155,10 @@ export function SettingsMenu({
           textValue="Categories and collections"
           onPress={() => router.push("/taxonomy")}
         >
+          <View className="flex-row items-center gap-0.5">
+            <TermMark term="category" size="sm" />
+            <TermMark term="collection" size="sm" />
+          </View>
           <Text>Categories and collections</Text>
         </DropdownMenuItem>
         <DropdownMenuItem textValue="Trash" onPress={() => router.push("/trash")}>

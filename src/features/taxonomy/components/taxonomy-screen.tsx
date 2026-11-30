@@ -7,6 +7,7 @@ import { Sheet } from "@/shared/components/sheet";
 import { Button } from "@/shared/components/ui/button";
 import { AddRow, EmptyLine } from "@/shared/components/empty-state";
 import { ListGroup } from "@/shared/components/list-group";
+import { TermMark } from "@/shared/components/term-mark";
 import { Icon } from "@/shared/components/ui/icon";
 import { Text } from "@/shared/components/ui/text";
 import type { TaxonomyEntryKind } from "../lib/list-reducer";
@@ -36,12 +37,13 @@ function usageSentence(label: string, usage: number): string {
 }
 
 /**
- * One list on the management screen: its name in the serif voice, then one
- * hairline box holding the live rows and the section's add action. A row is its
- * label, its count in the muted mono voice, and one trailing trash control; its
- * body opens the edit sheet and announces `Edit <label>`, while the trash keeps
- * its own control. The add action is the box's last row. An empty section keeps
- * its box and one quiet line, because the add action must stay reachable.
+ * One list on the management screen: its name in the serif voice under the
+ * term's own mark, then one hairline box holding the live rows and the section's
+ * add action. A row is its label, its count in the muted mono voice, and one
+ * trailing trash control; its body opens the edit sheet and announces
+ * `Edit <label>`, while the trash keeps its own control. The add action is the
+ * box's last row. An empty section keeps its box and one quiet line, because the
+ * add action must stay reachable.
  */
 function TaxonomySection({
   kind,
@@ -62,9 +64,12 @@ function TaxonomySection({
 }) {
   return (
     <View className="gap-2">
-      <Text role="heading" variant="titleSm">
-        {title}
-      </Text>
+      <View className="flex-row items-center gap-2">
+        <TermMark term={kind} />
+        <Text role="heading" variant="titleSm">
+          {title}
+        </Text>
+      </View>
       <ListGroup>
         {rows.length === 0 ? (
           <EmptyLine divided>

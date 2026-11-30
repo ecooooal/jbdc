@@ -7,6 +7,7 @@ import { ChoiceRow } from "@/shared/components/choice-row";
 import { EmptyLine } from "@/shared/components/empty-state";
 import { Hairline, ListGroup } from "@/shared/components/list-group";
 import { SectionHeading } from "@/shared/components/section-heading";
+import type { Term } from "@/shared/components/term-mark";
 import { useChosenFill } from "@/shared/hooks/use-chosen-fill";
 import { usePressFeedback } from "@/shared/hooks/use-press-feedback";
 import { useTokenColor } from "@/shared/hooks/use-token-color";
@@ -277,6 +278,7 @@ function StatusFacet({
  */
 function FacetList({
   label,
+  mark,
   count,
   height,
   testID,
@@ -285,6 +287,7 @@ function FacetList({
   children,
 }: {
   label: string;
+  mark: Term;
   count: number;
   height: number;
   testID: string;
@@ -294,7 +297,7 @@ function FacetList({
 }) {
   return (
     <View className="min-h-0 gap-2">
-      <SectionHeading label={label} count={count} />
+      <SectionHeading label={label} mark={mark} count={count} />
       <ListGroup testID={testID} style={{ height }} className="min-h-0">
         {count === 0 ? (
           <EmptyLine>{empty}</EmptyLine>
@@ -442,6 +445,7 @@ export function FilterSheet({
             <View className={cn("min-h-0 min-w-0 gap-4", compact && "flex-1")}>
               <FacetList
                 label="Collection"
+                mark="collection"
                 count={collections.length}
                 height={boxHeights[0]}
                 testID="filter-collections"
@@ -473,6 +477,7 @@ export function FilterSheet({
 
               <FacetList
                 label="Material"
+                mark="material"
                 count={materials.length}
                 height={boxHeights[1]}
                 testID="filter-materials"

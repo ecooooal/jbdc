@@ -431,6 +431,7 @@ export function EditDesignScreen({
 
                 <TaxonomyField
                   label="Category"
+                  mark="category"
                   placeholder="No category"
                   value={taxonomy.category.value}
                   items={taxonomy.category.items}
@@ -440,6 +441,7 @@ export function EditDesignScreen({
                 />
                 <TaxonomyField
                   label="Collection"
+                  mark="collection"
                   placeholder="No collection"
                   value={taxonomy.collection.value}
                   items={taxonomy.collection.items}
