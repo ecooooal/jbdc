@@ -3,15 +3,17 @@ import {
   categories,
   collections,
   declareLiveRead,
-  designEvents,
-  designMaterials,
   designs,
-  images,
   type Database,
   type LiveReadDeclaration,
 } from "@/features/database";
-import { getDesign, type Design } from "@/features/designs";
-import { releaseIfUnreferenced, type ImageFile, type ImageStore } from "@/features/images";
+import { forgetDesign as forgetDesigns, getDesign, type Design } from "@/features/designs";
+import { forgetDesign as forgetEvents } from "@/features/history";
+import {
+  forgetDesign as forgetImages,
+  releaseImageFiles,
+  type ImageStore,
+} from "@/features/images";
 import { readTaxonomyNames, taxonomyLabel } from "@/features/taxonomy";
 
 /**
@@ -138,29 +140,18 @@ export const trashedDesignsRead: LiveReadDeclaration<TrashRows> = declareLiveRea
 /** What permanently deleting one Design answered. */
 export type PurgeResult = { kind: "purged" } | { kind: "design-missing" } | { kind: "not-trashed" };
 
-/** The distinct stored files one Design's Images hold, read before the purge. */
-function filesOf(database: Database, designId: string): ImageFile[] {
-  const rows = database.db
-    .select({ contentHash: images.contentHash, extension: images.extension })
-    .from(images)
-    .where(eq(images.designId, designId))
-    .all();
-  const unique = new Map<string, ImageFile>();
-
-  for (const row of rows) unique.set(`${row.contentHash}.${row.extension}`, row);
-
-  return [...unique.values()];
-}
-
 /**
- * Permanently deletes one trashed Design. In one transaction it removes the
- * Design's Material uses, its Events, its Images (and their notes, by cascade),
- * then the Design row itself. The image files are collected before that
- * transaction and released after it commits, each only when no remaining Image
- * row holds the same hash and extension, so a file shared with another Design
- * survives. It writes no Event, and a store that is missing or cannot release
- * a file leaks the file without failing the purge. A Design that is not in
- * Trash is refused; an unknown one has nothing to delete.
+ * Permanently deletes one trashed Design. It checks that the Design is in
+ * Trash, then asks each owner to forget its part in one transaction — History
+ * its Events, Images its Images (and their notes, by cascade) with the stored
+ * files they held, then Designs its Material uses and the Design row — because
+ * the foreign keys to `designs` are enforced and the row must go last. The
+ * files are released after that transaction commits, each only when no
+ * remaining Image row holds the same hash and extension, so a file shared with
+ * another Design survives. The purge deletes no row itself. It writes no Event,
+ * and a store that is missing or cannot release a file leaks the file without
+ * failing the purge. A Design that is not in Trash is refused; an unknown one
+ * has nothing to delete.
  */
 export function purgeDesign(
   database: Database,
@@ -176,18 +167,15 @@ export function purgeDesign(
   if (!design) return { kind: "design-missing" };
   if (design.deletedAt === null) return { kind: "not-trashed" };
 
-  const files = filesOf(database, designId);
+  const files = database.transaction((tx) => {
+    forgetEvents(tx, designId);
+    const files = forgetImages(tx, designId);
+    forgetDesigns(tx, designId);
 
-  database.transaction((tx) => {
-    tx.db.delete(designMaterials).where(eq(designMaterials.designId, designId)).run();
-    tx.db.delete(designEvents).where(eq(designEvents.designId, designId)).run();
-    tx.db.delete(images).where(eq(images.designId, designId)).run();
-    tx.db.delete(designs).where(eq(designs.id, designId)).run();
+    return files;
   });
 
-  if (store) {
-    for (const file of files) releaseIfUnreferenced(database, store, file);
-  }
+  releaseImageFiles(database, store, files);
 
   return { kind: "purged" };
 }

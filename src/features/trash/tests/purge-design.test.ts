@@ -5,7 +5,6 @@ import { eq } from "drizzle-orm";
 import { designEvents, designMaterials, designs, imageNotes, images } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
 import { changeStatus, createDesign, getDesignDetail, writeDesign } from "@/features/designs";
-import { listDesignEvents } from "@/features/history";
 import { writeImages, type ImageStore } from "@/features/images";
 import { createTempImageStore } from "@/features/images/testing";
 import { createMaterial } from "@/features/materials";
@@ -100,22 +99,15 @@ function storeThatCannotRelease(): ImageStore {
 }
 
 describe("purging a trashed Design", () => {
-  test("deletes the Design row", async () => {
+  test("removes everything a trashed Design held in one purge", async () => {
     const design = await trashedDesignWithRecords();
 
     expect(purgeDesign(database, design.id, store)).toEqual({ kind: "purged" });
 
-    expect(
-      database.db.select({ id: designs.id }).from(designs).where(eq(designs.id, design.id)).get(),
-    ).toBeUndefined();
     expect(getDesignDetail(database, design.id)).toBeNull();
-  });
-
-  test("deletes the Design's Material uses", async () => {
-    const design = await trashedDesignWithRecords();
-
-    purgeDesign(database, design.id, store);
-
+    expect(
+      database.db.select().from(designs).where(eq(designs.id, design.id)).get(),
+    ).toBeUndefined();
     expect(
       database.db
         .select()
@@ -123,52 +115,13 @@ describe("purging a trashed Design", () => {
         .where(eq(designMaterials.designId, design.id))
         .all(),
     ).toEqual([]);
-  });
-
-  test("deletes the Design's Events", async () => {
-    const design = await trashedDesignWithRecords();
-
-    expect(listDesignEvents(database, design.id).length).toBeGreaterThan(0);
-
-    purgeDesign(database, design.id, store);
-
-    expect(listDesignEvents(database, design.id)).toEqual([]);
     expect(
       database.db.select().from(designEvents).where(eq(designEvents.designId, design.id)).all(),
     ).toEqual([]);
-  });
-
-  test("deletes the Design's Images", async () => {
-    const design = await trashedDesignWithRecords();
-
-    expect(
-      database.db.select().from(images).where(eq(images.designId, design.id)).all(),
-    ).toHaveLength(1);
-
-    purgeDesign(database, design.id, store);
-
     expect(database.db.select().from(images).where(eq(images.designId, design.id)).all()).toEqual(
       [],
     );
-  });
-
-  test("deletes an Image's notes with the Image", async () => {
-    const design = await trashedDesignWithRecords();
-
-    expect(database.db.select().from(imageNotes).all()).toHaveLength(1);
-
-    purgeDesign(database, design.id, store);
-
     expect(database.db.select().from(imageNotes).all()).toEqual([]);
-  });
-
-  test("releases an image file no other Design references", async () => {
-    const design = await trashedDesignWithRecords();
-
-    expect(storedFiles()).toHaveLength(1);
-
-    purgeDesign(database, design.id, store);
-
     expect(storedFiles()).toEqual([]);
   });
 
