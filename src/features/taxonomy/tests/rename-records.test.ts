@@ -15,6 +15,7 @@ import {
   listCollections,
   renameCategory,
   renameCollection,
+  renameTaxonomyEntry,
   TAXONOMY_NAME_MAX_LENGTH,
 } from "../lib/records";
 
@@ -254,5 +255,90 @@ describe("renaming a Collection", () => {
 
     expect(renameCollection(database, removed.id, { name: "Spring", year: 2027 })).toBeNull();
     expect(collectionRow(removed.id)).toMatchObject({ name: "Autumn", year: 2028 });
+  });
+});
+
+describe("renaming a taxonomy entry", () => {
+  test("renames a Category and rebuilds its Designs in the one transaction", () => {
+    const knitwear = createCategory(database, { name: "Knitwear" });
+    const rebuild = jest.fn();
+
+    expect(
+      renameTaxonomyEntry(
+        database,
+        "category",
+        knitwear.id,
+        { name: " Tailoring ", year: "" },
+        rebuild,
+      ),
+    ).toEqual({ id: knitwear.id, name: "Tailoring" });
+
+    expect(rebuild).toHaveBeenCalledTimes(1);
+    expect(rebuild).toHaveBeenCalledWith(expect.anything(), "category", knitwear.id);
+    expect(listCategories(database)).toContainEqual({ id: knitwear.id, name: "Tailoring" });
+  });
+
+  test("turns a Collection's typed year into the stored key", () => {
+    const spring = createCollection(database, { name: "Spring", year: 2027 });
+    const rebuild = jest.fn();
+
+    expect(
+      renameTaxonomyEntry(
+        database,
+        "collection",
+        spring.id,
+        { name: "Spring", year: "2028" },
+        rebuild,
+      ),
+    ).toEqual({ id: spring.id, name: "Spring", year: 2028 });
+
+    expect(collectionRow(spring.id)?.year).toBe(2028);
+    expect(rebuild).toHaveBeenCalledWith(expect.anything(), "collection", spring.id);
+  });
+
+  test("answers null for a missing or removed target and rebuilds nothing", () => {
+    const rebuild = jest.fn();
+
+    expect(
+      renameTaxonomyEntry(
+        database,
+        "category",
+        "no-such-category",
+        { name: "Knitwear", year: "" },
+        rebuild,
+      ),
+    ).toBeNull();
+
+    const removed = createCategory(database, { name: "Tailoring" });
+    deleteCategory(database, removed.id, 10);
+
+    expect(
+      renameTaxonomyEntry(
+        database,
+        "category",
+        removed.id,
+        { name: "Knitwear", year: "" },
+        rebuild,
+      ),
+    ).toBeNull();
+    expect(rebuild).not.toHaveBeenCalled();
+  });
+
+  test("rolls the rename back when the rebuild throws", () => {
+    const knitwear = createCategory(database, { name: "Knitwear" });
+
+    expect(() =>
+      renameTaxonomyEntry(
+        database,
+        "category",
+        knitwear.id,
+        { name: "Tailoring", year: "" },
+        () => {
+          throw new Error("rebuild failed");
+        },
+      ),
+    ).toThrow("rebuild failed");
+
+    expect(categoryRow(knitwear.id)?.name).toBe("Knitwear");
   });
 });

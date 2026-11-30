@@ -37,7 +37,8 @@ export type RenameCategoryInput = {
 
 export type RenameCollectionInput = {
   name: string;
-  year?: number | null;
+  /** Required, so a caller cannot clear the year by omitting it; null means no year. */
+  year: number | null;
 };
 
 /** The two lists a rename names, and the screen's edit draft carries. */
@@ -374,10 +375,10 @@ export function renameCategory(
 }
 
 /**
- * Renames one Collection in place under create's name and year rules. The
- * Collection is identified by its name and year, so a year-only change is a
- * rename of the same entry; an unchanged save stores the same row. Every other
- * row, live or removed, refuses the key because a rename cannot restore a
+ * Renames one Collection in place under create's name and year rules. The year
+ * is part of the rename, not a patch: `null` means no year, and a year-only
+ * change renames the same entry. An unchanged save stores the same row. Every
+ * other row, live or removed, refuses the key because a rename cannot restore a
  * removed entry. An unknown or removed target answers null.
  */
 export function renameCollection(
@@ -413,6 +414,38 @@ export function renameCollection(
   database.db.update(collections).set({ name, year }).where(eq(collections.id, collectionId)).run();
 
   return { id: collectionId, name, year };
+}
+
+/**
+ * Renames one taxonomy entry and rebuilds every Design that names it, in one
+ * transaction: the entry's row first, then the search text of each Design —
+ * never the other way around, because the rebuild reads the entry's new name.
+ * The rebuild is injected as `rebuildSearchText` because Taxonomy cannot import
+ * Designs; a missing or removed target answers null before it runs, and a
+ * rebuild that throws rolls the rename back with it.
+ */
+export function renameTaxonomyEntry(
+  database: Database,
+  kind: TaxonomyEntryKind,
+  id: string,
+  draft: RenameEntryDraft,
+  rebuildSearchText: (database: Database, kind: TaxonomyEntryKind, entryId: string) => void,
+): Category | Collection | null {
+  return database.transaction((tx) => {
+    const renamed =
+      kind === "category"
+        ? renameCategory(tx, id, { name: draft.name })
+        : renameCollection(tx, id, {
+            name: draft.name,
+            year: collectionYearFromInput(draft.year),
+          });
+
+    if (!renamed) return null;
+
+    rebuildSearchText(tx, kind, id);
+
+    return renamed;
+  });
 }
 
 /**

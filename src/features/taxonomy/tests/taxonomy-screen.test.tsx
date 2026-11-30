@@ -1,19 +1,13 @@
 import { act, render, screen, userEvent, within } from "@testing-library/react-native";
+import { eq } from "drizzle-orm";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { designs } from "@/features/database";
 import { DatabaseProvider } from "@/features/database/react";
 import { createSyncSubscribe, createTempDatabase } from "@/features/database/testing";
 import { createDesign, rebuildTaxonomySearchText } from "@/features/designs";
-import type { RenameEntry } from "@/features/taxonomy";
+import { renameTaxonomyEntry, type RenameEntry } from "@/features/taxonomy";
 import { TaxonomyScreen } from "@/features/taxonomy/react";
-import {
-  collectionYearFromInput,
-  createCategory,
-  createCollection,
-  listCategories,
-  listCollections,
-  renameCategory,
-  renameCollection,
-} from "../lib/records";
+import { createCategory, createCollection, listCategories, listCollections } from "../lib/records";
 
 jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
 
@@ -37,22 +31,20 @@ afterEach(() => {
   dispose();
 });
 
-/** The route's composed write: the rename and the Design rebuild in one transaction. */
+/** The route's binding: the shipped composed write. */
 const renameEntry: RenameEntry = (kind, id, draft) =>
-  database.transaction((tx) => {
-    const renamed =
-      kind === "category"
-        ? renameCategory(tx, id, { name: draft.name })
-        : renameCollection(tx, id, {
-            name: draft.name,
-            year: collectionYearFromInput(draft.year),
-          });
+  renameTaxonomyEntry(database, kind, id, draft, rebuildTaxonomySearchText);
 
-    if (!renamed) return null;
-
-    rebuildTaxonomySearchText(tx, kind, id);
-    return renamed;
-  });
+/** The stored search text, the one column a Design read never returns. */
+function searchTextOf(designId: string): string {
+  return (
+    database.db
+      .select({ searchText: designs.searchText })
+      .from(designs)
+      .where(eq(designs.id, designId))
+      .get()?.searchText ?? ""
+  );
+}
 
 /** The management screen inside the provider seams a real launch supplies. */
 async function renderList() {
@@ -223,6 +215,22 @@ test("saving a renamed Category updates the row", async () => {
   expect(row("category", knitwear.id).getByText("Tailoring")).toBeTruthy();
   expect(screen.queryByTestId("edit-category-sheet")).toBeNull();
   expect(listCategories(database).map((category) => category.name)).toContain("Tailoring");
+});
+
+test("saving a renamed Category rebuilds its Designs' search text", async () => {
+  const knitwear = createCategory(database, { name: "Knitwear" });
+  const design = createDesign(database, { name: "Silk slip dress", categoryId: knitwear.id });
+  const user = userEvent.setup();
+
+  await renderList();
+  await user.press(screen.getByRole("button", { name: "Edit Knitwear" }));
+  await user.clear(screen.getByLabelText("Edit category name"));
+  await user.type(screen.getByLabelText("Edit category name"), "Tailoring");
+  await user.press(screen.getByRole("button", { name: "Save" }));
+  await act(async () => live.notify("categories"));
+
+  expect(searchTextOf(design.id)).toBe("silk slip dress tailoring");
+  expect(row("category", knitwear.id).getByText("Tailoring")).toBeTruthy();
 });
 
 test("editing a Collection's year changes its label", async () => {
