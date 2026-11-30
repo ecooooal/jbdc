@@ -614,3 +614,14 @@ export function listDesigns(database: Database): Design[] {
     .orderBy(desc(designs.updatedAt))
     .all();
 }
+
+/**
+ * Forgets one Design's part of the catalog: its Material uses, then the row it
+ * points at, because Designs writes both. A caller runs it inside its own
+ * transaction; an id the catalog no longer holds is forgotten already, so it
+ * deletes nothing and never refuses.
+ */
+export function forgetDesign(database: Database, designId: string): void {
+  database.db.delete(designMaterials).where(eq(designMaterials.designId, designId)).run();
+  database.db.delete(designs).where(eq(designs.id, designId)).run();
+}

@@ -370,3 +370,12 @@ export function listDesignEvents(database: Database, designId: string): DesignEv
     .all()
     .map((row) => toDesignEvent(row));
 }
+
+/**
+ * Forgets one Design's part of the catalog: every Event History recorded for
+ * it. A caller runs it inside its own transaction; an id History holds no
+ * Events for is forgotten already, so it deletes nothing and never refuses.
+ */
+export function forgetDesign(database: Database, designId: string): void {
+  database.db.delete(designEvents).where(eq(designEvents.designId, designId)).run();
+}

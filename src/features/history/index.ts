@@ -8,7 +8,8 @@
  * changes, and the read order. The database's one append writes each Event's
  * row and its JSON. The editable field set is the Design's
  * (`DESIGN_EDITABLE_FIELDS`). History holds no visit state: the Edit screen
- * owns the snapshot (ADR-0004).
+ * owns the snapshot (ADR-0004). It also forgets the Events it holds for one
+ * Design, as that owner's part of a purge.
  */
-export { listDesignEvents, recordEdit, recordImageChange } from "./lib/events";
+export { forgetDesign, listDesignEvents, recordEdit, recordImageChange } from "./lib/events";
 export type { DesignEvent } from "./lib/events";

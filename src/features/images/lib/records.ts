@@ -145,6 +145,29 @@ export function listDesignImages(database: Database, designId: string): Image[] 
     .all();
 }
 
+/**
+ * Forgets one Design's part of the catalog: it reads the stored files its
+ * Images hold, deletes their rows — the foreign key takes their notes with
+ * them — and answers each file once, so a caller that collects duplicates no
+ * longer than the catalog does releases it once. A caller runs it inside its
+ * own transaction, so the files are released only after that transaction
+ * commits. The Design row is not Images' to delete; another owner forgets it.
+ */
+export function forgetDesign(database: Database, designId: string): ImageFile[] {
+  const rows = database.db
+    .select({ contentHash: images.contentHash, extension: images.extension })
+    .from(images)
+    .where(eq(images.designId, designId))
+    .all();
+  const files = new Map<string, ImageFile>();
+
+  for (const row of rows) files.set(`${row.contentHash}.${row.extension}`, row);
+
+  database.db.delete(images).where(eq(images.designId, designId)).run();
+
+  return [...files.values()];
+}
+
 /** Whether a live Design row is there to write to. */
 function designExists(database: Database, designId: string): boolean {
   return (
