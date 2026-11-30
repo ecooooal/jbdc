@@ -12,9 +12,10 @@ import { expectLiveReadReruns } from "@/features/database/testing-live";
 import type { DesignFields, MaterialUse } from "@/features/designs";
 import { createDesign, writeDesign } from "@/features/designs";
 import { listDesignEvents, recordEdit, recordImageChange } from "@/features/history";
+import { designEventCard } from "../lib/cards";
 import { designHistoryRead, materialUseLines } from "../lib/events";
 import { createMaterial } from "@/features/materials";
-import { createCategory, createCollection } from "@/features/taxonomy";
+import { createCategory, createCollection, renameCategory } from "@/features/taxonomy";
 
 /** Seeds a recorded use through the visit's one write path. */
 function addMaterialUse(
@@ -119,6 +120,36 @@ describe("the History live read", () => {
     for (const [table, write] of writes) {
       await expectLiveReadReruns(declaration, table, database, write);
     }
+  });
+
+  test("a past card reads a renamed Category's new name from the name read", () => {
+    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const knitwear = createCategory(database, { name: "Knitwear" }, 15);
+    const event = recordEdit(
+      database,
+      design.id,
+      {
+        before: { ...BEFORE, categoryId: null },
+        after: { ...BEFORE, categoryId: knitwear.id },
+      },
+      20,
+    );
+
+    if (!event) throw new Error("the edit should be recorded");
+
+    renameCategory(database, knitwear.id, { name: "Tailoring" });
+
+    const { events, taxonomy } = designHistoryRead(design.id).read(database);
+
+    expect(events).toEqual([event]);
+
+    const card = designEventCard(events[0]!, taxonomy);
+
+    if (!card) throw new Error("the edit should read as a card");
+
+    expect(card.sections.flatMap((section) => section.lines).map((line) => line.text)).toContain(
+      "Category: None → Tailoring",
+    );
   });
 
   test("keeps the names of a Category and a Collection soft-deleted after an edit", () => {

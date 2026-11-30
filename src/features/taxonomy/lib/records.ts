@@ -31,6 +31,36 @@ export type CreateCollectionInput = {
   year?: number | null;
 };
 
+export type RenameCategoryInput = {
+  name: string;
+};
+
+export type RenameCollectionInput = {
+  name: string;
+  year?: number | null;
+};
+
+/** The two lists a rename names, and the screen's edit draft carries. */
+export type TaxonomyEntryKind = "category" | "collection";
+
+/** What the composed rename takes: the name, plus a Collection's optional year. */
+export type RenameEntryInput = {
+  name: string;
+  year?: number | null;
+};
+
+/**
+ * The write the taxonomy route injects: the entry's rename and the Designs
+ * search-text rebuild composed in one transaction. The screen only reports the
+ * draft and performs this; a refusal comes back as an exception the list folds
+ * into its edit sheet's message.
+ */
+export type RenameEntry = (
+  kind: TaxonomyEntryKind,
+  id: string,
+  input: RenameEntryInput,
+) => Category | Collection | null;
+
 export class InvalidTaxonomyNameError extends Error {
   constructor(
     readonly kind: "category" | "collection",
@@ -304,6 +334,84 @@ export function deleteCollection(
     .run();
 
   return { kind: "removed" };
+}
+
+/**
+ * Renames one Category in place under create's name rule. Every other row,
+ * live or removed, refuses the name because a rename cannot restore a removed
+ * entry: the target keeps its id, and two rows can never share one name. An
+ * unchanged save stores the same row and still answers it; an unknown or
+ * removed target answers null.
+ */
+export function renameCategory(
+  database: Database,
+  categoryId: string,
+  input: RenameCategoryInput,
+): Category | null {
+  const current = database.db
+    .select({ id: categories.id })
+    .from(categories)
+    .where(and(eq(categories.id, categoryId), isNull(categories.deletedAt)))
+    .get();
+
+  if (!current) return null;
+
+  const name = normalizeName("category", input.name);
+  const rows = database.db
+    .select({ id: categories.id })
+    .from(categories)
+    .where(eq(categories.name, name))
+    .all();
+
+  if (rows.some((row) => row.id !== categoryId)) {
+    throw new InvalidTaxonomyNameError("category", "duplicate", taxonomyLabel({ name }));
+  }
+
+  database.db.update(categories).set({ name }).where(eq(categories.id, categoryId)).run();
+
+  return { id: categoryId, name };
+}
+
+/**
+ * Renames one Collection in place under create's name and year rules. The
+ * Collection is identified by its name and year, so a year-only change is a
+ * rename of the same entry; an unchanged save stores the same row. Every other
+ * row, live or removed, refuses the key because a rename cannot restore a
+ * removed entry. An unknown or removed target answers null.
+ */
+export function renameCollection(
+  database: Database,
+  collectionId: string,
+  input: RenameCollectionInput,
+): Collection | null {
+  const current = database.db
+    .select({ id: collections.id })
+    .from(collections)
+    .where(and(eq(collections.id, collectionId), isNull(collections.deletedAt)))
+    .get();
+
+  if (!current) return null;
+
+  const name = normalizeName("collection", input.name);
+  const year = normalizeYear(input.year);
+  const rows = database.db
+    .select({ id: collections.id })
+    .from(collections)
+    .where(
+      and(
+        eq(collections.name, name),
+        year === null ? isNull(collections.year) : eq(collections.year, year),
+      ),
+    )
+    .all();
+
+  if (rows.some((row) => row.id !== collectionId)) {
+    throw new InvalidTaxonomyNameError("collection", "duplicate", taxonomyLabel({ name, year }));
+  }
+
+  database.db.update(collections).set({ name, year }).where(eq(collections.id, collectionId)).run();
+
+  return { id: collectionId, name, year };
 }
 
 /**
