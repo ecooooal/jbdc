@@ -105,13 +105,16 @@ function categoriesQuery(database: Database) {
     .orderBy(asc(categories.name));
 }
 
-/** The owner's Collections, alphabetical, without any she has removed. */
+/**
+ * The owner's Collections, ordered by name then year — no year before any year
+ * — without any she has removed. The id keeps the order stable.
+ */
 function collectionsQuery(database: Database) {
   return database.db
     .select({ id: collections.id, name: collections.name, year: collections.year })
     .from(collections)
     .where(isNull(collections.deletedAt))
-    .orderBy(asc(collections.name));
+    .orderBy(asc(collections.name), asc(collections.year), asc(collections.id));
 }
 
 /** Runs the Category list once. A screen uses the live hook instead. */
@@ -177,7 +180,10 @@ function categoriesWithUsageQuery(database: Database) {
     .orderBy(asc(categories.name));
 }
 
-/** The management screen's Collections, under the same rules as its Categories. */
+/**
+ * The management screen's Collections, ordered like the picker's: name, then
+ * year with no year first, then id.
+ */
 function collectionsWithUsageQuery(database: Database) {
   return database.db
     .select({
@@ -190,7 +196,7 @@ function collectionsWithUsageQuery(database: Database) {
     .leftJoin(designs, and(eq(designs.collectionId, collections.id), isNull(designs.deletedAt)))
     .where(isNull(collections.deletedAt))
     .groupBy(collections.id)
-    .orderBy(asc(collections.name));
+    .orderBy(asc(collections.name), asc(collections.year), asc(collections.id));
 }
 
 /** Runs the management read once. A screen uses the live hook instead. */

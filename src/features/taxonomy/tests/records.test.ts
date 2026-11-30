@@ -23,6 +23,7 @@ import {
   listCategories,
   listCollections,
   readTaxonomyManagement,
+  taxonomyLabel,
   taxonomyManagementRead,
   taxonomyRead,
   TAXONOMY_NAME_MAX_LENGTH,
@@ -266,6 +267,27 @@ describe("a Collection's name and year", () => {
 
     expect(added.id).not.toBe(removed.id);
     expect(listCollections(database)).toEqual([added]);
+  });
+
+  test("both reads order shared names by year, with no year first", () => {
+    const spring2028 = createCollection(database, { name: "Spring", year: 2028 });
+    const springNoYear = createCollection(database, { name: "Spring" });
+    const autumn = createCollection(database, { name: "Autumn", year: 2026 });
+    const spring2027 = createCollection(database, { name: "Spring", year: 2027 });
+
+    expect(listCollections(database)).toEqual([autumn, springNoYear, spring2027, spring2028]);
+    expect(listCollections(database).map(taxonomyLabel)).toEqual([
+      "Autumn (2026)",
+      "Spring",
+      "Spring (2027)",
+      "Spring (2028)",
+    ]);
+    expect(readTaxonomyManagement(database).collections.map(taxonomyLabel)).toEqual([
+      "Autumn (2026)",
+      "Spring",
+      "Spring (2027)",
+      "Spring (2028)",
+    ]);
   });
 });
 
