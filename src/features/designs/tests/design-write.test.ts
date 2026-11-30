@@ -5,7 +5,7 @@ import { getDesign, writeDesign, type MaterialUse } from "@/features/designs";
 import { createStoredDesign } from "@/features/designs/testing";
 import type { ChangeOutcome, DesignWriteResult } from "../lib/records";
 import { listMaterialUses } from "../lib/records";
-import { createMaterial } from "@/features/materials";
+import { createStoredMaterial } from "@/features/materials/testing";
 
 function storedSearchText(database: ReturnType<typeof createTempDatabase>["database"]): string {
   return database.db.select({ searchText: designs.searchText }).from(designs).get()!.searchText;
@@ -41,7 +41,7 @@ describe("one Design write", () => {
 
   test("a refused colour stores neither the row nor its search text", () => {
     const design = createStoredDesign(database, { name: "Wool coat" }, 10);
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
 
     expect(
       writeDesign(
@@ -77,8 +77,8 @@ describe("one Design write", () => {
 
   test("applies field and Material use changes in one write and rebuilds search text once", () => {
     const design = createStoredDesign(database, { name: "Wool coat" }, 10);
-    const wool = createMaterial(database, { name: "Wool" });
-    const silk = createMaterial(database, { name: "Silk crêpe" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
+    const silk = createStoredMaterial(database, { name: "Silk crêpe" });
     const first = addedUse(
       stored(
         writeDesign(
@@ -130,7 +130,7 @@ describe("one Design write", () => {
 
   test("a write that changes nothing leaves the row and its search text alone", () => {
     const design = createStoredDesign(database, { name: "Wool coat" }, 10);
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
     const first = addedUse(
       stored(
         writeDesign(
@@ -184,7 +184,7 @@ describe("one Design write", () => {
 
   test("removing a use reports the removed use and rebuilds search text", () => {
     const design = createStoredDesign(database, { name: "Wool coat" }, 10);
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
     const first = addedUse(
       stored(
         writeDesign(
@@ -216,7 +216,7 @@ describe("one Design write", () => {
 
   test("a use that is no longer stored answers use-missing in its declared place", () => {
     const design = createStoredDesign(database, { name: "Wool coat" }, 10);
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
     const first = addedUse(
       stored(
         writeDesign(
@@ -257,7 +257,7 @@ describe("one Design write", () => {
 
   test("answers design-missing when the Design row is no longer in the catalog", () => {
     const design = createStoredDesign(database, { name: "Wool coat" }, 10);
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
     database.db.update(designs).set({ deletedAt: 15 }).where(eq(designs.id, design.id)).run();
 
     expect(writeDesign(database, design.id, { fields: { name: "Linen shirt" } }, 20)).toEqual({

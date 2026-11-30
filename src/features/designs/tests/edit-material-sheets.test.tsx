@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, userEvent, within } from "@testing-library/react-native";
-import { createMaterial } from "@/features/materials";
+import { createStoredMaterial } from "@/features/materials/testing";
 import { listMaterialUses } from "../lib/records";
 import {
   addMaterialUse,
@@ -48,7 +48,7 @@ async function settleUseWrites() {
 /** A Design with one recorded Wool use. */
 function designWithWoolUse() {
   const design = newDesign();
-  const wool = createMaterial(database, { name: "Wool" });
+  const wool = createStoredMaterial(database, { name: "Wool" });
 
   addMaterialUse(design.id, { materialId: wool.id, colour: "Charcoal", role: "main" });
 
@@ -78,7 +78,7 @@ describe("the Add material sheet", () => {
   test("Add to design stores the use and closes the sheet", async () => {
     const design = newDesign();
 
-    createMaterial(database, { name: "Wool" });
+    createStoredMaterial(database, { name: "Wool" });
 
     await renderEdit(design.id);
     await openAddSheet();
@@ -97,7 +97,7 @@ describe("the Add material sheet", () => {
   test("Cancel discards the unconfirmed use", async () => {
     const design = newDesign();
 
-    createMaterial(database, { name: "Wool" });
+    createStoredMaterial(database, { name: "Wool" });
 
     await renderEdit(design.id);
     await openAddSheet();
@@ -147,7 +147,7 @@ describe("the New material sheet", () => {
   test("Cancel returns to Add material with its choices intact", async () => {
     const design = newDesign();
 
-    createMaterial(database, { name: "Wool" });
+    createStoredMaterial(database, { name: "Wool" });
 
     await renderEdit(design.id);
     await openAddSheet();
@@ -188,7 +188,7 @@ describe("the Edit material sheet", () => {
   test("the Material trigger stacks its choice sheet and picks another Material", async () => {
     const { design } = designWithWoolUse();
 
-    createMaterial(database, { name: "Linen" });
+    createStoredMaterial(database, { name: "Linen" });
 
     await renderEdit(design.id);
     await userEvent.press(screen.getByRole("button", { name: "Edit Wool (Charcoal)" }));

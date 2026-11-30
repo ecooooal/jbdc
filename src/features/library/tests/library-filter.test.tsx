@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { createTempDatabase } from "@/features/database/testing";
 import { changeStatus } from "@/features/designs";
 import { createStoredDesign } from "@/features/designs/testing";
-import { createMaterial } from "@/features/materials";
+import { createStoredMaterial } from "@/features/materials/testing";
 import { createCollection } from "@/features/taxonomy";
 import { renderLibraryScreen } from "./library-screen-fixtures";
 
@@ -70,8 +70,8 @@ test("Filter opens the filter sheet with five Statuses and the live Collections 
 
   createCollection(database, { name: "Spring", year: 2027 }, 1);
   createCollection(database, { name: "Autumn" }, 2);
-  createMaterial(database, { name: "Silk crêpe" }, 1);
-  createMaterial(database, { name: "Wool" }, 2);
+  createStoredMaterial(database, { name: "Silk crêpe" }, 1);
+  createStoredMaterial(database, { name: "Wool" }, 2);
 
   await renderLibrary();
   await openFilters(user);

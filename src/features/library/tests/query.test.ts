@@ -21,7 +21,7 @@ import { createStoredDesign } from "@/features/designs/testing";
 import { writeImages, type ImageStore } from "@/features/images";
 import { createTempImageStore } from "@/features/images/testing";
 import { listLibraryDesigns } from "@/features/library";
-import { createMaterial } from "@/features/materials";
+import { createStoredMaterial } from "@/features/materials/testing";
 import { createCategory, createCollection } from "@/features/taxonomy";
 import { DEFAULT_LIBRARY_FILTER, type LibraryFilter } from "../lib/filter";
 import { catalogHasDesigns, libraryDesignsRead } from "../lib/query";
@@ -109,7 +109,7 @@ describe("the Library read's live declarations", () => {
         designMaterials,
         (db) => {
           const design = createStoredDesign(db, { name: "Wool coat" }, 100);
-          const wool = createMaterial(db, { name: "Wool" }, 200);
+          const wool = createStoredMaterial(db, { name: "Wool" }, 200);
 
           useMaterial(design.id, wool.id, "Oyster", 300);
         },
@@ -249,7 +249,7 @@ describe("the Library read's text", () => {
   });
 
   test("matches a Material name and a Material colour", () => {
-    const silk = createMaterial(database, { name: "Silk crêpe" }, 1);
+    const silk = createStoredMaterial(database, { name: "Silk crêpe" }, 1);
     const design = createStoredDesign(database, { name: "Dress" }, 10);
 
     useMaterial(design.id, silk.id, "Oyster", 20);
@@ -298,8 +298,8 @@ describe("the Library read's facets", () => {
   });
 
   test("the Material filter returns only Designs using a chosen Material", () => {
-    const silk = createMaterial(database, { name: "Silk" }, 1);
-    const wool = createMaterial(database, { name: "Wool" }, 2);
+    const silk = createStoredMaterial(database, { name: "Silk" }, 1);
+    const wool = createStoredMaterial(database, { name: "Wool" }, 2);
     const silkDress = createStoredDesign(database, { name: "Silk dress" }, 10);
     const woolCoat = createStoredDesign(database, { name: "Wool coat" }, 20);
     const both = createStoredDesign(database, { name: "Silk-wool jacket" }, 30);
@@ -315,8 +315,8 @@ describe("the Library read's facets", () => {
 
   test("the facets and the text combine with AND", () => {
     const spring = createCollection(database, { name: "Spring" }, 1);
-    const silk = createMaterial(database, { name: "Silk" }, 2);
-    const wool = createMaterial(database, { name: "Wool" }, 3);
+    const silk = createStoredMaterial(database, { name: "Silk" }, 2);
+    const wool = createStoredMaterial(database, { name: "Wool" }, 3);
     const matching = createStoredDesign(
       database,
       { name: "Silk dress", collectionId: spring.id },

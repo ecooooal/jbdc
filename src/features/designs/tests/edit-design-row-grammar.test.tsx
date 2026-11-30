@@ -1,7 +1,7 @@
 import { act, screen, userEvent, within } from "@testing-library/react-native";
 import { Keyboard } from "react-native";
 import { getDesign } from "@/features/designs";
-import { createMaterial } from "@/features/materials";
+import { createStoredMaterial } from "@/features/materials/testing";
 import { createCategory } from "@/features/taxonomy";
 import {
   addMaterialUse,
@@ -82,7 +82,7 @@ describe("the row grammar", () => {
 
   test("every Material use row trails one pencil", async () => {
     const design = newDesign();
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
 
     addMaterialUse(design.id, { materialId: wool.id, colour: "Charcoal", role: "main" });
 

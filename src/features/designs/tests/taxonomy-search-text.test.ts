@@ -4,7 +4,7 @@ import { createTempDatabase } from "@/features/database/testing";
 import { getDesign, writeDesign } from "@/features/designs";
 import { createStoredDesign } from "@/features/designs/testing";
 import { listLibraryDesigns } from "@/features/library";
-import { createMaterial } from "@/features/materials";
+import { createStoredMaterial } from "@/features/materials/testing";
 import {
   createCategory,
   createCollection,
@@ -71,7 +71,7 @@ describe("rebuilding search text after a taxonomy rename", () => {
   test("a renamed Collection rebuilds from every current field and adds only its name", () => {
     const knitwear = createCategory(database, { name: "Knitwear" }, 1);
     const spring = createCollection(database, { name: "Spring", year: 2027 }, 2);
-    const wool = createMaterial(database, { name: "Wool" }, 3);
+    const wool = createStoredMaterial(database, { name: "Wool" }, 3);
     const design = createStoredDesign(
       database,
       {

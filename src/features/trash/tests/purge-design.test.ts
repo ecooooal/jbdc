@@ -8,7 +8,7 @@ import { changeStatus, getDesignDetail, writeDesign } from "@/features/designs";
 import { createStoredDesign } from "@/features/designs/testing";
 import { writeImages, type ImageStore } from "@/features/images";
 import { createTempImageStore } from "@/features/images/testing";
-import { createMaterial } from "@/features/materials";
+import { createStoredMaterial } from "@/features/materials/testing";
 import { purgeDesign, trashDesign } from "../lib/records";
 
 let database: ReturnType<typeof createTempDatabase>["database"];
@@ -50,7 +50,7 @@ function storedFiles(): string[] {
  */
 async function trashedDesignWithRecords(name = "Wool coat", now = 10) {
   const design = createStoredDesign(database, { name }, now);
-  const wool = createMaterial(database, { name: "Wool" });
+  const wool = createStoredMaterial(database, { name: "Wool" });
 
   writeDesign(
     database,

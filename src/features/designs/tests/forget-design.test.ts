@@ -8,7 +8,7 @@ import { designMaterials, designs } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
 import { forgetDesign, getDesign, writeDesign } from "@/features/designs";
 import { createStoredDesign } from "@/features/designs/testing";
-import { createMaterial } from "@/features/materials";
+import { createStoredMaterial } from "@/features/materials/testing";
 
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;
@@ -24,7 +24,7 @@ afterEach(() => {
 /** One Design with one Material use, as the Designs write stores them. */
 function designWithUse(name: string, now: number) {
   const design = createStoredDesign(database, { name }, now);
-  const wool = createMaterial(database, { name: `${name} wool` }, now);
+  const wool = createStoredMaterial(database, { name: `${name} wool` }, now);
 
   writeDesign(
     database,

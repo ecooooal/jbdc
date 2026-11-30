@@ -11,7 +11,7 @@ import type {
   UpdateMaterialUseInput,
 } from "../lib/records";
 import { listMaterialUses } from "../lib/records";
-import { createMaterial } from "@/features/materials";
+import { createStoredMaterial } from "@/features/materials/testing";
 
 /** The outcomes a stored answer holds; a refusal or a missing row holds none. */
 function outcomesOf(result: DesignWriteResult) {
@@ -83,7 +83,7 @@ describe("material uses", () => {
 
   test("adds a use with a Material, colour, and role", () => {
     const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
-    const silk = createMaterial(database, { name: "Silk crêpe" });
+    const silk = createStoredMaterial(database, { name: "Silk crêpe" });
 
     const use = addMaterialUse(
       database,
@@ -105,7 +105,7 @@ describe("material uses", () => {
 
   test("allows the same Material twice in different colours", () => {
     const design = createStoredDesign(database, { name: "Silk slip dress" });
-    const silk = createMaterial(database, { name: "Silk crêpe" });
+    const silk = createStoredMaterial(database, { name: "Silk crêpe" });
 
     addMaterialUse(database, design.id, {
       materialId: silk.id,
@@ -123,10 +123,10 @@ describe("material uses", () => {
 
   test("orders uses by role (main, secondary, other), then Material name", () => {
     const design = createStoredDesign(database, { name: "Wool coat" });
-    const wool = createMaterial(database, { name: "Wool" });
-    const lining = createMaterial(database, { name: "Cupro lining" });
-    const silk = createMaterial(database, { name: "Silk crêpe" });
-    const trim = createMaterial(database, { name: "Brass buttons" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
+    const lining = createStoredMaterial(database, { name: "Cupro lining" });
+    const silk = createStoredMaterial(database, { name: "Silk crêpe" });
+    const trim = createStoredMaterial(database, { name: "Brass buttons" });
 
     addMaterialUse(database, design.id, {
       materialId: trim.id,
@@ -161,8 +161,8 @@ describe("material uses", () => {
 
   test("rebuilds search text with every Material name and colour, and moves Updated", () => {
     const design = createStoredDesign(database, { name: "Wool coat" }, 10);
-    const wool = createMaterial(database, { name: "Wool" });
-    const lining = createMaterial(database, { name: "Cupro lining" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
+    const lining = createStoredMaterial(database, { name: "Cupro lining" });
 
     addMaterialUse(database, design.id, {
       materialId: wool.id,
@@ -182,7 +182,7 @@ describe("material uses", () => {
 
   test("keeps Material names and colours in search text when a design field is written", () => {
     const design = createStoredDesign(database, { name: "Wool coat" }, 10);
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
 
     addMaterialUse(database, design.id, {
       materialId: wool.id,
@@ -196,7 +196,7 @@ describe("material uses", () => {
 
   test("a soft-deleted Material still resolves the name of an old use", () => {
     const design = createStoredDesign(database, { name: "Wool coat" });
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
 
     addMaterialUse(database, design.id, {
       materialId: wool.id,
@@ -210,7 +210,7 @@ describe("material uses", () => {
 
   test("trims the colour and refuses a blank one without writing", () => {
     const design = createStoredDesign(database, { name: "Wool coat" });
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
 
     expect(
       writeDesign(database, design.id, {
@@ -229,7 +229,7 @@ describe("material uses", () => {
   });
 
   test("answers design-missing for an unknown design and writes nothing", () => {
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
 
     expect(
       writeDesign(database, "missing-design", {
@@ -241,7 +241,7 @@ describe("material uses", () => {
 
   test("corrects a colour, rebuilding search text and moving Updated", () => {
     const design = createStoredDesign(database, { name: "Wool coat" }, 10);
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
     const use = addMaterialUse(
       database,
       design.id,
@@ -264,8 +264,8 @@ describe("material uses", () => {
 
   test("corrects the Material, swapping its name in the search text", () => {
     const design = createStoredDesign(database, { name: "Wool coat" }, 10);
-    const wool = createMaterial(database, { name: "Wool" });
-    const silk = createMaterial(database, { name: "Silk crêpe" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
+    const silk = createStoredMaterial(database, { name: "Silk crêpe" });
     const use = addMaterialUse(
       database,
       design.id,
@@ -282,7 +282,7 @@ describe("material uses", () => {
 
   test("corrects a role without changing search text but still moves Updated", () => {
     const design = createStoredDesign(database, { name: "Wool coat" }, 10);
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
     const use = addMaterialUse(
       database,
       design.id,
@@ -299,8 +299,8 @@ describe("material uses", () => {
 
   test("re-sorts by role then name after a role change", () => {
     const design = createStoredDesign(database, { name: "Wool coat" });
-    const wool = createMaterial(database, { name: "Wool" });
-    const lining = createMaterial(database, { name: "Cupro lining" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
+    const lining = createStoredMaterial(database, { name: "Cupro lining" });
     const woolUse = addMaterialUse(
       database,
       design.id,
@@ -326,8 +326,8 @@ describe("material uses", () => {
 
   test("removes a use, rebuilding search text without its name and colour", () => {
     const design = createStoredDesign(database, { name: "Wool coat" }, 10);
-    const wool = createMaterial(database, { name: "Wool" });
-    const lining = createMaterial(database, { name: "Cupro lining" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
+    const lining = createStoredMaterial(database, { name: "Cupro lining" });
     const woolUse = addMaterialUse(
       database,
       design.id,
@@ -354,7 +354,7 @@ describe("material uses", () => {
 
   test("removing the last use leaves the Design searchable by its own fields", () => {
     const design = createStoredDesign(database, { name: "Wool coat" }, 10);
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
     const use = addMaterialUse(
       database,
       design.id,
@@ -370,7 +370,7 @@ describe("material uses", () => {
 
   test("refuses a blank colour on a correction and writes nothing", () => {
     const design = createStoredDesign(database, { name: "Wool coat" }, 10);
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
     const use = addMaterialUse(
       database,
       design.id,
@@ -394,7 +394,7 @@ describe("material uses", () => {
 
   test("a correction that changes nothing writes nothing", () => {
     const design = createStoredDesign(database, { name: "Wool coat" }, 10);
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
     const use = addMaterialUse(
       database,
       design.id,
@@ -410,7 +410,7 @@ describe("material uses", () => {
 
   test("returns null for an unknown design or use and writes nothing", () => {
     const design = createStoredDesign(database, { name: "Wool coat" }, 10);
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
     const use = addMaterialUse(
       database,
       design.id,
@@ -433,7 +433,7 @@ describe("material uses", () => {
 
   test("the same Material twice in different colours survives correcting one use", () => {
     const design = createStoredDesign(database, { name: "Wool coat" }, 10);
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
     const main = addMaterialUse(
       database,
       design.id,

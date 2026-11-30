@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { categories, materials, type Database } from "@/features/database";
 import { writeDesign } from "@/features/designs";
 import { createStoredDesign } from "@/features/designs/testing";
-import { createMaterial } from "@/features/materials";
+import { createStoredMaterial } from "@/features/materials/testing";
 import { createCategory, createCollection } from "@/features/taxonomy";
 import { database, live, renderDetail, setupDesignDetailFixtures } from "./design-detail-fixtures";
 
@@ -125,7 +125,7 @@ test("renaming the Design's Category re-reads the header", async () => {
 
 test("renaming a Material re-reads Detail", async () => {
   const design = createStoredDesign(database, { name: "Wool coat" });
-  const wool = createMaterial(database, { name: "Wool" });
+  const wool = createStoredMaterial(database, { name: "Wool" });
 
   addMaterialUse(database, design.id, {
     materialId: wool.id,
@@ -358,8 +358,8 @@ test("a design that has recorded nothing still shows both sections in full", asy
 
 test("Detail renders recorded Material uses read-only", async () => {
   const design = createStoredDesign(database, { name: "Wool coat", silhouette: "Straight" });
-  const wool = createMaterial(database, { name: "Wool" });
-  const lining = createMaterial(database, { name: "Cupro lining" });
+  const wool = createStoredMaterial(database, { name: "Wool" });
+  const lining = createStoredMaterial(database, { name: "Cupro lining" });
 
   addMaterialUse(database, design.id, {
     materialId: lining.id,
@@ -380,7 +380,7 @@ test("Detail renders recorded Material uses read-only", async () => {
 
 test("a design with only Material uses opens on Specification", async () => {
   const design = createStoredDesign(database, { name: "Wool coat" });
-  const wool = createMaterial(database, { name: "Wool" });
+  const wool = createStoredMaterial(database, { name: "Wool" });
 
   addMaterialUse(database, design.id, { materialId: wool.id, colour: "Charcoal", role: "main" });
 

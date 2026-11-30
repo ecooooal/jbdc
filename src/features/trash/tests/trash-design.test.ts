@@ -10,7 +10,7 @@ import { listDesignEvents } from "@/features/history";
 import { writeImages, type ImageStore } from "@/features/images";
 import { createTempImageStore } from "@/features/images/testing";
 import { listLibraryDesigns } from "@/features/library";
-import { createMaterial } from "@/features/materials";
+import { createStoredMaterial } from "@/features/materials/testing";
 import { trashDesign } from "../lib/records";
 
 let database: ReturnType<typeof createTempDatabase>["database"];
@@ -45,7 +45,7 @@ function sourceFile(): string {
  */
 async function designWithRecords() {
   const design = createStoredDesign(database, { name: "Wool coat" }, 10);
-  const wool = createMaterial(database, { name: "Wool" });
+  const wool = createStoredMaterial(database, { name: "Wool" });
 
   writeDesign(
     database,

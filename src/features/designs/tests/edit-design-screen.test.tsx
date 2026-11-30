@@ -3,7 +3,7 @@ import { AppState } from "react-native";
 import { getDesign } from "@/features/designs";
 import { createStoredDesign } from "@/features/designs/testing";
 import { listDesignEvents } from "@/features/history";
-import { createMaterial } from "@/features/materials";
+import { createStoredMaterial } from "@/features/materials/testing";
 import { createCategory, createCollection } from "@/features/taxonomy";
 import { listMaterialUses } from "../lib/records";
 import {
@@ -314,7 +314,7 @@ describe("Materials", () => {
 
   test("tapping a use opens its editor with the current Material, colour, and role", async () => {
     const design = newDesign();
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
 
     addMaterialUse(design.id, {
       materialId: wool.id,
@@ -334,7 +334,7 @@ describe("Materials", () => {
 
   test("a colour typed and left writes the use with no Save action", async () => {
     const design = newDesign();
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
 
     addMaterialUse(design.id, {
       materialId: wool.id,
@@ -358,7 +358,7 @@ describe("Materials", () => {
 
   test("a colour typed and finished with Close is written as the sheet closes", async () => {
     const design = newDesign();
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
 
     addMaterialUse(design.id, {
       materialId: wool.id,
@@ -380,7 +380,7 @@ describe("Materials", () => {
 
   test("a use is removed after the second press of Remove from design", async () => {
     const design = newDesign();
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
 
     addMaterialUse(design.id, {
       materialId: wool.id,

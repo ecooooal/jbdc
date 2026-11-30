@@ -15,7 +15,7 @@ import { createStoredDesign } from "@/features/designs/testing";
 import { listDesignEvents, recordEdit, recordImageChange } from "@/features/history";
 import { designEventCard } from "../lib/cards";
 import { designHistoryRead, materialUseLines } from "../lib/events";
-import { createMaterial } from "@/features/materials";
+import { createStoredMaterial } from "@/features/materials/testing";
 import { createCategory, createCollection, renameCategory } from "@/features/taxonomy";
 
 /** Seeds a recorded use through the visit's one write path. */
@@ -246,7 +246,7 @@ describe("recordEdit", () => {
 
   test("one visit that changes fields and Material uses writes one Event carrying both", () => {
     const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
-    const silk = createMaterial(database, { name: "Silk crêpe" });
+    const silk = createStoredMaterial(database, { name: "Silk crêpe" });
     const ivory = addMaterialUse(
       database,
       design.id,
@@ -280,7 +280,7 @@ describe("recordEdit", () => {
 
   test("a visit that only adds a Material use still writes one event", () => {
     const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
     const materialUse = addMaterialUse(
       database,
       design.id,

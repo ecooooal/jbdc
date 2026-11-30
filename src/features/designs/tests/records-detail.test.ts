@@ -15,7 +15,7 @@ import { expectLiveReadReruns } from "@/features/database/testing-live";
 import { changeStatus, recordDecision, writeDesign } from "@/features/designs";
 import { createStoredDesign } from "@/features/designs/testing";
 import { designDetailRead, getDesignDetail } from "../lib/records";
-import { createMaterial } from "@/features/materials";
+import { createStoredMaterial } from "@/features/materials/testing";
 import { createCategory, createCollection } from "@/features/taxonomy";
 
 let database: ReturnType<typeof createTempDatabase>["database"];
@@ -41,7 +41,7 @@ describe("the Detail live read", () => {
   test("re-runs when any table it reads changes", async () => {
     const design = createStoredDesign(database, { name: "Wool coat" });
     const declaration = designDetailRead(design.id);
-    const material = createMaterial(database, { name: "Wool" });
+    const material = createStoredMaterial(database, { name: "Wool" });
     const writes = new Map<LiveReadTable, (db: Database) => void>([
       [designs, (db) => writeDesign(db, design.id, { fields: { description: "Bias cut" } })],
       [categories, (db) => createCategory(db, { name: "Knitwear" })],
@@ -58,7 +58,7 @@ describe("the Detail live read", () => {
             ],
           }),
       ],
-      [materials, (db) => createMaterial(db, { name: "Silk crêpe" })],
+      [materials, (db) => createStoredMaterial(db, { name: "Silk crêpe" })],
       [
         designEvents,
         (db) =>
