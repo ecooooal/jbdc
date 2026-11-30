@@ -1,6 +1,6 @@
 import { Keyboard } from "react-native";
 import { useDatabase } from "@/features/database/react";
-import { createMaterial, MATERIAL_NAME_MAX_LENGTH } from "@/features/materials";
+import { createMaterial } from "@/features/materials";
 import { FieldError } from "@/shared/components/field-error";
 import { SheetBody, SheetFooter } from "@/shared/components/sheet";
 import { SheetHeader } from "@/shared/components/sheet-header";
@@ -53,7 +53,6 @@ export function NewMaterialForm({
         onChangeText={(name) => onFact({ type: "name-changed", name })}
         onSubmitEditing={create}
         placeholder="Name"
-        maxLength={MATERIAL_NAME_MAX_LENGTH}
         autoFocus
         accessibilityLabel="New material name"
       />

@@ -17,7 +17,8 @@ export type CreateMaterialInput = {
 
 /**
  * The one answer a Material create gives: the row it stored, or the name rule
- * that refused it. It never throws.
+ * that refused it. It never throws for a refusal; a database failure still
+ * throws.
  */
 export type CreateMaterialResult =
   { kind: "stored"; material: Material } | { kind: "refused"; field: "name"; message: string };

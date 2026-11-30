@@ -19,7 +19,7 @@ _Note_: the glossary's _Avoid_ on "outcome" is scoped to the Decision Event; the
 One write try as data: the declared write beside its observed ending.
 
 **ending**:
-How an attempt concluded. A validating write answers one: `stored` with the row or rows it wrote, `refused` with the field and the owning module's sentence when a name, year, or colour breaks its rule, or `<noun>-missing` for the row it targeted and did not find. An attach ends in the picker's answer beside the write path's own answer for an attach; a note write ends in the write path's answer for its kind. A write decides its refusal once and never throws for an answer — a database, callback, or programming failure still throws, so a bug is never shown as a refusal. The fold adds only the picker's answer to an attach and is total.
+How an attempt concluded. A validating write answers one: `stored` with the row or rows it wrote, `refused` with the field and the owning module's sentence when a name or colour breaks its rule, or `<noun>-missing` for the row it targeted and did not find. An attach ends in the picker's answer beside the write path's own answer for an attach; a note write ends in the write path's answer for its kind. A write decides its refusal once and never throws for an answer — a database, callback, or programming failure still throws, so a bug is never shown as a refusal. The fold adds only the picker's answer to an attach and is total.
 
 **effects**:
 What a reducer's result asks a runner to perform, carried beside the state it returns. The reducer declares; the runner performs.

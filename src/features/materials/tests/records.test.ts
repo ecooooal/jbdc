@@ -2,9 +2,9 @@ import { eq } from "drizzle-orm";
 import { materials, type Database, type LiveReadTable } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
 import { expectLiveReadReruns } from "@/features/database/testing-live";
-import { createMaterial, MATERIAL_NAME_MAX_LENGTH, readMaterialNames } from "@/features/materials";
+import { createMaterial, readMaterialNames } from "@/features/materials";
 import { createStoredMaterial } from "@/features/materials/testing";
-import { listMaterials, materialsRead } from "../lib/records";
+import { listMaterials, MATERIAL_NAME_MAX_LENGTH, materialsRead } from "../lib/records";
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
