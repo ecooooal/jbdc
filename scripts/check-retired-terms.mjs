@@ -161,6 +161,10 @@ const RETIRED = [
     phrase: "kept aligned",
     replacement: "asks designChange",
   },
+  {
+    phrase: "releaseIfUnreferenced",
+    replacement: "releaseImageFiles",
+  },
 ];
 
 /** Where prose and code are scanned; root-level Markdown is added below. */

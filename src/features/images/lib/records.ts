@@ -148,9 +148,9 @@ export function listDesignImages(database: Database, designId: string): Image[] 
 /**
  * Forgets one Design's part of the catalog: it reads the stored files its
  * Images hold, deletes their rows — the foreign key takes their notes with
- * them — and answers each file once, so a caller that collects duplicates no
- * longer than the catalog does releases it once. A caller runs it inside its
- * own transaction, so the files are released only after that transaction
+ * them — and answers each file once, so a caller that collects the files the
+ * catalog holds releases each one once. A caller runs it inside its own
+ * transaction, so the files are released only after that transaction
  * commits. The Design row is not Images' to delete; another owner forgets it.
  */
 export function forgetDesign(database: Database, designId: string): ImageFile[] {
@@ -243,7 +243,7 @@ function references(database: Database, file: ImageFile): number {
  * The row write is the truth: a store that cannot delete the file leaves it
  * behind, which is the store's problem, so no release can make the write fail.
  */
-function releaseIfUnreferenced(database: Database, store: ImageStore, file: ImageFile): void {
+function releaseFileIfUnreferenced(database: Database, store: ImageStore, file: ImageFile): void {
   if (references(database, file) !== 0) return;
 
   try {
@@ -267,7 +267,7 @@ export function releaseImageFiles(
 ): void {
   if (!store) return;
 
-  for (const file of files) releaseIfUnreferenced(database, store, file);
+  for (const file of files) releaseFileIfUnreferenced(database, store, file);
 }
 
 /**
@@ -371,7 +371,7 @@ export async function writeImages(
       // attempt stored, keeping any file another image still references, so a
       // failed write leaves the store as it found it, and answer the failure as
       // one ending instead of a throw.
-      for (const file of files) releaseIfUnreferenced(database, imageStore, file);
+      for (const file of files) releaseFileIfUnreferenced(database, imageStore, file);
 
       return { kind: "store-failed" };
     }
@@ -380,7 +380,7 @@ export async function writeImages(
       if (!designExists(tx, designId)) {
         // Nothing was written, so release whatever was just copied. A hash
         // another Design already uses stays.
-        for (const file of files) releaseIfUnreferenced(tx, imageStore, file);
+        for (const file of files) releaseFileIfUnreferenced(tx, imageStore, file);
 
         return { kind: "design-missing" };
       }
@@ -429,7 +429,7 @@ export async function writeImages(
       // A skipped file may have landed as a sibling extension's copy; release
       // it when no row references that key. The duplicate's own file is still
       // referenced, so this leaves it in place.
-      for (const file of skippedFiles) releaseIfUnreferenced(tx, imageStore, file);
+      for (const file of skippedFiles) releaseFileIfUnreferenced(tx, imageStore, file);
 
       if (stored.length === 0) {
         // Every file was already there: the Design and its history are exactly
@@ -541,7 +541,7 @@ export async function writeImages(
       createdAt: now,
     });
 
-    releaseIfUnreferenced(tx, imageStore, {
+    releaseFileIfUnreferenced(tx, imageStore, {
       contentHash: image.contentHash,
       extension: image.extension,
     });
