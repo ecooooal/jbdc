@@ -60,12 +60,13 @@ function RoleCell({
  *
  * Edit's table is the bordered card with its filled header. Each use trails one
  * pencil in the fourth column and takes the press wash; the add row carries the
- * Plus glyph and the same wash. Detail drops the border and the pencil and
- * gives the block its own opening: a `Materials` label on a Thread Line, the
- * columns as micro-labels, and each Material name in the medium weight the
- * system gives it, so the Specification's payload reads above the field rows
- * instead of as another one of them. Detail also leads each role with its mark,
- * so the wood of what the Owner chose and the Sage of what the work is doing sit
+ * Plus glyph and the same wash. Detail drops the border and the pencil, and
+ * gives each Material name the medium weight the system gives it, so the
+ * Specification's payload reads above the field rows instead of as another one
+ * of them. Both variants open with the block's own index line — `Materials`, the
+ * spool mark, and a Thread Line to the edge — so the Specification names the
+ * block it holds on either screen. Detail also leads each role with its mark, so
+ * the wood of what the Owner chose and the Sage of what the work is doing sit
  * side by side in one table. One hairline separates each use.
  */
 export function MaterialUsesTable({
@@ -89,89 +90,97 @@ export function MaterialUsesTable({
   const caption = "text-muted-foreground";
 
   return (
-    <ListGroup className={cn(isDetail && "mt-2 rounded-none border-0")}>
-      {isDetail ? (
-        <SectionHeading label="Materials" size="body" tone="ink" className="mb-2" />
-      ) : null}
+    <>
+      <SectionHeading
+        label="Materials"
+        mark="material"
+        size="body"
+        tone="ink"
+        className={cn("mb-2", isDetail && "mt-2")}
+      />
 
-      <View
-        className={cn(
-          "flex-row gap-3",
-          isDetail ? "pb-2" : "border-border bg-muted/40 border-b px-4 py-2",
+      <ListGroup className={cn(isDetail && "rounded-none border-0")}>
+        <View
+          className={cn(
+            "flex-row gap-3",
+            isDetail ? "pb-2" : "border-border bg-muted/40 border-b px-4 py-2",
+          )}
+        >
+          <Text
+            variant={isDetail ? "labelSm" : "small"}
+            className={cn(column.material, isDetail && caption)}
+          >
+            Material
+          </Text>
+          <Text
+            variant={isDetail ? "labelSm" : "small"}
+            className={cn(column.colour, isDetail && caption)}
+          >
+            Colour
+          </Text>
+          <Text
+            variant={isDetail ? "labelSm" : "small"}
+            className={cn(column.role, isDetail && caption)}
+          >
+            Role
+          </Text>
+          {onUsePress ? <View className="w-4" /> : null}
+        </View>
+
+        {uses.length === 0 ? (
+          <EmptyLine
+            row={!isDetail}
+            divided={!isDetail && !!onAddPress}
+            className={cn(isDetail && "py-3")}
+          >
+            No materials added
+          </EmptyLine>
+        ) : (
+          uses.map((materialUse) => {
+            const row = (
+              <Pressable
+                key={materialUse.id}
+                onPress={onUsePress ? () => onUsePress(materialUse) : undefined}
+                accessibilityRole={onUsePress ? "button" : undefined}
+                accessibilityLabel={
+                  onUsePress
+                    ? `Edit ${materialUse.materialName} (${materialUse.colour})`
+                    : undefined
+                }
+                className={cn(
+                  "flex-row gap-3",
+                  isDetail
+                    ? "py-3"
+                    : cn("border-border border-b px-4 py-3", !onAddPress && "last:border-b-0"),
+                  onUsePress && "active:bg-accent",
+                )}
+              >
+                <Text className={cn(column.material, isDetail && "font-medium")}>
+                  {materialUse.materialName}
+                </Text>
+                <Text className={column.colour}>{materialUse.colour}</Text>
+                <RoleCell role={materialUse.role} className={column.role} marked={isDetail} />
+                {onUsePress ? (
+                  <View className="w-4">
+                    <RowPencil />
+                  </View>
+                ) : null}
+              </Pressable>
+            );
+
+            if (!isDetail) return row;
+
+            return (
+              <View key={materialUse.id}>
+                <Hairline />
+                {row}
+              </View>
+            );
+          })
         )}
-      >
-        <Text
-          variant={isDetail ? "labelSm" : "small"}
-          className={cn(column.material, isDetail && caption)}
-        >
-          Material
-        </Text>
-        <Text
-          variant={isDetail ? "labelSm" : "small"}
-          className={cn(column.colour, isDetail && caption)}
-        >
-          Colour
-        </Text>
-        <Text
-          variant={isDetail ? "labelSm" : "small"}
-          className={cn(column.role, isDetail && caption)}
-        >
-          Role
-        </Text>
-        {onUsePress ? <View className="w-4" /> : null}
-      </View>
 
-      {uses.length === 0 ? (
-        <EmptyLine
-          row={!isDetail}
-          divided={!isDetail && !!onAddPress}
-          className={cn(isDetail && "py-3")}
-        >
-          No materials added
-        </EmptyLine>
-      ) : (
-        uses.map((materialUse) => {
-          const row = (
-            <Pressable
-              key={materialUse.id}
-              onPress={onUsePress ? () => onUsePress(materialUse) : undefined}
-              accessibilityRole={onUsePress ? "button" : undefined}
-              accessibilityLabel={
-                onUsePress ? `Edit ${materialUse.materialName} (${materialUse.colour})` : undefined
-              }
-              className={cn(
-                "flex-row gap-3",
-                isDetail
-                  ? "py-3"
-                  : cn("border-border border-b px-4 py-3", !onAddPress && "last:border-b-0"),
-                onUsePress && "active:bg-accent",
-              )}
-            >
-              <Text className={cn(column.material, isDetail && "font-medium")}>
-                {materialUse.materialName}
-              </Text>
-              <Text className={column.colour}>{materialUse.colour}</Text>
-              <RoleCell role={materialUse.role} className={column.role} marked={isDetail} />
-              {onUsePress ? (
-                <View className="w-4">
-                  <RowPencil />
-                </View>
-              ) : null}
-            </Pressable>
-          );
-
-          if (!isDetail) return row;
-
-          return (
-            <View key={materialUse.id}>
-              <Hairline />
-              {row}
-            </View>
-          );
-        })
-      )}
-
-      {onAddPress ? <AddRow label="Add material" onPress={onAddPress} /> : null}
-    </ListGroup>
+        {onAddPress ? <AddRow label="Add material" onPress={onAddPress} /> : null}
+      </ListGroup>
+    </>
   );
 }

@@ -5,6 +5,7 @@ import {
   RectangleVertical,
   Settings,
   Sun,
+  Trash2,
   type LucideIcon,
 } from "lucide-react-native";
 import { Pressable, View } from "react-native";
@@ -162,6 +163,7 @@ export function SettingsMenu({
           <Text>Categories and collections</Text>
         </DropdownMenuItem>
         <DropdownMenuItem textValue="Trash" onPress={() => router.push("/trash")}>
+          <Icon as={Trash2} aria-hidden className="text-muted-foreground size-3.5" />
           <Text>Trash</Text>
         </DropdownMenuItem>
       </DropdownMenuContent>
