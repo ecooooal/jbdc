@@ -39,14 +39,14 @@ describe("the taxonomy list's new-entry sheet", () => {
       createInitialTaxonomyListState(),
       { type: "new-entry-opened", kind: "category" },
       { type: "new-entry-name-changed", name: "Dress" },
-      { type: "new-entry-refused", message: "That category is already in the list." },
+      { type: "new-entry-refused", message: "Dress is already in the list." },
     );
 
     expect(refused.newEntry).toEqual({
       kind: "category",
       name: "Dress",
       year: "",
-      error: "That category is already in the list.",
+      error: "Dress is already in the list.",
     });
   });
 
@@ -54,7 +54,7 @@ describe("the taxonomy list's new-entry sheet", () => {
     const typed = send(
       createInitialTaxonomyListState(),
       { type: "new-entry-opened", kind: "category" },
-      { type: "new-entry-refused", message: "That category is already in the list." },
+      { type: "new-entry-refused", message: "Dress is already in the list." },
       { type: "new-entry-name-changed", name: "Knitwear" },
     );
 

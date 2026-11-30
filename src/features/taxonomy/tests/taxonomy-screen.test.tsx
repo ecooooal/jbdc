@@ -100,6 +100,23 @@ test("the list adds a Collection with its year", async () => {
   ]);
 });
 
+test("a refused new collection names its label and keeps the draft", async () => {
+  createCollection(database, { name: "Spring", year: 2027 });
+  const user = userEvent.setup();
+
+  await renderList();
+  await user.press(screen.getByRole("button", { name: "New collection" }));
+  await user.type(screen.getByLabelText("New collection name"), "Spring");
+  await user.type(screen.getByLabelText("New collection year"), "2027");
+  await user.press(screen.getByRole("button", { name: "Add to list" }));
+
+  expect(screen.getByTestId("new-collection-sheet")).toBeTruthy();
+  expect(screen.getByText("Spring (2027) is already in the list.")).toBeTruthy();
+  expect(screen.getByLabelText("New collection name")).toHaveDisplayValue("Spring");
+  expect(screen.getByLabelText("New collection year")).toHaveDisplayValue("2027");
+  expect(listCollections(database)).toHaveLength(1);
+});
+
 test("the delete confirmation names how many Designs use the entry", async () => {
   const knitwear = createCategory(database, { name: "Knitwear" });
   createDesign(database, { name: "Ribbed top", categoryId: knitwear.id });

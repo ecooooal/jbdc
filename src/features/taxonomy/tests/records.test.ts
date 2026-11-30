@@ -227,20 +227,23 @@ describe("a Collection's name and year", () => {
     expect(listCollections(database)).toEqual(expect.arrayContaining([spring2027, spring2028]));
   });
 
-  test("refuses a second Collection with the same name and year", () => {
+  test("refuses a second Collection with the same name and year, naming its label", () => {
     createCollection(database, { name: "Spring", year: 2027 });
 
     expect(() => createCollection(database, { name: " Spring ", year: 2027 })).toThrow(
+      "Spring (2027) is already in the list.",
+    );
+    expect(() => createCollection(database, { name: "Spring", year: 2027 })).toThrow(
       InvalidTaxonomyNameError,
     );
     expect(listCollections(database)).toHaveLength(1);
   });
 
-  test("refuses two no-year Collections with the same name", () => {
+  test("refuses two no-year Collections with the same name, naming its label", () => {
     createCollection(database, { name: "Spring" });
 
     expect(() => createCollection(database, { name: " Spring " })).toThrow(
-      InvalidTaxonomyNameError,
+      "Spring is already in the list.",
     );
     expect(listCollections(database)).toHaveLength(1);
   });
@@ -438,11 +441,11 @@ describe("creating a name the list already knows", () => {
     ]);
   });
 
-  test("a live Category's name is refused without writing", () => {
+  test("a live Category's name is refused without writing, naming its label", () => {
     createCategory(database, { name: "Knitwear" });
 
     expect(() => createCategory(database, { name: " Knitwear " })).toThrow(
-      "That category is already in the list.",
+      "Knitwear is already in the list.",
     );
     expect(
       listCategories(database).filter((category) => category.name === "Knitwear"),

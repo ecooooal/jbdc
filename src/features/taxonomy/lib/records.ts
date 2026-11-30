@@ -35,13 +35,15 @@ export class InvalidTaxonomyNameError extends Error {
   constructor(
     readonly kind: "category" | "collection",
     readonly reason: "empty" | "too_long" | "duplicate",
+    /** What a duplicate refusal names: the entry's label, year included. */
+    label?: string,
   ) {
     super(
       reason === "empty"
         ? `A ${kind} needs a name.`
         : reason === "too_long"
           ? `A ${kind} name can be at most ${TAXONOMY_NAME_MAX_LENGTH} characters.`
-          : `That ${kind} is already in the list.`,
+          : `${label ?? `That ${kind}`} is already in the list.`,
     );
     this.name = "InvalidTaxonomyNameError";
   }
@@ -318,7 +320,7 @@ export function createCategory(
     .all();
 
   if (rows.some((row) => row.deletedAt === null)) {
-    throw new InvalidTaxonomyNameError("category", "duplicate");
+    throw new InvalidTaxonomyNameError("category", "duplicate", taxonomyLabel({ name }));
   }
 
   const removed = rows[0];
@@ -377,7 +379,7 @@ export function createCollection(
     .all();
 
   if (rows.some((row) => row.deletedAt === null)) {
-    throw new InvalidTaxonomyNameError("collection", "duplicate");
+    throw new InvalidTaxonomyNameError("collection", "duplicate", taxonomyLabel({ name, year }));
   }
 
   const removed = rows[0];
