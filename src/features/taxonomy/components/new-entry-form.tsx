@@ -1,11 +1,9 @@
 import { Keyboard } from "react-native";
 import { useDatabase } from "@/features/database/react";
 import { FieldError } from "@/shared/components/field-error";
-import { FormField } from "@/shared/components/form-field";
 import { SheetBody, SheetFooter } from "@/shared/components/sheet";
 import { SheetHeader } from "@/shared/components/sheet-header";
 import { Button } from "@/shared/components/ui/button";
-import { Input } from "@/shared/components/ui/input";
 import { Text } from "@/shared/components/ui/text";
 import {
   collectionYearFromInput,
@@ -13,8 +11,8 @@ import {
   createCollection,
   InvalidCollectionYearError,
   InvalidTaxonomyNameError,
-  TAXONOMY_NAME_MAX_LENGTH,
 } from "../lib/records";
+import { EntryFields } from "./entry-fields";
 
 /** What the new-entry form reports: it creates, or names its refusal, or closes. */
 export type NewEntryFact =
@@ -30,7 +28,8 @@ export type NewEntryFact =
  * The form owns the write because only the taxonomy package knows how to create
  * an entry; the surface keeps the draft, the refusal, and what a completed
  * create selects. That is what lets the list and the New design form share the
- * same sheet without either owning the other's decisions.
+ * same sheet without either owning the other's decisions. Its edit sibling
+ * shares the field block but not the write: the route composes that one.
  */
 export function NewEntryForm({
   kind,
@@ -87,31 +86,15 @@ export function NewEntryForm({
     <SheetBody testID={`new-${kind}-sheet`} scroll>
       <SheetHeader title={title} closeLabel={`Close new ${kind}`} onClose={close} />
 
-      <FormField label="Name">
-        <Input
-          value={name}
-          onChangeText={onNameChange}
-          onSubmitEditing={create}
-          placeholder={kind === "category" ? "Knitwear" : "Spring 2027"}
-          maxLength={TAXONOMY_NAME_MAX_LENGTH}
-          returnKeyType="done"
-          autoFocus
-          accessibilityLabel={`New ${kind} name`}
-        />
-      </FormField>
-
-      {kind === "collection" ? (
-        <FormField label="Year">
-          <Input
-            value={year}
-            onChangeText={onYearChange}
-            placeholder="Optional"
-            keyboardType="number-pad"
-            returnKeyType="done"
-            accessibilityLabel="New collection year"
-          />
-        </FormField>
-      ) : null}
+      <EntryFields
+        kind={kind}
+        surface="new"
+        name={name}
+        year={year}
+        onNameChange={onNameChange}
+        onYearChange={onYearChange}
+        onSubmit={create}
+      />
 
       {error ? <FieldError message={error} /> : null}
 

@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { ChevronLeft, Trash2 } from "lucide-react-native";
-import { ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ConfirmSheet } from "@/shared/components/confirm-sheet";
 import { Sheet } from "@/shared/components/sheet";
@@ -10,15 +10,18 @@ import { ListGroup } from "@/shared/components/list-group";
 import { Icon } from "@/shared/components/ui/icon";
 import { Text } from "@/shared/components/ui/text";
 import type { TaxonomyEntryKind } from "../lib/list-reducer";
-import { taxonomyLabel } from "../lib/records";
+import { taxonomyLabel, type RenameEntry } from "../lib/records";
 import { useTaxonomyList } from "../lib/use-taxonomy-list";
 import { useTaxonomyManagement } from "../lib/use-taxonomy-management";
+import { EditEntryForm } from "./edit-entry-form";
 import { NewEntryForm } from "./new-entry-form";
 
-/** One live row as both the section and the delete question read it. */
+/** One live row as the section, the edit sheet, and the delete question read it. */
 type TaxonomyRow = {
   id: string;
   label: string;
+  name: string;
+  year: number | null;
   usage: number;
 };
 
@@ -35,9 +38,10 @@ function usageSentence(label: string, usage: number): string {
 /**
  * One list on the management screen: its name in the serif voice, then one
  * hairline box holding the live rows and the section's add action. A row is its
- * label, its count in the muted mono voice, and one trailing trash control;
- * the add action is the box's last row. An empty section keeps its box and one
- * quiet line, because the add action must stay reachable.
+ * label, its count in the muted mono voice, and one trailing trash control; its
+ * body opens the edit sheet and announces `Edit <label>`, while the trash keeps
+ * its own control. The add action is the box's last row. An empty section keeps
+ * its box and one quiet line, because the add action must stay reachable.
  */
 function TaxonomySection({
   kind,
@@ -45,6 +49,7 @@ function TaxonomySection({
   addLabel,
   rows,
   onAdd,
+  onEdit,
   onDelete,
 }: {
   kind: TaxonomyEntryKind;
@@ -52,6 +57,7 @@ function TaxonomySection({
   addLabel: string;
   rows: TaxonomyRow[];
   onAdd: () => void;
+  onEdit: (row: TaxonomyRow) => void;
   onDelete: (id: string) => void;
 }) {
   return (
@@ -69,24 +75,35 @@ function TaxonomySection({
             <View
               key={row.id}
               testID={`taxonomy-${kind}-${row.id}`}
-              className="border-border flex-row items-center gap-3 border-b px-4 py-3"
+              className="border-border flex-row items-center border-b"
             >
-              <View className="min-w-0 flex-1 gap-1">
-                <Text className="leading-6">{row.label}</Text>
-                <Text variant="monoSm" className="text-muted-foreground">
-                  {designCount(row.usage)}
-                </Text>
-              </View>
-              <Button
-                size="icon"
-                variant="ghost"
-                accessibilityLabel={`Delete ${row.label}`}
-                accessibilityHint="Opens the delete question"
-                hitSlop={4}
-                onPress={() => onDelete(row.id)}
+              <Pressable
+                role="button"
+                accessibilityLabel={`Edit ${row.label}`}
+                accessibilityHint="Opens the edit sheet"
+                onPress={() => onEdit(row)}
+                pressRetentionOffset={16}
+                className="active:bg-accent min-h-11 min-w-0 flex-1 flex-row items-center gap-3 px-4 py-3"
               >
-                <Icon as={Trash2} className="text-muted-foreground size-4" />
-              </Button>
+                <View className="min-w-0 flex-1 gap-1">
+                  <Text className="leading-6">{row.label}</Text>
+                  <Text variant="monoSm" className="text-muted-foreground">
+                    {designCount(row.usage)}
+                  </Text>
+                </View>
+              </Pressable>
+              <View className="pr-2">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  accessibilityLabel={`Delete ${row.label}`}
+                  accessibilityHint="Opens the delete question"
+                  hitSlop={4}
+                  onPress={() => onDelete(row.id)}
+                >
+                  <Icon as={Trash2} className="text-muted-foreground size-4" />
+                </Button>
+              </View>
             </View>
           ))
         )}
@@ -100,24 +117,31 @@ function TaxonomySection({
 /**
  * Categories and collections, reached from the Library's gear menu. Two
  * sections list the live entries alphabetically with how many Designs use each;
- * each section adds an entry through the shared new-entry sheet, and a row's
- * trash control asks before it removes the entry. Removing is a soft delete: the
- * entry leaves every picker, while every Design that already chose it keeps
- * rendering its name. The list's decisions — which sheet is open and what the
- * delete question is about — live in its reducer; this component renders them.
+ * each section adds an entry through the shared new-entry sheet, a row's body
+ * opens the edit sheet, and a row's trash control asks before it removes the
+ * entry. Removing is a soft delete: the entry leaves every picker, while every
+ * Design that already chose it keeps rendering its name. A rename goes through
+ * the route's composed write, which changes the entry and rebuilds every Design
+ * that names it in one transaction. The list's decisions — which sheet is open,
+ * the edit draft, and what the delete question is about — live in its reducer;
+ * this component renders them.
  */
-export function TaxonomyScreen() {
+export function TaxonomyScreen({ renameEntry }: { renameEntry: RenameEntry }) {
   const { categories, collections, error, status } = useTaxonomyManagement();
-  const [state, send] = useTaxonomyList();
+  const [state, send] = useTaxonomyList(renameEntry);
 
   const categoryRows: TaxonomyRow[] = categories.map((category) => ({
     id: category.id,
     label: category.name,
+    name: category.name,
+    year: null,
     usage: category.usage,
   }));
   const collectionRows: TaxonomyRow[] = collections.map((collection) => ({
     id: collection.id,
     label: taxonomyLabel(collection),
+    name: collection.name,
+    year: collection.year,
     usage: collection.usage,
   }));
 
@@ -156,6 +180,15 @@ export function TaxonomyScreen() {
               addLabel="New category"
               rows={categoryRows}
               onAdd={() => send({ type: "new-entry-opened", kind: "category" })}
+              onEdit={(row) =>
+                send({
+                  type: "edit-requested",
+                  kind: "category",
+                  id: row.id,
+                  name: row.name,
+                  year: row.year,
+                })
+              }
               onDelete={(id) => send({ type: "delete-requested", kind: "category", id })}
             />
 
@@ -165,6 +198,15 @@ export function TaxonomyScreen() {
               addLabel="New collection"
               rows={collectionRows}
               onAdd={() => send({ type: "new-entry-opened", kind: "collection" })}
+              onEdit={(row) =>
+                send({
+                  type: "edit-requested",
+                  kind: "collection",
+                  id: row.id,
+                  name: row.name,
+                  year: row.year,
+                })
+              }
               onDelete={(id) => send({ type: "delete-requested", kind: "collection", id })}
             />
           </View>
@@ -193,6 +235,21 @@ export function TaxonomyScreen() {
 
               send({ type: "new-entry-closed" });
             }}
+          />
+        ) : null}
+      </Sheet>
+
+      <Sheet open={state.editing !== null} onClose={() => send({ type: "edit-dismissed" })}>
+        {state.editing ? (
+          <EditEntryForm
+            kind={state.editing.kind}
+            name={state.editing.name}
+            year={state.editing.year}
+            error={state.editing.error}
+            onNameChange={(name) => send({ type: "edit-name-changed", name })}
+            onYearChange={(year) => send({ type: "edit-year-changed", year })}
+            onSave={() => send({ type: "edit-save-pressed" })}
+            onClose={() => send({ type: "edit-dismissed" })}
           />
         ) : null}
       </Sheet>

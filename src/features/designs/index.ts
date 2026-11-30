@@ -9,7 +9,14 @@ export { DESIGN_EDITABLE_FIELDS, DESIGN_IDENTITY_FIELDS, designFieldLabel } from
 export type { DesignEditableField } from "./lib/fields";
 export { DESIGN_SECTIONS } from "./lib/sections";
 export type { DesignSectionTab } from "./lib/sections";
-export { createDesign, forgetDesign, getDesign, getDesignDetail, writeDesign } from "./lib/records";
+export {
+  createDesign,
+  forgetDesign,
+  getDesign,
+  getDesignDetail,
+  rebuildTaxonomySearchText,
+  writeDesign,
+} from "./lib/records";
 export type { Design, DesignFields, MaterialUse, MaterialUsesPair } from "./lib/records";
 export { designChange } from "./lib/design-change";
 export type { DesignChange, DesignFieldChange } from "./lib/design-change";

@@ -2,9 +2,18 @@ import { act, render, screen, userEvent, within } from "@testing-library/react-n
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { DatabaseProvider } from "@/features/database/react";
 import { createSyncSubscribe, createTempDatabase } from "@/features/database/testing";
-import { createDesign } from "@/features/designs";
+import { createDesign, rebuildTaxonomySearchText } from "@/features/designs";
+import type { RenameEntry } from "@/features/taxonomy";
 import { TaxonomyScreen } from "@/features/taxonomy/react";
-import { createCategory, createCollection, listCategories, listCollections } from "../lib/records";
+import {
+  collectionYearFromInput,
+  createCategory,
+  createCollection,
+  listCategories,
+  listCollections,
+  renameCategory,
+  renameCollection,
+} from "../lib/records";
 
 jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
 
@@ -28,12 +37,29 @@ afterEach(() => {
   dispose();
 });
 
+/** The route's composed write: the rename and the Design rebuild in one transaction. */
+const renameEntry: RenameEntry = (kind, id, draft) =>
+  database.transaction((tx) => {
+    const renamed =
+      kind === "category"
+        ? renameCategory(tx, id, { name: draft.name })
+        : renameCollection(tx, id, {
+            name: draft.name,
+            year: collectionYearFromInput(draft.year),
+          });
+
+    if (!renamed) return null;
+
+    rebuildTaxonomySearchText(tx, kind, id);
+    return renamed;
+  });
+
 /** The management screen inside the provider seams a real launch supplies. */
 async function renderList() {
   return render(
     <SafeAreaProvider initialMetrics={INITIAL_METRICS}>
       <DatabaseProvider database={database} subscribe={live.subscribe}>
-        <TaxonomyScreen />
+        <TaxonomyScreen renameEntry={renameEntry} />
       </DatabaseProvider>
     </SafeAreaProvider>,
   );
@@ -156,4 +182,78 @@ test("Keep leaves the entry in the list", async () => {
 
   expect(screen.getByTestId(`taxonomy-category-${knitwear.id}`)).toBeTruthy();
   expect(screen.queryByTestId("delete-taxonomy-sheet")).toBeNull();
+});
+
+test("a Category row opens the edit sheet prefilled with its name", async () => {
+  const knitwear = createCategory(database, { name: "Knitwear" });
+  const user = userEvent.setup();
+
+  await renderList();
+  await user.press(screen.getByRole("button", { name: "Edit Knitwear" }));
+
+  expect(screen.getByTestId("edit-category-sheet")).toBeTruthy();
+  expect(screen.getByLabelText("Edit category name")).toHaveDisplayValue("Knitwear");
+  expect(screen.queryByLabelText("Edit collection year")).toBeNull();
+  expect(listCategories(database)).toContainEqual({ id: knitwear.id, name: "Knitwear" });
+});
+
+test("a Collection row opens the edit sheet prefilled with its name and year", async () => {
+  createCollection(database, { name: "Spring", year: 2027 });
+  const user = userEvent.setup();
+
+  await renderList();
+  await user.press(screen.getByRole("button", { name: "Edit Spring (2027)" }));
+
+  expect(screen.getByTestId("edit-collection-sheet")).toBeTruthy();
+  expect(screen.getByLabelText("Edit collection name")).toHaveDisplayValue("Spring");
+  expect(screen.getByLabelText("Edit collection year")).toHaveDisplayValue("2027");
+});
+
+test("saving a renamed Category updates the row", async () => {
+  const knitwear = createCategory(database, { name: "Knitwear" });
+  const user = userEvent.setup();
+
+  await renderList();
+  await user.press(screen.getByRole("button", { name: "Edit Knitwear" }));
+  await user.clear(screen.getByLabelText("Edit category name"));
+  await user.type(screen.getByLabelText("Edit category name"), "Tailoring");
+  await user.press(screen.getByRole("button", { name: "Save" }));
+  await act(async () => live.notify("categories"));
+
+  expect(row("category", knitwear.id).getByText("Tailoring")).toBeTruthy();
+  expect(screen.queryByTestId("edit-category-sheet")).toBeNull();
+  expect(listCategories(database).map((category) => category.name)).toContain("Tailoring");
+});
+
+test("editing a Collection's year changes its label", async () => {
+  const spring = createCollection(database, { name: "Spring", year: 2027 });
+  const user = userEvent.setup();
+
+  await renderList();
+  await user.press(screen.getByRole("button", { name: "Edit Spring (2027)" }));
+  await user.clear(screen.getByLabelText("Edit collection year"));
+  await user.type(screen.getByLabelText("Edit collection year"), "2028");
+  await user.press(screen.getByRole("button", { name: "Save" }));
+  await act(async () => live.notify("collections"));
+
+  expect(row("collection", spring.id).getByText("Spring (2028)")).toBeTruthy();
+  expect(listCollections(database)).toEqual([{ ...spring, year: 2028 }]);
+});
+
+test("a collision keeps the edit sheet open with its draft", async () => {
+  createCategory(database, { name: "Knitwear" });
+  const user = userEvent.setup();
+
+  await renderList();
+  await user.press(screen.getByRole("button", { name: "Edit Knitwear" }));
+  await user.clear(screen.getByLabelText("Edit category name"));
+  await user.type(screen.getByLabelText("Edit category name"), "Dress");
+  await user.press(screen.getByRole("button", { name: "Save" }));
+
+  expect(screen.getByTestId("edit-category-sheet")).toBeTruthy();
+  expect(screen.getByLabelText("Edit category name")).toHaveDisplayValue("Dress");
+  expect(screen.getByText("Dress is already in the list.")).toBeTruthy();
+  expect(screen.getByText("Knitwear")).toBeTruthy();
+  expect(listCategories(database).filter((category) => category.name === "Dress")).toHaveLength(1);
+  expect(listCategories(database).map((category) => category.name)).toContain("Knitwear");
 });

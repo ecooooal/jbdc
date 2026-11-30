@@ -1,3 +1,4 @@
+import { createReducerTester } from "@/shared/testing/reducer-tester";
 import {
   createInitialTaxonomyListState,
   taxonomyListReducer,
@@ -21,6 +22,7 @@ describe("the taxonomy list's new-entry sheet", () => {
   test("starts closed with no draft", () => {
     expect(createInitialTaxonomyListState()).toEqual({
       newEntry: { kind: null, name: "", year: "", error: null },
+      editing: null,
       confirming: null,
     });
   });
@@ -97,6 +99,120 @@ describe("the taxonomy list's new-entry sheet", () => {
     );
 
     expect(closed.newEntry).toEqual({ kind: null, name: "", year: "", error: null });
+  });
+});
+
+describe("the taxonomy list's edit sheet", () => {
+  /** The one row an edit was asked for. */
+  function openEdit(
+    kind: "category" | "collection" = "category",
+    year: number | null = null,
+  ): TaxonomyListState {
+    return send(createInitialTaxonomyListState(), {
+      type: "edit-requested",
+      kind,
+      id: kind === "category" ? DRESS : SPRING,
+      name: kind === "category" ? "Dress" : "Spring",
+      year,
+    });
+  }
+
+  test("opening a Category prefills its name and no year", () => {
+    expect(openEdit().editing).toEqual({
+      kind: "category",
+      id: DRESS,
+      name: "Dress",
+      year: "",
+      error: null,
+    });
+  });
+
+  test("opening a Collection prefills its name and year", () => {
+    expect(openEdit("collection", 2027).editing).toEqual({
+      kind: "collection",
+      id: SPRING,
+      name: "Spring",
+      year: "2027",
+      error: null,
+    });
+  });
+
+  test("editing either field clears an earlier refusal", () => {
+    const refused = send(
+      openEdit(),
+      { type: "edit-refused", message: "Dress is already in the list." },
+      { type: "edit-name-changed", name: "Knitwear" },
+    );
+
+    expect(refused.editing).toMatchObject({ name: "Knitwear", error: null });
+
+    const yearTyped = send(
+      openEdit("collection", 2027),
+      { type: "edit-refused", message: "Spring (2028) is already in the list." },
+      { type: "edit-year-changed", year: "2028" },
+    );
+
+    expect(yearTyped.editing).toMatchObject({ year: "2028", error: null });
+  });
+
+  test("Save declares the draft's rename even when nothing changed", () => {
+    const tester = createReducerTester(taxonomyListReducer, openEdit());
+
+    tester.send({ type: "edit-save-pressed" });
+
+    expect(tester.getState()).toEqual(openEdit());
+    expect(tester.getEffects()).toEqual([
+      { type: "rename-entry", kind: "category", id: DRESS, name: "Dress", year: "" },
+    ]);
+  });
+
+  test("a Collection's year-only change is the same declared rename", () => {
+    const tester = createReducerTester(taxonomyListReducer, openEdit("collection", 2027));
+
+    tester.send({ type: "edit-year-changed", year: "2028" });
+    tester.send({ type: "edit-save-pressed" });
+
+    expect(tester.getEffects()).toEqual([
+      { type: "rename-entry", kind: "collection", id: SPRING, name: "Spring", year: "2028" },
+    ]);
+  });
+
+  test("a stored rename closes the sheet", () => {
+    const stored = send(openEdit(), { type: "edit-stored" });
+
+    expect(stored.editing).toBeNull();
+  });
+
+  test("a refusal keeps the sheet, the draft, and the message", () => {
+    const refused = send(openEdit(), {
+      type: "edit-refused",
+      message: "Dress is already in the list.",
+    });
+
+    expect(refused.editing).toEqual({
+      kind: "category",
+      id: DRESS,
+      name: "Dress",
+      year: "",
+      error: "Dress is already in the list.",
+    });
+  });
+
+  test("a missing entry closes the sheet", () => {
+    expect(send(openEdit(), { type: "edit-missing" }).editing).toBeNull();
+  });
+
+  test("dismissing drops the draft", () => {
+    expect(send(openEdit(), { type: "edit-dismissed" }).editing).toBeNull();
+  });
+
+  test("Save with no sheet open declares nothing", () => {
+    const tester = createReducerTester(taxonomyListReducer, createInitialTaxonomyListState());
+
+    tester.send({ type: "edit-save-pressed" });
+
+    expect(tester.getState()).toEqual(createInitialTaxonomyListState());
+    expect(tester.getEffects()).toEqual([]);
   });
 });
 

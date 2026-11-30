@@ -4,6 +4,7 @@
  * soft deletion; screens only pick from it.
  */
 export {
+  collectionYearFromInput,
   createCategory,
   createCollection,
   deleteCategory,
@@ -13,4 +14,4 @@ export {
   renameCollection,
   taxonomyLabel,
 } from "./lib/records";
-export type { Collection, TaxonomyNames } from "./lib/records";
+export type { Collection, RenameEntry, TaxonomyNames } from "./lib/records";

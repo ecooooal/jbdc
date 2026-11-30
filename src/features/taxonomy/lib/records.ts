@@ -43,22 +43,23 @@ export type RenameCollectionInput = {
 /** The two lists a rename names, and the screen's edit draft carries. */
 export type TaxonomyEntryKind = "category" | "collection";
 
-/** What the composed rename takes: the name, plus a Collection's optional year. */
-export type RenameEntryInput = {
+/** The draft an edit sheet reports: the name, plus a Collection's typed year. */
+export type RenameEntryDraft = {
   name: string;
-  year?: number | null;
+  /** The Collection's year as typed; the empty string means no year. */
+  year: string;
 };
 
 /**
  * The write the taxonomy route injects: the entry's rename and the Designs
- * search-text rebuild composed in one transaction. The screen only reports the
- * draft and performs this; a refusal comes back as an exception the list folds
- * into its edit sheet's message.
+ * search-text rebuild composed in one transaction. The screen reports the
+ * draft and the runner performs this; a refusal comes back as an exception the
+ * list folds into its edit sheet's message.
  */
 export type RenameEntry = (
   kind: TaxonomyEntryKind,
   id: string,
-  input: RenameEntryInput,
+  draft: RenameEntryDraft,
 ) => Category | Collection | null;
 
 export class InvalidTaxonomyNameError extends Error {

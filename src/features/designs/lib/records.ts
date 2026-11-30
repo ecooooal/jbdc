@@ -192,9 +192,10 @@ function normalizeName(raw: string): string {
 
 /**
  * Lowercased name, description, Specification, Creative direction, Category,
- * Collection, and every Material use's name and colour, rebuilt on every write.
- * The taxonomy and Material names are read from their tables, so a rename lands
- * in the search text the next time the design is written.
+ * Collection, and every Material use's name and colour. Every Design write
+ * rebuilds it, and a taxonomy rename asks `rebuildTaxonomySearchText` to rebuild
+ * the Designs that name the entry, so the Library follows a new name without a
+ * Design write and without a moved `updatedAt`.
  */
 function buildSearchText(
   design: DesignFields,
