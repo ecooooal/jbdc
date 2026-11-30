@@ -206,6 +206,66 @@ describe("collection records", () => {
   });
 });
 
+describe("a Collection's name and year", () => {
+  let database: ReturnType<typeof createTempDatabase>["database"];
+  let dispose: () => void;
+
+  beforeEach(() => {
+    ({ database, dispose } = createTempDatabase());
+  });
+
+  afterEach(() => {
+    dispose();
+  });
+
+  test("stores two Collections under one name when their years differ", () => {
+    const spring2027 = createCollection(database, { name: "Spring", year: 2027 });
+    const spring2028 = createCollection(database, { name: "Spring", year: 2028 });
+
+    expect(spring2028.id).not.toBe(spring2027.id);
+    expect(listCollections(database)).toHaveLength(2);
+    expect(listCollections(database)).toEqual(expect.arrayContaining([spring2027, spring2028]));
+  });
+
+  test("refuses a second Collection with the same name and year", () => {
+    createCollection(database, { name: "Spring", year: 2027 });
+
+    expect(() => createCollection(database, { name: " Spring ", year: 2027 })).toThrow(
+      InvalidTaxonomyNameError,
+    );
+    expect(listCollections(database)).toHaveLength(1);
+  });
+
+  test("refuses two no-year Collections with the same name", () => {
+    createCollection(database, { name: "Spring" });
+
+    expect(() => createCollection(database, { name: " Spring " })).toThrow(
+      InvalidTaxonomyNameError,
+    );
+    expect(listCollections(database)).toHaveLength(1);
+  });
+
+  test("restores a removed Collection when its name and year return", () => {
+    const removed = createCollection(database, { name: "Spring", year: 2027 });
+    deleteCollection(database, removed.id, 100);
+
+    const restored = createCollection(database, { name: " Spring ", year: 2027 });
+
+    expect(restored).toEqual(removed);
+    expect(listCollections(database)).toEqual([removed]);
+  });
+
+  test("adds a new entry when a removed Collection's name returns under a new year", () => {
+    const removed = createCollection(database, { name: "Spring", year: 2027 });
+    deleteCollection(database, removed.id, 100);
+
+    const added = createCollection(database, { name: "Spring", year: 2028 });
+
+    expect(added.id).not.toBe(removed.id);
+    expect(listCollections(database)).toEqual([added]);
+  });
+});
+
 describe("removing a taxonomy entry", () => {
   let database: ReturnType<typeof createTempDatabase>["database"];
   let dispose: () => void;
@@ -378,16 +438,6 @@ describe("creating a name the list already knows", () => {
     ]);
   });
 
-  test("a deleted Collection's name restores its row with the year it stored", () => {
-    const removed = createCollection(database, { name: "SS24", year: 2022 });
-    deleteCollection(database, removed.id, 100);
-
-    const restored = createCollection(database, { name: "SS24" });
-
-    expect(restored).toEqual(removed);
-    expect(listCollections(database)).toEqual([removed]);
-  });
-
   test("a live Category's name is refused without writing", () => {
     createCategory(database, { name: "Knitwear" });
 
@@ -397,14 +447,5 @@ describe("creating a name the list already knows", () => {
     expect(
       listCategories(database).filter((category) => category.name === "Knitwear"),
     ).toHaveLength(1);
-  });
-
-  test("a live Collection's name is refused without writing", () => {
-    createCollection(database, { name: "Spring", year: 2027 });
-
-    expect(() => createCollection(database, { name: " Spring " })).toThrow(
-      "That collection is already in the list.",
-    );
-    expect(listCollections(database)).toHaveLength(1);
   });
 });

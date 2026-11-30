@@ -344,9 +344,12 @@ export function createCategory(
 }
 
 /**
- * Writes one Collection and returns it in the shape a picker selects. The year
- * is optional; when present it must be a real four-digit year. The name rules
- * are the Category rules, and a restored Collection keeps the year it stored.
+ * Writes one Collection and returns it in the shape a picker selects. A
+ * Collection is identified by its name and its year, so the same name may be
+ * added again under a different year; a pair that is already live is refused.
+ * The year is optional; when present it must be a real four-digit year. A
+ * removed Collection restores only when its name and year both return, and it
+ * keeps the year it stored.
  */
 export function createCollection(
   database: Database,
@@ -365,7 +368,12 @@ export function createCollection(
       deletedAt: collections.deletedAt,
     })
     .from(collections)
-    .where(eq(collections.name, name))
+    .where(
+      and(
+        eq(collections.name, name),
+        year === null ? isNull(collections.year) : eq(collections.year, year),
+      ),
+    )
     .all();
 
   if (rows.some((row) => row.deletedAt === null)) {

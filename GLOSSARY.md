@@ -39,7 +39,7 @@ The garment type a design is, chosen from a list the owner maintains. At most on
 _Avoid_: type, tag, label
 
 **Collection**:
-A named, owner-managed group of designs, usually one season's body of work, with an optional year. A design belongs to at most one collection, and to none.
+A named, owner-managed group of designs, usually one season's body of work, with an optional year. Its name and year together identify it — absence is a year of its own — so two collections may share a name when their years differ. A design belongs to at most one collection, and to none.
 _Avoid_: season, line, drop
 
 **Taxonomy**:
