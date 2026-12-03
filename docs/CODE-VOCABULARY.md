@@ -39,6 +39,11 @@ The fields one write is asked to change: an absent field is left alone, and an e
 **the flush**:
 The visit's one write of the drafts it still owes. Leaving a text row, changing a tab, backgrounding the app, opening another editor, confirming the trash question, and closing the screen all flush; `writesDrafts` narrows a row swap to the text row it left, and only a close arms the number of writes it declared and records the visit's one Event when they settle. It asks the design change which fields differ instead of predicting the store's normalization, so a stronger normalization cannot silently drop a draft.
 
+## The Design search
+
+**the design search**:
+`src/features/designs/lib/search-text.ts`: the one module that owns what a Design is findable by. `designSearchText` resolves the Design's Category and Collection names and each Material use's name and colour from the database, then builds the stored `search_text` from its name, description, Specification and Creative direction values — blanks filtered, one space between parts, lowercased. The Collection year is deliberately out: a year names the season, not the Design, so matching it would return every Design filed in that year rather than the one the Owner asked for. `createDesign`, `writeDesign`, and the taxonomy rename's rebuild store its answer.
+
 ## The Event append
 
 **the append**:

@@ -10,6 +10,11 @@ import { SPECIFICATION_FIELDS } from "./specification-fields";
  * description, Specification and Creative direction values, the names its
  * Category and Collection resolve to, and each Material use's Material name and
  * colour.
+ *
+ * The Collection year is deliberately absent. A year names the season, not the
+ * Design, so matching it would return every Design filed in that year rather
+ * than the one the Owner asked for; the Collection facet narrows by the entry
+ * as a whole, year included, while search stays a name match.
  */
 function searchableParts(
   design: Design,

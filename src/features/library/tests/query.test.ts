@@ -9,6 +9,7 @@ import {
   designs,
   designMaterials,
   images,
+  materials,
   type Database,
   type DesignStatus,
   type ImageKind,
@@ -257,6 +258,92 @@ describe("the Library read's text", () => {
 
     expect(names({ text: "crêpe" })).toEqual(["Dress"]);
     expect(names({ text: "oyster" })).toEqual(["Dress"]);
+  });
+
+  test("a later write decides what finds a Design by its name and its fields", () => {
+    const design = createStoredDesign(
+      database,
+      {
+        name: "Silk slip dress",
+        description: "Bias cut",
+        silhouette: "A-line",
+        mood: "Quiet storm",
+      },
+      10,
+    );
+
+    expect(names({ text: "silk slip" })).toEqual(["Silk slip dress"]);
+    expect(names({ text: "a-line" })).toEqual(["Silk slip dress"]);
+    expect(names({ text: "quiet storm" })).toEqual(["Silk slip dress"]);
+
+    writeDesign(
+      database,
+      design.id,
+      {
+        fields: {
+          name: "Wool coat",
+          description: "Heavy twill",
+          silhouette: "Straight",
+          mood: "Weathering",
+        },
+      },
+      20,
+    );
+
+    expect(names({ text: "silk slip" })).toEqual([]);
+    expect(names({ text: "a-line" })).toEqual([]);
+    expect(names({ text: "quiet storm" })).toEqual([]);
+    expect(names({ text: "wool coat" })).toEqual(["Wool coat"]);
+    expect(names({ text: "heavy twill" })).toEqual(["Wool coat"]);
+    expect(names({ text: "straight" })).toEqual(["Wool coat"]);
+    expect(names({ text: "weathering" })).toEqual(["Wool coat"]);
+  });
+
+  test("a later write adds the Material and Collection names that find a Design", () => {
+    const spring = createStoredCollection(database, { name: "Spring", year: 2027 }, 1);
+    const silk = createStoredMaterial(database, { name: "Silk crêpe" }, 2);
+    const design = createStoredDesign(database, { name: "Dress" }, 10);
+
+    expect(names({ text: "crêpe" })).toEqual([]);
+    expect(names({ text: "ivory" })).toEqual([]);
+    expect(names({ text: "spring" })).toEqual([]);
+
+    writeDesign(
+      database,
+      design.id,
+      {
+        fields: { collectionId: spring.id },
+        uses: [{ kind: "add", input: { materialId: silk.id, colour: "Ivory", role: "main" } }],
+      },
+      20,
+    );
+
+    expect(names({ text: "crêpe" })).toEqual(["Dress"]);
+    expect(names({ text: "ivory" })).toEqual(["Dress"]);
+    expect(names({ text: "spring" })).toEqual(["Dress"]);
+  });
+
+  test("a Collection's year matches no Design", () => {
+    const spring = createStoredCollection(database, { name: "Spring", year: 2027 }, 1);
+
+    createStoredDesign(database, { name: "Silk dress", collectionId: spring.id }, 10);
+
+    expect(names({ text: "spring" })).toEqual(["Silk dress"]);
+    expect(names({ text: "2027" })).toEqual([]);
+  });
+
+  test("a removed Material's name still finds the Designs that use it", () => {
+    const wool = createStoredMaterial(database, { name: "Wool" }, 1);
+    const design = createStoredDesign(database, { name: "Coat" }, 10);
+
+    useMaterial(design.id, wool.id, "Charcoal", 20);
+    database.db.update(materials).set({ deletedAt: 30 }).where(eq(materials.id, wool.id)).run();
+
+    // A later write rebuilds the text and must keep the old Material name.
+    writeDesign(database, design.id, { fields: { description: "Heavy twill" } }, 40);
+
+    expect(names({ text: "wool" })).toEqual(["Coat"]);
+    expect(names({ text: "charcoal" })).toEqual(["Coat"]);
   });
 
   test("treats a percent sign as a literal character", () => {
