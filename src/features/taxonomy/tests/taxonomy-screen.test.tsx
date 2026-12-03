@@ -8,7 +8,7 @@ import { rebuildTaxonomySearchText } from "@/features/designs";
 import { createStoredDesign } from "@/features/designs/testing";
 import { renameTaxonomyEntry, type RenameEntry } from "@/features/taxonomy";
 import { TaxonomyScreen } from "@/features/taxonomy/react";
-import { listCategories, listCollections } from "../lib/records";
+import { deleteCategory, listCategories, listCollections } from "../lib/records";
 import { createStoredCategory, createStoredCollection } from "../testing";
 
 jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
@@ -270,4 +270,26 @@ test("a collision keeps the edit sheet open with its draft", async () => {
   expect(screen.getByText("Knitwear")).toBeTruthy();
   expect(listCategories(database).filter((category) => category.name === "Dress")).toHaveLength(1);
   expect(listCategories(database).map((category) => category.name)).toContain("Knitwear");
+});
+
+test("a rename of a vanished row closes the sheet without an error", async () => {
+  const knitwear = createStoredCategory(database, { name: "Knitwear" });
+  const user = userEvent.setup();
+
+  await renderList();
+  await user.press(screen.getByRole("button", { name: "Edit Knitwear" }));
+  await user.clear(screen.getByLabelText("Edit category name"));
+  await user.type(screen.getByLabelText("Edit category name"), "Tailoring");
+
+  deleteCategory(database, knitwear.id);
+  await act(async () => live.notify("categories"));
+
+  expect(screen.getByTestId("edit-category-sheet")).toBeTruthy();
+  expect(screen.queryByText("Knitwear")).toBeNull();
+
+  await user.press(screen.getByRole("button", { name: "Save" }));
+
+  expect(screen.queryByTestId("edit-category-sheet")).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(listCategories(database).map((category) => category.name)).not.toContain("Tailoring");
 });
