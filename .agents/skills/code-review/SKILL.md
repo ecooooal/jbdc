@@ -55,7 +55,7 @@ Issue both sub-agent calls together, in the foreground, and aggregate the report
 
 - The full diff command and commit list.
 - The list of standards-source files you found in step 3 (ADR sweep included), and the absolute path to `.agents/skills/code-review/smell-baseline.md` with an instruction to read it in full and apply it.
-- The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces. Under 400 words."
+- The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Before calling a finding hard, check the ticket body you were given: a pattern the ticket's own step mandates is a **Conflict**, not a violation — name the step and the rule. Skip anything tooling enforces. Under 400 words."
 
 **Spec sub-agent prompt** should include:
 
@@ -80,6 +80,8 @@ Then take exactly one path:
 
 - **No `Fix` items** — write the one-line brief to `/tmp/opencode/repair-<n>.md` and post it anyway: `Reviewed at <sha> — no Fix items`. Then return. No dispatch, no delta. The comment is mandatory: it is the only record that the merge followed a review.
 - **`Fix` items** — call the Skill tool with "dispatch-repair". It turns the findings into one brief; in the orchestrator flow it runs in this session, so you own the dispositions, the posting, and the dispatch, while the skill owns the brief's format and the one-round rule. Pass the model the caller named for this ticket, if any; otherwise `dispatch-repair` inherits the session's.
+
+A **Conflict** — a finding against a pattern the ticket's own text mandates — is recorded with the step it names and the rule it cites, and escalated to the caller in the aggregate. It is never a silent `Fix`, and it never holds the merge on its own.
 
 The clean path posts the same way `dispatch-repair` does — `--body-file`, never `--body` — and, without tracker write access or a ticket to comment on, keeps the file and returns its path.
 
