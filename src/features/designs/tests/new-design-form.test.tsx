@@ -192,3 +192,48 @@ test("the block reads the picked pair and a refusal stays in the new-entry sheet
     dispose();
   }
 });
+
+test("an invalid collection year keeps the sheet open and the corrected year is selected", async () => {
+  const { database, dispose } = createTempDatabase();
+  const user = userEvent.setup();
+
+  try {
+    await renderForm(database);
+
+    await user.type(screen.getByLabelText("Design name"), "Silk slip dress");
+    await openTaxonomy();
+    await user.press(screen.getByRole("button", { name: "New collection" }));
+    await user.type(screen.getByLabelText("New collection name"), "Spring");
+    await user.type(screen.getByLabelText("New collection year"), "abc");
+    await user.press(screen.getByRole("button", { name: "Add to list" }));
+
+    expect(
+      screen.getByText("A collection year must be a whole number between 1 and 9999."),
+    ).toBeTruthy();
+    expect(screen.getByLabelText("New collection name")).toHaveDisplayValue("Spring");
+    expect(screen.getByLabelText("New collection year")).toHaveDisplayValue("abc");
+
+    await user.clear(screen.getByLabelText("New collection year"));
+    await user.type(screen.getByLabelText("New collection year"), "2027");
+    await user.press(screen.getByRole("button", { name: "Add to list" }));
+    await act(async () => live.notify("collections"));
+
+    const taxonomySheet = within(screen.getByTestId("taxonomy-sheet"));
+
+    expect(taxonomySheet.getByText("Spring (2027)")).toBeTruthy();
+    expect(screen.queryByTestId("new-collection-sheet")).toBeNull();
+
+    await user.press(taxonomySheet.getByRole("button", { name: "Close category and collection" }));
+    await user.press(screen.getByRole("button", { name: "Create design" }));
+
+    const collectionId = listDesigns(database)[0]?.collectionId;
+
+    expect(
+      collectionId === null || collectionId === undefined
+        ? null
+        : readTaxonomyNames(database).collections.get(collectionId),
+    ).toMatchObject({ name: "Spring", year: 2027 });
+  } finally {
+    dispose();
+  }
+});
