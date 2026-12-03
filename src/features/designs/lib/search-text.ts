@@ -1,4 +1,5 @@
-import type { Database } from "@/features/database";
+import { sql, type SQL } from "drizzle-orm";
+import { designs, type Database } from "@/features/database";
 import { readTaxonomyNames } from "@/features/taxonomy";
 import { CREATIVE_DIRECTION_FIELDS } from "./creative-direction-fields";
 import { listMaterialUses } from "./material-uses";
@@ -59,4 +60,32 @@ export function designSearchText(database: Database, design: Design): string {
     .filter(Boolean)
     .join(" ")
     .toLowerCase();
+}
+
+/** The typed phrase as the stored text holds it: trimmed and lowercased. */
+function normalizedSearchText(text: string): string {
+  return text.trim().toLowerCase();
+}
+
+/**
+ * `LIKE` metacharacters as their literal characters. The backslash escapes the
+ * escape character itself, so a stored backslash stays one backslash.
+ */
+function escapedLikeText(text: string): string {
+  return text.replace(/[\\%_]/g, (character) => `\\${character}`);
+}
+
+/**
+ * The condition the Library matches a typed phrase with, beside the text that
+ * phrase is matched against. The phrase is trimmed and lowercased, and its
+ * `%`, `_`, and `\` match themselves rather than acting as wildcards. Text that
+ * is empty after trimming answers no condition, so an empty search box keeps
+ * the whole Library.
+ */
+export function designSearchCondition(text: string): SQL | null {
+  const phrase = normalizedSearchText(text);
+
+  if (phrase.length === 0) return null;
+
+  return sql`${designs.searchText} like ${`%${escapedLikeText(phrase)}%`} escape '\\'`;
 }

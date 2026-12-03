@@ -13,7 +13,7 @@ uses recorded on it, and the screens that show and edit it. Public entries are
 | The Specification and Creative direction field lists | `lib/specification-fields.ts`, `lib/creative-direction-fields.ts` |
 | Reading and writing a Design | `lib/records.ts` |
 | One Design's Material uses, ordered, with Material names resolved | `lib/material-uses.ts` |
-| What a Design is findable by: the stored search text and the names it resolves | `lib/search-text.ts` |
+| What a Design is findable by: the stored search text, the names it resolves, and the Library's match condition | `lib/search-text.ts` |
 | A Status move, the one Event a rejection records, and a later decision | `lib/status-writes.ts` |
 | What an edit changed, which drafts a flush owes, and whether a visit records an Event | `lib/design-change.ts` |
 | Role labels, name limits, whitespace-to-null, the one Status label rule | `lib/material-use-role.ts`, `lib/limits.ts`, `lib/optional-text.ts`, `lib/status.ts` |

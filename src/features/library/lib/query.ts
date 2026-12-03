@@ -10,6 +10,7 @@ import {
   type DesignStatus,
   type LiveReadDeclaration,
 } from "@/features/database";
+import { designSearchCondition } from "@/features/designs";
 import { coverOf, type Image } from "@/features/images";
 import { readTaxonomyNames, taxonomyLabel } from "@/features/taxonomy";
 import { DEFAULT_LIBRARY_FILTER, type LibraryFilter } from "./filter";
@@ -35,24 +36,8 @@ type LibraryDesignRow = {
 };
 
 /**
- * The literal text a name, a description, or a taxonomy entry must contain.
- * Trimmed and lowercased to match the `search_text` the write path maintains.
- */
-function normalizedText(text: string): string {
-  return text.trim().toLowerCase();
-}
-
-/**
- * `LIKE` metacharacters as their literal characters. The backslash escapes the
- * escape character itself, so a stored backslash stays one backslash.
- */
-function escapedLikeText(text: string): string {
-  return text.replace(/[\\%_]/g, (character) => `\\${character}`);
-}
-
-/**
  * The Library's filtered query: the chosen Statuses, Collections, Materials,
- * and the literal text over `search_text`, with no soft-deleted rows, most
+ * and the design search's text condition, with no soft-deleted rows, most
  * recently updated first. Within one facet the values are ORed; across facets
  * and the text they are ANDed. An empty Status set can match no row; an empty
  * text, Collection set, or Material set adds no predicate.
@@ -62,12 +47,10 @@ function escapedLikeText(text: string): string {
 function libraryDesignsQuery(database: Database, filter: LibraryFilter) {
   if (filter.statuses.length === 0) return null;
 
-  const text = normalizedText(filter.text);
+  const textCondition = designSearchCondition(filter.text);
   const predicates = [isNull(designs.deletedAt), inArray(designs.status, [...filter.statuses])];
 
-  if (text.length > 0) {
-    predicates.push(sql`${designs.searchText} like ${`%${escapedLikeText(text)}%`} escape '\\'`);
-  }
+  if (textCondition) predicates.push(textCondition);
 
   if (filter.collectionIds.length > 0) {
     predicates.push(inArray(designs.collectionId, [...filter.collectionIds]));
