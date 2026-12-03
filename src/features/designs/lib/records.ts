@@ -7,7 +7,6 @@ import {
   designEvents,
   designMaterials,
   designs,
-  MATERIAL_USE_ROLES,
   materials,
 } from "@/features/database";
 import { readMaterialNames } from "@/features/materials";
@@ -16,7 +15,9 @@ import { CREATIVE_DIRECTION_FIELDS } from "./creative-direction-fields";
 import { designChange, fieldsAfterPatch } from "./design-change";
 import { DESIGN_EDITABLE_FIELDS, type DesignEditableField } from "./fields";
 import { DESIGN_NAME_MAX_LENGTH, designNameProblem } from "./limits";
+import { compareMaterialUses, listMaterialUses, type MaterialUse } from "./material-uses";
 import { normalizeOptionalText } from "./optional-text";
+import { designSearchText } from "./search-text";
 import type { DesignSectionField } from "./sections";
 import { SPECIFICATION_FIELDS } from "./specification-fields";
 
@@ -49,16 +50,8 @@ export type CreateDesignResult =
  */
 export type DesignPatch = Partial<DesignFields>;
 
-/** A Material use with the Material's name resolved, as a table shows it. */
-export type MaterialUse = {
-  id: string;
-  designId: string;
-  materialId: string;
-  materialName: string;
-  colour: string;
-  role: MaterialUseRole;
-  createdAt: number;
-};
+export type { MaterialUse };
+export { listMaterialUses };
 
 /** One new use of a Material on a Design. */
 export type AddMaterialUseInput = {
@@ -181,97 +174,6 @@ function optionalTextValues<Field extends DesignSectionField>(
   return values;
 }
 
-/**
- * Lowercased name, description, Specification, Creative direction, Category,
- * Collection, and every Material use's name and colour. Every Design write
- * rebuilds it, and a taxonomy rename asks `rebuildTaxonomySearchText` to rebuild
- * the Designs that name the entry, so the Library follows a new name without a
- * Design write and without a moved `updatedAt`.
- */
-function buildSearchText(
-  design: DesignFields,
-  category: string | null,
-  collection: string | null,
-  materialUseParts: readonly string[],
-): string {
-  return [
-    design.name,
-    design.description,
-    ...SPECIFICATION_FIELDS.map(({ field }) => design[field]),
-    ...CREATIVE_DIRECTION_FIELDS.map(({ field }) => design[field]),
-    category,
-    collection,
-    ...materialUseParts,
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
-}
-
-/** The names a Design's stored Category and Collection ids resolve to, or null. */
-function designTaxonomyNames(
-  database: Database,
-  categoryId: string | null,
-  collectionId: string | null,
-): { category: string | null; collection: string | null } {
-  const names = readTaxonomyNames(database);
-
-  return {
-    category: categoryId ? (names.categories.get(categoryId) ?? null) : null,
-    collection: collectionId ? (names.collections.get(collectionId)?.name ?? null) : null,
-  };
-}
-
-const MATERIAL_USE_ROLE_ORDER = Object.fromEntries(
-  MATERIAL_USE_ROLES.map((role, index) => [role, index]),
-) as Record<MaterialUseRole, number>;
-
-function compareMaterialUses(left: MaterialUse, right: MaterialUse): number {
-  return (
-    MATERIAL_USE_ROLE_ORDER[left.role] - MATERIAL_USE_ROLE_ORDER[right.role] ||
-    left.materialName.localeCompare(right.materialName) ||
-    left.createdAt - right.createdAt ||
-    left.id.localeCompare(right.id)
-  );
-}
-
-/**
- * One Design's Material uses, ordered by role (main, secondary, other), then
- * Material name. The names come from one Material name read — deleted entries
- * included, so a use written before a Material was removed keeps its name.
- * A write passes the read it already made, so a write reads names once.
- */
-export function listMaterialUses(
-  database: Database,
-  designId: string,
-  names: ReadonlyMap<string, string> = readMaterialNames(database),
-): MaterialUse[] {
-  const rows = database.db
-    .select({
-      id: designMaterials.id,
-      designId: designMaterials.designId,
-      materialId: designMaterials.materialId,
-      colour: designMaterials.colour,
-      role: designMaterials.role,
-      createdAt: designMaterials.createdAt,
-    })
-    .from(designMaterials)
-    .where(eq(designMaterials.designId, designId))
-    .all();
-
-  return rows
-    .map((row) => ({
-      ...row,
-      materialName: names.get(row.materialId) ?? row.materialId,
-    }))
-    .sort(compareMaterialUses);
-}
-
-/** Each linked Material's name and colour, ready for `buildSearchText`. */
-function materialUseSearchParts(uses: readonly MaterialUse[]): string[] {
-  return uses.flatMap((use) => [use.materialName, use.colour]);
-}
-
 /** The editable column values a write stores for a Design. */
 function editableValues(design: Design): Partial<Design> {
   return Object.fromEntries(
@@ -308,7 +210,6 @@ export function createDesign(
   const description = normalizeOptionalText(input.description);
   const categoryId = input.categoryId ?? null;
   const collectionId = input.collectionId ?? null;
-  const taxonomy = designTaxonomyNames(database, categoryId, collectionId);
   const design: Design = {
     id: database.newId(),
     name,
@@ -327,7 +228,7 @@ export function createDesign(
     .insert(designs)
     .values({
       ...design,
-      searchText: buildSearchText(design, taxonomy.category, taxonomy.collection, []),
+      searchText: designSearchText(database, design),
     })
     .run();
 
@@ -336,12 +237,13 @@ export function createDesign(
 
 /**
  * The one write path for a Design and its Material uses. A caller declares the
- * field and use changes; this function reads the row and its uses once, decides
- * once whether anything changed, and stores the row, its uses, the rebuilt
- * `search_text`, and the moved `updatedAt` in one transaction. An observer sees
- * the row and its search text together or not at all. It answers once: what it
- * stored with one outcome per declared change, the rule that refused it, or
- * `design-missing` when the Design row is no longer in the catalog.
+ * field and use changes; this function reads the row and its uses once for the
+ * change decision, then stores the row, its uses, the `search_text` that
+ * `designSearchText` rebuilds from resolved names, and the moved `updatedAt` in
+ * one transaction. An observer sees the row and its search text together or not
+ * at all. It answers once: what it stored with one outcome per declared change,
+ * the rule that refused it, or `design-missing` when the Design row is no
+ * longer in the catalog.
  */
 export function writeDesign(
   database: Database,
@@ -400,8 +302,10 @@ export function writeDesign(
       return change;
     });
 
-    // One name read and one use read per write. Both the search rebuild and the
-    // returned uses work from these, so a write never walks either table twice.
+    // The uses are read once here, for the change decision and the returned
+    // uses. The stored `search_text` resolves its names again through
+    // `designSearchText` after the use rows are written, so the row and its
+    // text still land together.
     const names = readMaterialNames(tx);
     const beforeUses = listMaterialUses(tx, designId, names);
     const next = { ...current, ...fieldsAfterPatch(current, fields) };
@@ -463,23 +367,6 @@ export function writeDesign(
       return { kind: "stored", design: stored, materialUses, outcomes };
     }
 
-    const taxonomy = designTaxonomyNames(tx, next.categoryId, next.collectionId);
-
-    tx.db
-      .update(designs)
-      .set({
-        ...editableValues(next),
-        updatedAt: now,
-        searchText: buildSearchText(
-          next,
-          taxonomy.category,
-          taxonomy.collection,
-          materialUseSearchParts(materialUses),
-        ),
-      })
-      .where(eq(designs.id, designId))
-      .run();
-
     for (const outcome of useOutcomes) {
       if (outcome.kind === "add") {
         const use = outcome.materialUse;
@@ -514,6 +401,18 @@ export function writeDesign(
       }
     }
 
+    // The uses are stored first, so the search module reads the row as it now
+    // stands; the Design row and its text still land together in the transaction.
+    tx.db
+      .update(designs)
+      .set({
+        ...editableValues(next),
+        updatedAt: now,
+        searchText: designSearchText(tx, next),
+      })
+      .where(eq(designs.id, designId))
+      .run();
+
     return { kind: "stored", design: stored, materialUses, outcomes };
   });
 }
@@ -532,8 +431,6 @@ export function rebuildTaxonomySearchText(
   kind: "category" | "collection",
   entryId: string,
 ): number {
-  const taxonomy = readTaxonomyNames(database);
-  const materialNames = readMaterialNames(database);
   const rows = database.db
     .select(designColumns)
     .from(designs)
@@ -543,17 +440,11 @@ export function rebuildTaxonomySearchText(
     .all();
 
   for (const design of rows) {
-    const collection = design.collectionId
-      ? taxonomy.collections.get(design.collectionId)
-      : undefined;
-    const searchText = buildSearchText(
-      design,
-      design.categoryId ? (taxonomy.categories.get(design.categoryId) ?? null) : null,
-      collection?.name ?? null,
-      materialUseSearchParts(listMaterialUses(database, design.id, materialNames)),
-    );
-
-    database.db.update(designs).set({ searchText }).where(eq(designs.id, design.id)).run();
+    database.db
+      .update(designs)
+      .set({ searchText: designSearchText(database, design) })
+      .where(eq(designs.id, design.id))
+      .run();
   }
 
   return rows.length;

@@ -1,9 +1,10 @@
 /**
  * Designs — the Design record module. It owns the editable field set, name
- * validation, identity and timestamps on create, the `search_text` every
- * edit rebuilds, the Status move and the Events a rejection and a later
- * decision record, the one Status label rule, and the forget of one Design and
- * its Material uses.
+ * validation, identity and timestamps on create, what a Design is findable by
+ * — the `search_text` every write stores, built by the one search module from
+ * the Design's resolved names — the Status move and the Events a rejection and
+ * a later decision record, the one Status label rule, and the forget of one
+ * Design and its Material uses.
  */
 export { DESIGN_EDITABLE_FIELDS, DESIGN_IDENTITY_FIELDS, designFieldLabel } from "./lib/fields";
 export type { DesignEditableField } from "./lib/fields";
