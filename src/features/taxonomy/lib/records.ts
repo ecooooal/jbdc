@@ -105,7 +105,7 @@ export type RenameEntry = (
   draft: RenameEntryDraft,
 ) => RenameTaxonomyEntryResult;
 
-/** The one name rule: a name is trimmed before it is judged. */
+/** The one name rule: it judges a name the caller has already trimmed. */
 function nameProblem(name: string): "empty" | "too_long" | null {
   if (name.length === 0) return "empty";
   if (name.length > TAXONOMY_NAME_MAX_LENGTH) return "too_long";

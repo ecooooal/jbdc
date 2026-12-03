@@ -4,8 +4,6 @@
  * soft deletion; screens only pick from it.
  */
 export {
-  createCategory,
-  createCollection,
   deleteCategory,
   listCategories,
   readTaxonomyNames,
