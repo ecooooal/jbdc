@@ -3,7 +3,8 @@ import { categories, collections, designs } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
 import { expectLiveReadReruns } from "@/features/database/testing-live";
 import { createStoredDesign } from "@/features/designs/testing";
-import { createCategory, createCollection, deleteCategory } from "@/features/taxonomy";
+import { deleteCategory } from "@/features/taxonomy";
+import { createStoredCategory, createStoredCollection } from "@/features/taxonomy/testing";
 import { listTrashedDesigns, trashDesign, trashedDesignsRead } from "../lib/records";
 
 let database: ReturnType<typeof createTempDatabase>["database"];
@@ -48,7 +49,7 @@ describe("the Trash read", () => {
   });
 
   test("carries the Category name", () => {
-    const category = createCategory(database, { name: "Knitwear" });
+    const category = createStoredCategory(database, { name: "Knitwear" });
     const design = createStoredDesign(database, { name: "Wool coat", categoryId: category.id }, 10);
 
     trashDesign(database, design.id, 20);
@@ -65,7 +66,7 @@ describe("the Trash read", () => {
   });
 
   test("carries the Collection label", () => {
-    const collection = createCollection(database, { name: "Spring", year: 2027 });
+    const collection = createStoredCollection(database, { name: "Spring", year: 2027 });
     const design = createStoredDesign(
       database,
       { name: "Wool coat", collectionId: collection.id },
@@ -78,7 +79,7 @@ describe("the Trash read", () => {
   });
 
   test("keeps resolving a removed Category's name", () => {
-    const category = createCategory(database, { name: "Knitwear" });
+    const category = createStoredCategory(database, { name: "Knitwear" });
     const design = createStoredDesign(database, { name: "Wool coat", categoryId: category.id }, 10);
 
     deleteCategory(database, category.id, 15);
@@ -105,7 +106,7 @@ describe("the Trash live read", () => {
 
   test("re-runs on categories", async () => {
     await expectLiveReadReruns(trashedDesignsRead, categories, database, (db) => {
-      const category = createCategory(db, { name: "Knitwear" });
+      const category = createStoredCategory(db, { name: "Knitwear" });
 
       deleteCategory(db, category.id, 20);
     });
@@ -113,7 +114,7 @@ describe("the Trash live read", () => {
 
   test("re-runs on collections", async () => {
     await expectLiveReadReruns(trashedDesignsRead, collections, database, (db) => {
-      const collection = createCollection(db, { name: "Spring", year: 2027 });
+      const collection = createStoredCollection(db, { name: "Spring", year: 2027 });
 
       db.db
         .update(collections)

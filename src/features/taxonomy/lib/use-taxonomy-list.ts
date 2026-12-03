@@ -7,13 +7,7 @@ import {
   type TaxonomyListEvent,
   type TaxonomyListState,
 } from "./list-reducer";
-import {
-  deleteCategory,
-  deleteCollection,
-  InvalidCollectionYearError,
-  InvalidTaxonomyNameError,
-  type RenameEntry,
-} from "./records";
+import { deleteCategory, deleteCollection, type RenameEntry } from "./records";
 
 /**
  * Runs the taxonomy list's reducer and the writes it asks for. A removal is
@@ -40,24 +34,22 @@ export function useTaxonomyList(
       return;
     }
 
-    try {
-      const renamed = renameEntry(effect.kind, effect.id, {
-        name: effect.name,
-        year: effect.year,
-      });
+    const renamed = renameEntry(effect.kind, effect.id, {
+      name: effect.name,
+      year: effect.year,
+    });
 
-      dispatch(renamed ? { type: "edit-stored" } : { type: "edit-missing" });
-    } catch (caught) {
-      if (
-        caught instanceof InvalidTaxonomyNameError ||
-        caught instanceof InvalidCollectionYearError
-      ) {
-        dispatch({ type: "edit-refused", message: caught.message });
-        return;
-      }
-
-      throw caught;
+    if (renamed.kind === "stored") {
+      dispatch({ type: "edit-stored" });
+      return;
     }
+
+    if (renamed.kind === "entry-missing") {
+      dispatch({ type: "edit-missing" });
+      return;
+    }
+
+    dispatch({ type: "edit-refused", message: renamed.message });
   };
 
   return useReducerRunner(taxonomyListReducer, createInitialTaxonomyListState, perform);

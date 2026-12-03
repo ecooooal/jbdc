@@ -13,7 +13,7 @@ import { createStoredDesign } from "@/features/designs/testing";
 import { writeImages, type ImageStore } from "@/features/images";
 import { ImageStoreProvider } from "@/features/images/react";
 import { createTempImageStore } from "@/features/images/testing";
-import { createCategory, createCollection } from "@/features/taxonomy";
+import { createStoredCategory, createStoredCollection } from "@/features/taxonomy/testing";
 import { TrashScreen } from "../react";
 import { trashDesign } from "../lib/records";
 
@@ -78,8 +78,8 @@ function storedFiles(): string[] {
 
 /** One Design in Trash, with the Category and Collection it chose. */
 function trashedDesign(now = 10) {
-  const category = createCategory(database, { name: "Knitwear" });
-  const collection = createCollection(database, { name: "Spring", year: 2027 });
+  const category = createStoredCategory(database, { name: "Knitwear" });
+  const collection = createStoredCollection(database, { name: "Spring", year: 2027 });
   const design = createStoredDesign(
     database,
     { name: "Wool coat", categoryId: category.id, collectionId: collection.id },

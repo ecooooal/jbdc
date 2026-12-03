@@ -5,12 +5,8 @@ import { getDesign, writeDesign } from "@/features/designs";
 import { createStoredDesign } from "@/features/designs/testing";
 import { listLibraryDesigns } from "@/features/library";
 import { createStoredMaterial } from "@/features/materials/testing";
-import {
-  createCategory,
-  createCollection,
-  renameCategory,
-  renameCollection,
-} from "@/features/taxonomy";
+import { renameCategory, renameCollection } from "@/features/taxonomy";
+import { createStoredCategory, createStoredCollection } from "@/features/taxonomy/testing";
 import { rebuildTaxonomySearchText } from "../lib/records";
 
 let database: ReturnType<typeof createTempDatabase>["database"];
@@ -46,7 +42,7 @@ function namesFoundBy(text: string): string[] {
 
 describe("rebuilding search text after a taxonomy rename", () => {
   test("a renamed Category rebuilds its Design and moves nothing else", () => {
-    const knitwear = createCategory(database, { name: "Knitwear" }, 1);
+    const knitwear = createStoredCategory(database, { name: "Knitwear" }, 1);
     const design = createStoredDesign(
       database,
       { name: "Silk slip dress", description: "Bias cut", categoryId: knitwear.id },
@@ -69,8 +65,8 @@ describe("rebuilding search text after a taxonomy rename", () => {
   });
 
   test("a renamed Collection rebuilds from every current field and adds only its name", () => {
-    const knitwear = createCategory(database, { name: "Knitwear" }, 1);
-    const spring = createCollection(database, { name: "Spring", year: 2027 }, 2);
+    const knitwear = createStoredCategory(database, { name: "Knitwear" }, 1);
+    const spring = createStoredCollection(database, { name: "Spring", year: 2027 }, 2);
     const wool = createStoredMaterial(database, { name: "Wool" }, 3);
     const design = createStoredDesign(
       database,
@@ -105,8 +101,8 @@ describe("rebuilding search text after a taxonomy rename", () => {
   });
 
   test("rebuilds only the Designs that use the entry", () => {
-    const knitwear = createCategory(database, { name: "Knitwear" }, 1);
-    const tailoring = createCategory(database, { name: "Tailoring" }, 2);
+    const knitwear = createStoredCategory(database, { name: "Knitwear" }, 1);
+    const tailoring = createStoredCategory(database, { name: "Tailoring" }, 2);
     const using = createStoredDesign(database, { name: "Ribbed top", categoryId: knitwear.id }, 10);
     const untouched = createStoredDesign(
       database,

@@ -6,7 +6,7 @@ import { categories, materials, type Database } from "@/features/database";
 import { writeDesign } from "@/features/designs";
 import { createStoredDesign } from "@/features/designs/testing";
 import { createStoredMaterial } from "@/features/materials/testing";
-import { createCategory, createCollection } from "@/features/taxonomy";
+import { createStoredCategory, createStoredCollection } from "@/features/taxonomy/testing";
 import { database, live, renderDetail, setupDesignDetailFixtures } from "./design-detail-fixtures";
 
 jest.mock("expo-router", () => ({
@@ -102,7 +102,7 @@ test("choosing Edit in the header pushes the Edit route", async () => {
 });
 
 test("renaming the Design's Category re-reads the header", async () => {
-  const category = createCategory(database, { name: "Bridal" });
+  const category = createStoredCategory(database, { name: "Bridal" });
   const design = createStoredDesign(database, {
     name: "Silk slip dress",
     categoryId: category.id,
@@ -145,8 +145,8 @@ test("renaming a Material re-reads Detail", async () => {
 });
 
 test("the fixed header carries the back control and the Design's place", async () => {
-  const category = createCategory(database, { name: "Knitwear" });
-  const collection = createCollection(database, { name: "Spring" });
+  const category = createStoredCategory(database, { name: "Knitwear" });
+  const collection = createStoredCollection(database, { name: "Spring" });
   const design = createStoredDesign(
     database,
     {
@@ -210,7 +210,7 @@ test("an edited Design shows both record dates once", async () => {
 });
 
 test("a Design with no Collection names it instead of leaving the line blank", async () => {
-  const category = createCategory(database, { name: "Knitwear" });
+  const category = createStoredCategory(database, { name: "Knitwear" });
   const design = createStoredDesign(database, { name: "Silk slip dress", categoryId: category.id });
 
   await renderDetail(design.id);
@@ -220,7 +220,7 @@ test("a Design with no Collection names it instead of leaving the line blank", a
 });
 
 test("a Design with no Category names it instead of leaving the line blank", async () => {
-  const collection = createCollection(database, { name: "Spring" });
+  const collection = createStoredCollection(database, { name: "Spring" });
   const design = createStoredDesign(database, {
     name: "Silk slip dress",
     collectionId: collection.id,
@@ -242,8 +242,8 @@ test("a Design with neither Collection nor Category names both", async () => {
 });
 
 test("the body carries no joined Category and Collection line", async () => {
-  const category = createCategory(database, { name: "Knitwear" });
-  const collection = createCollection(database, { name: "Spring" });
+  const category = createStoredCategory(database, { name: "Knitwear" });
+  const collection = createStoredCollection(database, { name: "Spring" });
   const design = createStoredDesign(database, {
     name: "Silk slip dress",
     categoryId: category.id,

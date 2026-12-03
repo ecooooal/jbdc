@@ -11,7 +11,7 @@ import {
   listDesigns,
 } from "../lib/records";
 import { listLibraryDesigns } from "@/features/library";
-import { createCategory, createCollection } from "@/features/taxonomy";
+import { createStoredCategory, createStoredCollection } from "@/features/taxonomy/testing";
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -231,8 +231,8 @@ describe("design records", () => {
   });
 
   test("joins the chosen category and collection names everywhere a design is read", () => {
-    const category = createCategory(database, { name: "Knitwear" });
-    const collection = createCollection(database, { name: "Spring 2027", year: 2027 });
+    const category = createStoredCategory(database, { name: "Knitwear" });
+    const collection = createStoredCollection(database, { name: "Spring 2027", year: 2027 });
 
     const design = createStoredDesign(
       database,

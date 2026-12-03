@@ -5,12 +5,8 @@ import { DatabaseProvider } from "@/features/database/react";
 import { createSyncSubscribe, createTempDatabase } from "@/features/database/testing";
 import { listDesigns } from "../lib/records";
 import { NewDesignForm } from "@/features/designs/react";
-import {
-  createCategory,
-  deleteCategory,
-  listCategories,
-  readTaxonomyNames,
-} from "@/features/taxonomy";
+import { deleteCategory, listCategories, readTaxonomyNames } from "@/features/taxonomy";
+import { createStoredCategory } from "@/features/taxonomy/testing";
 
 jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
 
@@ -142,7 +138,7 @@ test("a chosen category the ready picker no longer lists shows no removed row", 
   const user = userEvent.setup();
 
   try {
-    const dresses = createCategory(database, { name: "Dresses" });
+    const dresses = createStoredCategory(database, { name: "Dresses" });
 
     await renderForm(database);
     await openTaxonomy();

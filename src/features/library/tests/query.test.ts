@@ -22,7 +22,7 @@ import { writeImages, type ImageStore } from "@/features/images";
 import { createTempImageStore } from "@/features/images/testing";
 import { listLibraryDesigns } from "@/features/library";
 import { createStoredMaterial } from "@/features/materials/testing";
-import { createCategory, createCollection } from "@/features/taxonomy";
+import { createStoredCategory, createStoredCollection } from "@/features/taxonomy/testing";
 import { DEFAULT_LIBRARY_FILTER, type LibraryFilter } from "../lib/filter";
 import { catalogHasDesigns, libraryDesignsRead } from "../lib/query";
 
@@ -131,13 +131,13 @@ describe("the Library read's live declarations", () => {
       [
         categories,
         (db) => {
-          createCategory(db, { name: "Knitwear" });
+          createStoredCategory(db, { name: "Knitwear" });
         },
       ],
       [
         collections,
         (db) => {
-          createCollection(db, { name: "Spring 2027", year: 2027 });
+          createStoredCollection(db, { name: "Spring 2027", year: 2027 });
         },
       ],
     ]);
@@ -231,7 +231,7 @@ describe("the Library read's text", () => {
   });
 
   test("matches a Category name", () => {
-    const knitwear = createCategory(database, { name: "Knitwear" }, 1);
+    const knitwear = createStoredCategory(database, { name: "Knitwear" }, 1);
 
     createStoredDesign(database, { name: "Dress", categoryId: knitwear.id }, 10);
     createStoredDesign(database, { name: "Coat" }, 20);
@@ -240,7 +240,7 @@ describe("the Library read's text", () => {
   });
 
   test("matches a Collection name", () => {
-    const spring = createCollection(database, { name: "Spring", year: 2027 }, 1);
+    const spring = createStoredCollection(database, { name: "Spring", year: 2027 }, 1);
 
     createStoredDesign(database, { name: "Dress", collectionId: spring.id }, 10);
     createStoredDesign(database, { name: "Coat" }, 20);
@@ -283,8 +283,8 @@ describe("the Library read's text", () => {
 
 describe("the Library read's facets", () => {
   test("the Collection filter returns only the chosen Collections", () => {
-    const spring = createCollection(database, { name: "Spring" }, 1);
-    const autumn = createCollection(database, { name: "Autumn" }, 2);
+    const spring = createStoredCollection(database, { name: "Spring" }, 1);
+    const autumn = createStoredCollection(database, { name: "Autumn" }, 2);
 
     createStoredDesign(database, { name: "Spring dress", collectionId: spring.id }, 10);
     createStoredDesign(database, { name: "Autumn coat", collectionId: autumn.id }, 20);
@@ -314,7 +314,7 @@ describe("the Library read's facets", () => {
   });
 
   test("the facets and the text combine with AND", () => {
-    const spring = createCollection(database, { name: "Spring" }, 1);
+    const spring = createStoredCollection(database, { name: "Spring" }, 1);
     const silk = createStoredMaterial(database, { name: "Silk" }, 2);
     const wool = createStoredMaterial(database, { name: "Wool" }, 3);
     const matching = createStoredDesign(
@@ -382,8 +382,8 @@ describe("the Library read's rows", () => {
   });
 
   test("carries the Category and the Collection", () => {
-    const category = createCategory(database, { name: "Knitwear" }, 1);
-    const collection = createCollection(database, { name: "Spring 2027", year: 2027 }, 2);
+    const category = createStoredCategory(database, { name: "Knitwear" }, 1);
+    const collection = createStoredCollection(database, { name: "Spring 2027", year: 2027 }, 2);
 
     createStoredDesign(
       database,

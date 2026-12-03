@@ -11,7 +11,7 @@ import {
   type DesignPatch,
 } from "../lib/records";
 import { listLibraryDesigns } from "@/features/library";
-import { createCategory, createCollection } from "@/features/taxonomy";
+import { createStoredCategory, createStoredCollection } from "@/features/taxonomy/testing";
 
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;
@@ -42,9 +42,9 @@ describe("design updates", () => {
   }
 
   test("persists each editable field and rebuilds search text on every write", () => {
-    const oldCategory = createCategory(database, { name: "Bridal" });
-    const category = createCategory(database, { name: "Knitwear" });
-    const collection = createCollection(database, { name: "Spring 2027", year: 2027 });
+    const oldCategory = createStoredCategory(database, { name: "Bridal" });
+    const category = createStoredCategory(database, { name: "Knitwear" });
+    const collection = createStoredCollection(database, { name: "Spring 2027", year: 2027 });
     const design = createStoredDesign(
       database,
       {
@@ -92,8 +92,8 @@ describe("design updates", () => {
   });
 
   test("an identity write rebuilds search text and moves Updated through the write entry point", () => {
-    const category = createCategory(database, { name: "Knitwear" });
-    const collection = createCollection(database, { name: "Spring 2027", year: 2027 });
+    const category = createStoredCategory(database, { name: "Knitwear" });
+    const collection = createStoredCollection(database, { name: "Spring 2027", year: 2027 });
     const design = createStoredDesign(database, { name: "Silk slip", description: "Bias cut" }, 10);
 
     const updated = updateDesign(
@@ -120,8 +120,8 @@ describe("design updates", () => {
   });
 
   test("a soft-deleted Category and Collection still resolve into search text on an identity write", () => {
-    const category = createCategory(database, { name: "Knitwear" });
-    const collection = createCollection(database, { name: "Spring 2027", year: 2027 });
+    const category = createStoredCategory(database, { name: "Knitwear" });
+    const collection = createStoredCollection(database, { name: "Spring 2027", year: 2027 });
     const design = createStoredDesign(
       database,
       { name: "Silk slip", categoryId: category.id, collectionId: collection.id },
@@ -276,8 +276,8 @@ describe("design updates", () => {
   });
 
   test("clears the description, Category, and Collection", () => {
-    const category = createCategory(database, { name: "Knitwear" });
-    const collection = createCollection(database, { name: "Resort", year: 2028 });
+    const category = createStoredCategory(database, { name: "Knitwear" });
+    const collection = createStoredCollection(database, { name: "Resort", year: 2028 });
     const design = createStoredDesign(
       database,
       {

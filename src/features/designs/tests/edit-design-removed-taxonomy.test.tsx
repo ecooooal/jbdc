@@ -1,6 +1,7 @@
 import { screen, userEvent } from "@testing-library/react-native";
 import { createStoredDesign } from "@/features/designs/testing";
-import { createCategory, deleteCategory } from "@/features/taxonomy";
+import { deleteCategory } from "@/features/taxonomy";
+import { createStoredCategory } from "@/features/taxonomy/testing";
 import {
   database,
   openRow,
@@ -25,7 +26,7 @@ async function openCategoryPicker() {
 
 /** A Design filed under a Category that was removed from the picker. */
 function designWithRemovedCategory() {
-  const category = createCategory(database, { name: "Knitwear" });
+  const category = createStoredCategory(database, { name: "Knitwear" });
   const design = createStoredDesign(database, {
     name: "Silk slip dress",
     categoryId: category.id,
@@ -71,7 +72,7 @@ describe("a selection whose taxonomy row was removed", () => {
   test("choosing a live Category re-labels the row", async () => {
     const design = designWithRemovedCategory();
 
-    createCategory(database, { name: "Bridal" });
+    createStoredCategory(database, { name: "Bridal" });
 
     await renderEdit(design.id);
     await openCategoryPicker();
