@@ -34,6 +34,7 @@ Break the work into **tracer bullet** tickets.
 - One screen per ticket: count the screens the "What to build" paragraph names. Two screens is two tickets
 - Name the steps: up to four commits, inside out, each one green on its own. A ticket that cannot name its steps is not a ticket yet — split it. The review repair is one commit per ticket and does not count against the four. A step that only edits prose is not a step: it rides in the step it describes
 - Decisions are inherited, not copied: a child ticket references its `## Parent`, and every `## Implementation Decisions` line in the parent that bears on the ticket binds it beside its own criteria
+- One parent decision line belongs to one child: a decision that names a symbol lands as a step in exactly one ticket; another child that depends on it inherits it and builds on it rather than restating it as a step
 - Deleting a type, class, or helper is a contract change: list its callers. A caller owned by another ticket merges the two tickets, or the deletion moves to the later one
 - Any prefactoring should be done first
 

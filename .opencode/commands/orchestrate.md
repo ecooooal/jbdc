@@ -117,6 +117,13 @@ If the overlap appears after both are already writing:
   subagent;
 - never merge both and reconcile later.
 
+Probe each candidate against the base before cutting anything. For every `## Steps` item, check that the code and
+the tests it names are absent at base: `git -C /home/echo/workspace/jbdc log -S'<symbol>' --oneline <slice>`, plus a
+grep for the test names the step cites. A ticket whose named behaviour and tests already exist at base is
+**satisfied at base**: report it with the commits that delivered it, cut no worktree, dispatch nothing, and let the
+user close it. A dispatch exists to land commits, so never send one to manufacture a commit for work already in
+the slice.
+
 ## 3. Dispatch
 
 One subagent per ticket after the 2b gate passes: `agent: "ticket-implementer"`, `background: true`, plus the
@@ -196,6 +203,9 @@ unknown model ID or a provider that is not connected: correct the `model` in thi
 same base, and do not count an attempt. Any other subagent that returns without a SHA range
 or with no commits gets one retry continuing from its last green commit (same worktree, same base). A second failure
 marks the ticket stalled: leave the branch, report, move on. Never attempt a third time, never "just fix it yourself".
+The exception is a no-commit return that names its steps as already at base: that is a **satisfied-at-base** report,
+not a failed attempt. Verify it against the base (`git log -S`, the tests it cites), report it, and do not retry — a
+retry can only duplicate commits.
 
 ## 8. Report
 
@@ -207,17 +217,23 @@ Read the models back once, across the whole wave:
 
 ```
 sqlite3 -column ~/.local/share/opencode/opencode.db \
-  "select substr(title,1,34) as session, model->>'$.variant' as variant,
+  "select substr(title,1,34) as session, agent, model->>'$.variant' as variant,
           tokens_reasoning as reasoning, tokens_output as output
      from session_v2
-    where model->>'$.providerID'='opencode-go'
-      and (title like 'Implement ticket%' or title like 'Repair ticket%')
+    where agent in ('ticket-implementer','ticket-repairer')
+      and time_created > strftime('%s','now','-1 day')
     order by time_created desc limit 20;"
 ```
 
 A requested `#max` answers as `variant = max` with reasoning tokens above zero. A null variant means the
-dispatch dropped the switch, whatever the tool call accepted.
+dispatch dropped the switch, whatever the tool call accepted. The subagent's title is its dispatch
+`description` (§3's prompt fixes that as `Implement #<n>`), so a title filter for `Implement ticket%` matches
+nothing; select on `agent` instead. Review-axis sessions inherit this session's model, so their variant reads
+`high` rather than `max`.
 
 Held tickets, each with the blocking ticket and the path: `#<n> held behind #<m> (path)`.
 Then: integration branch name and tip, `pnpm check` result, tickets stalled or skipped with reasons, and the open question list.
-Never push, never close tickets, never tick AC boxes, never edit issue bodies or labels — the user does that.
+Never push, never close tickets, never edit labels, never edit a body beyond a tick — the user does that. Tick the
+repo criteria only when the user asks, with `node scripts/tick-issue.mjs <plan.json>`: one exact needle per
+criterion, and it aborts before writing when a needle misses or is ambiguous. Never tick an app criterion, and
+never tick `## Done when`.

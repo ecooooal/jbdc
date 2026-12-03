@@ -61,7 +61,7 @@ Issue both sub-agent calls together, in the foreground, and aggregate the report
 
 - The diff command and commit list.
 - The path or fetched contents of the spec.
-- `CODING_STANDARDS.md` and `DESIGN.md`, to resolve conflicts only: a criterion a repo doc forbids or overrides is a **Conflict**, not a miss — name the criterion, the doc, and the winner (repo docs win on imports; `DESIGN.md` wins on visual decisions). Do not report standards findings.
+- `CODING_STANDARDS.md` and `DESIGN.md`, to resolve conflicts only: a criterion — or a parent `## Implementation Decisions` line — that a repo doc forbids or overrides is a **Conflict**, not a miss. Name the criterion, the doc, and the winner (repo docs win on imports; `DESIGN.md` wins on visual decisions). Do not report standards findings.
 - The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. For every repo-verifiable acceptance criterion, name the test or command that proves it, or mark it not met; do not accept the implementer's claim without evidence. Quote the spec line for each finding. Under 400 words."
 
 If the spec is missing, skip the Spec sub-agent and note this in the final report.
@@ -82,6 +82,8 @@ Then take exactly one path:
 - **`Fix` items** — call the Skill tool with "dispatch-repair". It turns the findings into one brief; in the orchestrator flow it runs in this session, so you own the dispositions, the posting, and the dispatch, while the skill owns the brief's format and the one-round rule. Pass the model the caller named for this ticket, if any; otherwise `dispatch-repair` inherits the session's.
 
 A **Conflict** — a finding against a pattern the ticket's own text mandates — is recorded with the step it names and the rule it cites, and escalated to the caller in the aggregate. It is never a silent `Fix`, and it never holds the merge on its own.
+
+Before writing a `Fix` that asks for an export, an import shape, or a file location, check it against the repo's machine-checked contract: the `scripts/check-*.mjs` its `check` script runs. A Fix the check would reject is a **Conflict**, not a repair row — a parent decision and the entry-export check disagreeing resolves in the check's favour until the consumer exists.
 
 The clean path posts the same way `dispatch-repair` does — `--body-file`, never `--body` — and, without tracker write access or a ticket to comment on, keeps the file and returns its path.
 
