@@ -5,13 +5,7 @@ import { SheetBody, SheetFooter } from "@/shared/components/sheet";
 import { SheetHeader } from "@/shared/components/sheet-header";
 import { Button } from "@/shared/components/ui/button";
 import { Text } from "@/shared/components/ui/text";
-import {
-  collectionYearFromInput,
-  createCategory,
-  createCollection,
-  InvalidCollectionYearError,
-  InvalidTaxonomyNameError,
-} from "../lib/records";
+import { collectionYearFromInput, createCategory, createCollection } from "../lib/records";
 import { EntryFields } from "./entry-fields";
 
 /** What the new-entry form reports: it creates, or names its refusal, or closes. */
@@ -57,24 +51,29 @@ export function NewEntryForm({
     // with the message where the keys were.
     Keyboard.dismiss();
 
-    try {
-      const entry =
-        kind === "category"
-          ? createCategory(database, { name })
-          : createCollection(database, { name, year: collectionYearFromInput(year) });
+    if (kind === "category") {
+      const result = createCategory(database, { name });
 
-      onFact({ type: "created", id: entry.id });
-    } catch (caught) {
-      if (
-        caught instanceof InvalidTaxonomyNameError ||
-        caught instanceof InvalidCollectionYearError
-      ) {
-        onFact({ type: "refused", message: caught.message });
+      if (result.kind === "refused") {
+        onFact({ type: "refused", message: result.message });
         return;
       }
 
-      throw caught;
+      onFact({ type: "created", id: result.category.id });
+      return;
     }
+
+    const result = createCollection(database, {
+      name,
+      year: collectionYearFromInput(year),
+    });
+
+    if (result.kind === "refused") {
+      onFact({ type: "refused", message: result.message });
+      return;
+    }
+
+    onFact({ type: "created", id: result.collection.id });
   }
 
   function close(): void {

@@ -16,7 +16,8 @@ import { listDesignEvents, recordEdit, recordImageChange } from "@/features/hist
 import { designEventCard } from "../lib/cards";
 import { designHistoryRead, materialUseLines } from "../lib/events";
 import { createStoredMaterial } from "@/features/materials/testing";
-import { createCategory, createCollection, renameCategory } from "@/features/taxonomy";
+import { renameCategory } from "@/features/taxonomy";
+import { createStoredCategory, createStoredCollection } from "@/features/taxonomy/testing";
 
 /** Seeds a recorded use through the visit's one write path. */
 function addMaterialUse(
@@ -114,8 +115,8 @@ describe("the History live read", () => {
             20,
           ),
       ],
-      [categories, (db) => createCategory(db, { name: "Knitwear" })],
-      [collections, (db) => createCollection(db, { name: "Spring 2027", year: 2027 })],
+      [categories, (db) => createStoredCategory(db, { name: "Knitwear" })],
+      [collections, (db) => createStoredCollection(db, { name: "Spring 2027", year: 2027 })],
     ]);
 
     for (const [table, write] of writes) {
@@ -125,7 +126,7 @@ describe("the History live read", () => {
 
   test("a past card reads a renamed Category's new name from the name read", () => {
     const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
-    const knitwear = createCategory(database, { name: "Knitwear" }, 15);
+    const knitwear = createStoredCategory(database, { name: "Knitwear" }, 15);
     const event = recordEdit(
       database,
       design.id,
@@ -155,8 +156,8 @@ describe("the History live read", () => {
 
   test("keeps the names of a Category and a Collection soft-deleted after an edit", () => {
     const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
-    const dress = createCategory(database, { name: "Knitwear" }, 15);
-    const spring = createCollection(database, { name: "Spring", year: 2027 }, 15);
+    const dress = createStoredCategory(database, { name: "Knitwear" }, 15);
+    const spring = createStoredCollection(database, { name: "Spring", year: 2027 }, 15);
 
     database.db.update(categories).set({ deletedAt: 20 }).where(eq(categories.id, dress.id)).run();
     database.db

@@ -4,7 +4,7 @@ import { getDesign } from "@/features/designs";
 import { createStoredDesign } from "@/features/designs/testing";
 import { listDesignEvents } from "@/features/history";
 import { createStoredMaterial } from "@/features/materials/testing";
-import { createCategory, createCollection } from "@/features/taxonomy";
+import { createStoredCategory, createStoredCollection } from "@/features/taxonomy/testing";
 import { listMaterialUses } from "../lib/records";
 import {
   addMaterialUse,
@@ -92,8 +92,8 @@ describe("edit hero", () => {
   });
 
   test("the hero shows the Status, Category, and Collection", async () => {
-    const category = createCategory(database, { name: "Knitwear" });
-    const collection = createCollection(database, { name: "Spring 2027", year: 2027 });
+    const category = createStoredCategory(database, { name: "Knitwear" });
+    const collection = createStoredCollection(database, { name: "Spring 2027", year: 2027 });
     const design = createStoredDesign(database, {
       name: "Silk slip dress",
       categoryId: category.id,
@@ -115,7 +115,7 @@ describe("edit hero", () => {
   });
 
   test("tapping Category · Collection opens the taxonomy sheet and Close returns to the screen", async () => {
-    const category = createCategory(database, { name: "Knitwear" });
+    const category = createStoredCategory(database, { name: "Knitwear" });
     const design = createStoredDesign(database, {
       name: "Silk slip dress",
       categoryId: category.id,

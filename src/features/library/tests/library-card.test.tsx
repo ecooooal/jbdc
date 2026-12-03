@@ -10,7 +10,7 @@ import { writeImages, type ImageStore } from "@/features/images";
 import { ImageStoreProvider } from "@/features/images/react";
 import { createTempImageStore } from "@/features/images/testing";
 import { listLibraryDesigns } from "@/features/library";
-import { createCategory, createCollection } from "@/features/taxonomy";
+import { createStoredCategory, createStoredCollection } from "@/features/taxonomy/testing";
 import type { LibraryDesign } from "../lib/query";
 import { LibraryCard } from "../components/library-card";
 import type { PressHighlightHandlers } from "../components/press-highlight";
@@ -114,8 +114,8 @@ test("the tile names the Design in the card body, not twice in the plate", async
 });
 
 test("the tile leaves taxonomy to the single view", async () => {
-  const category = createCategory(database, { name: "Knitwear" }, 1);
-  const collection = createCollection(database, { name: "Summer", year: 2026 }, 2);
+  const category = createStoredCategory(database, { name: "Knitwear" }, 1);
+  const collection = createStoredCollection(database, { name: "Summer", year: 2026 }, 2);
 
   createStoredDesign(
     database,

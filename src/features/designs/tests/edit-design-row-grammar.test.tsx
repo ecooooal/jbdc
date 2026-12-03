@@ -2,7 +2,7 @@ import { act, screen, userEvent, within } from "@testing-library/react-native";
 import { Keyboard } from "react-native";
 import { getDesign } from "@/features/designs";
 import { createStoredMaterial } from "@/features/materials/testing";
-import { createCategory } from "@/features/taxonomy";
+import { createStoredCategory } from "@/features/taxonomy/testing";
 import {
   addMaterialUse,
   database,
@@ -149,7 +149,7 @@ describe("the read rows", () => {
 
 describe("the taxonomy sheet", () => {
   test("a Category choice is stored while the sheet stays open", async () => {
-    const category = createCategory(database, { name: "Bridal" });
+    const category = createStoredCategory(database, { name: "Bridal" });
     const design = newDesign();
 
     await renderEdit(design.id);

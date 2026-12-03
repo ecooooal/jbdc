@@ -4,7 +4,7 @@ import { createTempDatabase } from "@/features/database/testing";
 import { changeStatus } from "@/features/designs";
 import { createStoredDesign } from "@/features/designs/testing";
 import { createStoredMaterial } from "@/features/materials/testing";
-import { createCollection } from "@/features/taxonomy";
+import { createStoredCollection } from "@/features/taxonomy/testing";
 import { renderLibraryScreen } from "./library-screen-fixtures";
 
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
@@ -56,8 +56,8 @@ async function openFilters(user: ReturnType<typeof userEvent.setup>) {
 
 /** Two Collections with one Design each, freshest in Spring. */
 function seedFilterableDesigns() {
-  const spring = createCollection(database, { name: "Spring" }, 1);
-  const autumn = createCollection(database, { name: "Autumn" }, 2);
+  const spring = createStoredCollection(database, { name: "Spring" }, 1);
+  const autumn = createStoredCollection(database, { name: "Autumn" }, 2);
 
   createStoredDesign(database, { name: "Spring dress", collectionId: spring.id }, 2000);
   createStoredDesign(database, { name: "Autumn coat", collectionId: autumn.id }, 1000);
@@ -68,8 +68,8 @@ function seedFilterableDesigns() {
 test("Filter opens the filter sheet with five Statuses and the live Collections and Materials", async () => {
   const user = userEvent.setup();
 
-  createCollection(database, { name: "Spring", year: 2027 }, 1);
-  createCollection(database, { name: "Autumn" }, 2);
+  createStoredCollection(database, { name: "Spring", year: 2027 }, 1);
+  createStoredCollection(database, { name: "Autumn" }, 2);
   createStoredMaterial(database, { name: "Silk crêpe" }, 1);
   createStoredMaterial(database, { name: "Wool" }, 2);
 
@@ -211,9 +211,9 @@ test("Clear filters returns the Status facet to the default four", async () => {
 
 test("the single view pages the filtered result and its counter tells the truth", async () => {
   const user = userEvent.setup();
-  const spring = createCollection(database, { name: "Spring" }, 1);
+  const spring = createStoredCollection(database, { name: "Spring" }, 1);
 
-  createCollection(database, { name: "Autumn" }, 2);
+  createStoredCollection(database, { name: "Autumn" }, 2);
   createStoredDesign(database, { name: "Spring skirt", collectionId: spring.id }, 2000);
   createStoredDesign(database, { name: "Spring dress", collectionId: spring.id }, 1500);
   createStoredDesign(database, { name: "Autumn coat" }, 1000);

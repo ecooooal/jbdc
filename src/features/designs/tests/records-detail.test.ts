@@ -16,7 +16,7 @@ import { changeStatus, recordDecision, writeDesign } from "@/features/designs";
 import { createStoredDesign } from "@/features/designs/testing";
 import { designDetailRead, getDesignDetail } from "../lib/records";
 import { createStoredMaterial } from "@/features/materials/testing";
-import { createCategory, createCollection } from "@/features/taxonomy";
+import { createStoredCategory, createStoredCollection } from "@/features/taxonomy/testing";
 
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;
@@ -44,8 +44,8 @@ describe("the Detail live read", () => {
     const material = createStoredMaterial(database, { name: "Wool" });
     const writes = new Map<LiveReadTable, (db: Database) => void>([
       [designs, (db) => writeDesign(db, design.id, { fields: { description: "Bias cut" } })],
-      [categories, (db) => createCategory(db, { name: "Knitwear" })],
-      [collections, (db) => createCollection(db, { name: "Spring 2027", year: 2027 })],
+      [categories, (db) => createStoredCategory(db, { name: "Knitwear" })],
+      [collections, (db) => createStoredCollection(db, { name: "Spring 2027", year: 2027 })],
       [
         designMaterials,
         (db) =>

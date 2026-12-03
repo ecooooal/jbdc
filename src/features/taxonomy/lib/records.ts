@@ -52,68 +52,92 @@ export type RenameEntryDraft = {
 };
 
 /**
+ * The one answer a Category create gives: the row it stored, or the name rule
+ * that refused it. It never throws.
+ */
+export type CreateCategoryResult =
+  { kind: "stored"; category: Category } | { kind: "refused"; field: "name"; message: string };
+
+/**
+ * The one answer a Collection create gives: the row it stored, or the name or
+ * year rule that refused it. It never throws.
+ */
+export type CreateCollectionResult =
+  | { kind: "stored"; collection: Collection }
+  | { kind: "refused"; field: "name" | "year"; message: string };
+
+/**
+ * The one answer a Category rename gives: the row it stored, the name rule
+ * that refused it, or the row it targeted and did not find. It never throws.
+ */
+export type RenameCategoryResult =
+  | { kind: "stored"; category: Category }
+  | { kind: "refused"; field: "name"; message: string }
+  | { kind: "entry-missing" };
+
+/**
+ * The one answer a Collection rename gives: the row it stored, the name or
+ * year rule that refused it, or the row it targeted and did not find.
+ */
+export type RenameCollectionResult =
+  | { kind: "stored"; collection: Collection }
+  | { kind: "refused"; field: "name" | "year"; message: string }
+  | { kind: "entry-missing" };
+
+/**
+ * The composed rename's one answer: the entry it stored, the rule that refused
+ * the draft, or the row it targeted and did not find.
+ */
+export type RenameTaxonomyEntryResult =
+  | { kind: "stored"; entry: Category | Collection }
+  | { kind: "refused"; field: "name" | "year"; message: string }
+  | { kind: "entry-missing" };
+
+/**
  * The write the taxonomy route injects: the entry's rename and the Designs
  * search-text rebuild composed in one transaction. The screen reports the
- * draft and the runner performs this; a refusal comes back as an exception the
- * list folds into its edit sheet's message.
+ * draft and the runner performs this; the list folds the one ending into its
+ * edit sheet's message or its close.
  */
 export type RenameEntry = (
   kind: TaxonomyEntryKind,
   id: string,
   draft: RenameEntryDraft,
-) => Category | Collection | null;
+) => RenameTaxonomyEntryResult;
 
-export class InvalidTaxonomyNameError extends Error {
-  constructor(
-    readonly kind: "category" | "collection",
-    readonly reason: "empty" | "too_long" | "duplicate",
-    /** What a duplicate refusal names: the entry's label, year included. */
-    label?: string,
-  ) {
-    super(
-      reason === "empty"
-        ? `A ${kind} needs a name.`
-        : reason === "too_long"
-          ? `A ${kind} name can be at most ${TAXONOMY_NAME_MAX_LENGTH} characters.`
-          : `${label ?? `That ${kind}`} is already in the list.`,
-    );
-    this.name = "InvalidTaxonomyNameError";
-  }
+/** The one name rule: it judges a name the caller has already trimmed. */
+function nameProblem(name: string): "empty" | "too_long" | null {
+  if (name.length === 0) return "empty";
+  if (name.length > TAXONOMY_NAME_MAX_LENGTH) return "too_long";
+
+  return null;
 }
 
-export class InvalidCollectionYearError extends Error {
-  constructor(readonly year: number) {
-    super(
-      `A collection year must be a whole number between ${COLLECTION_YEAR_MIN} and ${COLLECTION_YEAR_MAX}.`,
-    );
-    this.name = "InvalidCollectionYearError";
-  }
+/** The one sentence a refused taxonomy name carries. */
+function nameProblemMessage(kind: TaxonomyEntryKind, problem: "empty" | "too_long"): string {
+  return problem === "empty"
+    ? `A ${kind} needs a name.`
+    : `A ${kind} name can be at most ${TAXONOMY_NAME_MAX_LENGTH} characters.`;
 }
 
-function normalizeName(kind: "category" | "collection", raw: string): string {
-  const name = raw.trim();
+/** The one sentence a refused Collection year carries. */
+const COLLECTION_YEAR_PROBLEM_MESSAGE = `A collection year must be a whole number between ${COLLECTION_YEAR_MIN} and ${COLLECTION_YEAR_MAX}.`;
 
-  if (name.length === 0) throw new InvalidTaxonomyNameError(kind, "empty");
-  if (name.length > TAXONOMY_NAME_MAX_LENGTH) {
-    throw new InvalidTaxonomyNameError(kind, "too_long");
-  }
+/** The one year rule: absent is valid; a present year must be a whole allowed year. */
+function yearProblem(year: number | null | undefined): boolean {
+  if (year === null || year === undefined) return false;
 
-  return name;
+  return !Number.isInteger(year) || year < COLLECTION_YEAR_MIN || year > COLLECTION_YEAR_MAX;
 }
 
-function normalizeYear(raw: number | null | undefined): number | null {
-  if (raw === null || raw === undefined) return null;
-
-  if (!Number.isInteger(raw) || raw < COLLECTION_YEAR_MIN || raw > COLLECTION_YEAR_MAX) {
-    throw new InvalidCollectionYearError(raw);
-  }
-
-  return raw;
+/** The one sentence a live duplicate carries, naming the entry's label. */
+function duplicateMessage(label: string): string {
+  return `${label} is already in the list.`;
 }
 
 /**
  * The year a Collection form names, or null when the Owner left it empty. Only
- * digits are a year: anything else becomes NaN and `normalizeYear` refuses it,
+ * digits are a year: anything else becomes NaN and the year rule refuses it,
  * so a blank field never becomes year 0 and a decimal never rounds.
  */
 export function collectionYearFromInput(input: string): number | null {
@@ -339,26 +363,33 @@ export function deleteCollection(
 }
 
 /**
- * Renames one Category in place under create's name rule. Every other row,
- * live or removed, refuses the name because a rename cannot restore a removed
- * entry: the target keeps its id, and two rows can never share one name. An
- * unchanged save stores the same row and still answers it; an unknown or
- * removed target answers null.
+ * Renames one Category in place under create's name rule and answers what it
+ * did: the row it stored, the rule that refused the name, or `entry-missing`
+ * for an unknown or removed target. Every other row, live or removed, refuses
+ * the name because a rename cannot restore a removed entry: the target keeps
+ * its id, and two rows can never share one name. An unchanged save stores the
+ * same row and still answers it. A refusal writes nothing.
  */
 export function renameCategory(
   database: Database,
   categoryId: string,
   input: RenameCategoryInput,
-): Category | null {
+): RenameCategoryResult {
   const current = database.db
     .select({ id: categories.id })
     .from(categories)
     .where(and(eq(categories.id, categoryId), isNull(categories.deletedAt)))
     .get();
 
-  if (!current) return null;
+  if (!current) return { kind: "entry-missing" };
 
-  const name = normalizeName("category", input.name);
+  const name = input.name.trim();
+  const problem = nameProblem(name);
+
+  if (problem) {
+    return { kind: "refused", field: "name", message: nameProblemMessage("category", problem) };
+  }
+
   const rows = database.db
     .select({ id: categories.id })
     .from(categories)
@@ -366,36 +397,48 @@ export function renameCategory(
     .all();
 
   if (rows.some((row) => row.id !== categoryId)) {
-    throw new InvalidTaxonomyNameError("category", "duplicate", taxonomyLabel({ name }));
+    return { kind: "refused", field: "name", message: duplicateMessage(taxonomyLabel({ name })) };
   }
 
   database.db.update(categories).set({ name }).where(eq(categories.id, categoryId)).run();
 
-  return { id: categoryId, name };
+  return { kind: "stored", category: { id: categoryId, name } };
 }
 
 /**
- * Renames one Collection in place under create's name and year rules. The year
- * is part of the rename, not a patch: `null` means no year, and a year-only
- * change renames the same entry. An unchanged save stores the same row. Every
- * other row, live or removed, refuses the key because a rename cannot restore a
- * removed entry. An unknown or removed target answers null.
+ * Renames one Collection in place under create's name and year rules and
+ * answers what it did: the row it stored, the name or year rule that refused
+ * it, or `entry-missing` for an unknown or removed target. The year is part of
+ * the rename, not a patch: `null` means no year, and a year-only change
+ * renames the same entry. An unchanged save stores the same row. Every other
+ * row, live or removed, refuses the key because a rename cannot restore a
+ * removed entry. A refusal writes nothing.
  */
 export function renameCollection(
   database: Database,
   collectionId: string,
   input: RenameCollectionInput,
-): Collection | null {
+): RenameCollectionResult {
   const current = database.db
     .select({ id: collections.id })
     .from(collections)
     .where(and(eq(collections.id, collectionId), isNull(collections.deletedAt)))
     .get();
 
-  if (!current) return null;
+  if (!current) return { kind: "entry-missing" };
 
-  const name = normalizeName("collection", input.name);
-  const year = normalizeYear(input.year);
+  const name = input.name.trim();
+  const problem = nameProblem(name);
+
+  if (problem) {
+    return { kind: "refused", field: "name", message: nameProblemMessage("collection", problem) };
+  }
+
+  if (yearProblem(input.year)) {
+    return { kind: "refused", field: "year", message: COLLECTION_YEAR_PROBLEM_MESSAGE };
+  }
+
+  const year = input.year ?? null;
   const rows = database.db
     .select({ id: collections.id })
     .from(collections)
@@ -408,12 +451,16 @@ export function renameCollection(
     .all();
 
   if (rows.some((row) => row.id !== collectionId)) {
-    throw new InvalidTaxonomyNameError("collection", "duplicate", taxonomyLabel({ name, year }));
+    return {
+      kind: "refused",
+      field: "name",
+      message: duplicateMessage(taxonomyLabel({ name, year })),
+    };
   }
 
   database.db.update(collections).set({ name, year }).where(eq(collections.id, collectionId)).run();
 
-  return { id: collectionId, name, year };
+  return { kind: "stored", collection: { id: collectionId, name, year } };
 }
 
 /**
@@ -421,8 +468,9 @@ export function renameCollection(
  * transaction: the entry's row first, then the search text of each Design —
  * never the other way around, because the rebuild reads the entry's new name.
  * The rebuild is injected as `rebuildSearchText` because Taxonomy cannot import
- * Designs; a missing or removed target answers null before it runs, and a
- * rebuild that throws rolls the rename back with it.
+ * Designs; a refusal or a missing or removed target returns that ending before
+ * it runs and writes nothing, and a rebuild that throws rolls the rename back
+ * with it.
  */
 export function renameTaxonomyEntry(
   database: Database,
@@ -430,37 +478,51 @@ export function renameTaxonomyEntry(
   id: string,
   draft: RenameEntryDraft,
   rebuildSearchText: (database: Database, kind: TaxonomyEntryKind, entryId: string) => void,
-): Category | Collection | null {
+): RenameTaxonomyEntryResult {
   return database.transaction((tx) => {
-    const renamed =
-      kind === "category"
-        ? renameCategory(tx, id, { name: draft.name })
-        : renameCollection(tx, id, {
-            name: draft.name,
-            year: collectionYearFromInput(draft.year),
-          });
+    if (kind === "category") {
+      const renamed = renameCategory(tx, id, { name: draft.name });
 
-    if (!renamed) return null;
+      if (renamed.kind !== "stored") return renamed;
+
+      rebuildSearchText(tx, kind, id);
+
+      return { kind: "stored", entry: renamed.category };
+    }
+
+    const renamed = renameCollection(tx, id, {
+      name: draft.name,
+      year: collectionYearFromInput(draft.year),
+    });
+
+    if (renamed.kind !== "stored") return renamed;
 
     rebuildSearchText(tx, kind, id);
 
-    return renamed;
+    return { kind: "stored", entry: renamed.collection };
   });
 }
 
 /**
- * Writes one Category and returns it in the shape a picker selects. Inline
- * creation is the same call as any other, so the form never waits on a reload.
- * A live name is refused, because two live Categories never share one; a name
- * only a removed Category holds restores that row, so the catalog never keeps
- * two invisible duplicates and an old Design keeps the same id.
+ * Writes one Category and answers what it did: the row it stored, or the name
+ * rule that refused it — with no row written. Inline creation is the same call
+ * as any other, so the form never waits on a reload. A live name is refused,
+ * because two live Categories never share one; a name only a removed Category
+ * holds restores that row, so the catalog never keeps two invisible duplicates
+ * and an old Design keeps the same id.
  */
 export function createCategory(
   database: Database,
   input: CreateCategoryInput,
   now: number = Date.now(),
-): Category {
-  const name = normalizeName("category", input.name);
+): CreateCategoryResult {
+  const name = input.name.trim();
+  const problem = nameProblem(name);
+
+  if (problem) {
+    return { kind: "refused", field: "name", message: nameProblemMessage("category", problem) };
+  }
+
   const rows = database.db
     .select({ id: categories.id, deletedAt: categories.deletedAt })
     .from(categories)
@@ -468,7 +530,7 @@ export function createCategory(
     .all();
 
   if (rows.some((row) => row.deletedAt === null)) {
-    throw new InvalidTaxonomyNameError("category", "duplicate", taxonomyLabel({ name }));
+    return { kind: "refused", field: "name", message: duplicateMessage(taxonomyLabel({ name })) };
   }
 
   const removed = rows[0];
@@ -480,7 +542,7 @@ export function createCategory(
       .where(eq(categories.id, removed.id))
       .run();
 
-    return { id: removed.id, name };
+    return { kind: "stored", category: { id: removed.id, name } };
   }
 
   const category: Category = { id: database.newId(), name };
@@ -490,26 +552,37 @@ export function createCategory(
     .values({ ...category, createdAt: now })
     .run();
 
-  return category;
+  return { kind: "stored", category };
 }
 
 /**
- * Writes one Collection and returns it in the shape a picker selects. A
- * Collection is identified by its name and its year, so the same name may be
- * added again under a different year; a pair that is already live is refused.
- * The year is optional; when present it must be a real four-digit year. A
- * removed Collection restores only when its name and year both return, and it
- * keeps the year it stored.
+ * Writes one Collection and answers what it did: the row it stored, or the
+ * name or year rule that refused it — with no row written. A Collection is
+ * identified by its name and its year, so the same name may be added again
+ * under a different year; a pair that is already live is refused. The year is
+ * optional; when present it must be a real four-digit year. A removed
+ * Collection restores only when its name and year both return, and it keeps
+ * the year it stored.
  */
 export function createCollection(
   database: Database,
   input: CreateCollectionInput,
   now: number = Date.now(),
-): Collection {
-  const name = normalizeName("collection", input.name);
+): CreateCollectionResult {
+  const name = input.name.trim();
+  const problem = nameProblem(name);
+
+  if (problem) {
+    return { kind: "refused", field: "name", message: nameProblemMessage("collection", problem) };
+  }
+
   // The year is validated even when a removed row is restored: an invalid input
   // is refused the same way whether the row is new or coming back.
-  const year = normalizeYear(input.year);
+  if (yearProblem(input.year)) {
+    return { kind: "refused", field: "year", message: COLLECTION_YEAR_PROBLEM_MESSAGE };
+  }
+
+  const year = input.year ?? null;
   const rows = database.db
     .select({
       id: collections.id,
@@ -527,7 +600,11 @@ export function createCollection(
     .all();
 
   if (rows.some((row) => row.deletedAt === null)) {
-    throw new InvalidTaxonomyNameError("collection", "duplicate", taxonomyLabel({ name, year }));
+    return {
+      kind: "refused",
+      field: "name",
+      message: duplicateMessage(taxonomyLabel({ name, year })),
+    };
   }
 
   const removed = rows[0];
@@ -539,7 +616,10 @@ export function createCollection(
       .where(eq(collections.id, removed.id))
       .run();
 
-    return { id: removed.id, name: removed.name, year: removed.year };
+    return {
+      kind: "stored",
+      collection: { id: removed.id, name: removed.name, year: removed.year },
+    };
   }
 
   const collection: Collection = { id: database.newId(), name, year };
@@ -549,5 +629,5 @@ export function createCollection(
     .values({ ...collection, createdAt: now })
     .run();
 
-  return collection;
+  return { kind: "stored", collection };
 }

@@ -5,7 +5,7 @@ import { createSyncSubscribe, type createTempDatabase } from "@/features/databas
 import { createStoredDesign } from "@/features/designs/testing";
 import { LibraryScreen } from "@/features/library/react";
 import { ThemeChoiceProvider } from "@/features/settings/react";
-import { createCollection } from "@/features/taxonomy";
+import { createStoredCollection } from "@/features/taxonomy/testing";
 
 /** The database one Library suite works against. */
 export type LibraryDatabase = ReturnType<typeof createTempDatabase>["database"];
@@ -40,8 +40,8 @@ export function seedStream(database: LibraryDatabase) {
 
 /** Two Collections, four designs in Spring, one in none; Spring is freshest, then Autumn. */
 export function seedCollections(database: LibraryDatabase) {
-  const spring = createCollection(database, { name: "Spring" }, 1);
-  const autumn = createCollection(database, { name: "Autumn" }, 2);
+  const spring = createStoredCollection(database, { name: "Spring" }, 1);
+  const autumn = createStoredCollection(database, { name: "Autumn" }, 2);
 
   createStoredDesign(database, { name: "Autumn coat", collectionId: autumn.id }, 1000);
   createStoredDesign(database, { name: "Spring scarf", collectionId: spring.id }, 500);

@@ -19,8 +19,6 @@ import {
   createCollection,
   deleteCategory,
   deleteCollection,
-  InvalidCollectionYearError,
-  InvalidTaxonomyNameError,
   listCategories,
   listCollections,
   readTaxonomyManagement,
@@ -29,6 +27,7 @@ import {
   taxonomyRead,
   TAXONOMY_NAME_MAX_LENGTH,
 } from "../lib/records";
+import { createStoredCategory, createStoredCollection } from "../testing";
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -54,8 +53,8 @@ describe("the Taxonomy live read", () => {
 
   test("re-runs when either table it reads changes", async () => {
     const writes = new Map<LiveReadTable, (db: Database) => void>([
-      [categories, (db) => createCategory(db, { name: "Knitwear" })],
-      [collections, (db) => createCollection(db, { name: "Spring 2027", year: 2027 })],
+      [categories, (db) => createStoredCategory(db, { name: "Knitwear" })],
+      [collections, (db) => createStoredCollection(db, { name: "Spring 2027", year: 2027 })],
     ]);
 
     for (const [table, write] of writes) {
@@ -79,8 +78,8 @@ describe("the Taxonomy management live read", () => {
   test("re-runs when a Design, a Category, or a Collection changes", async () => {
     const writes = new Map<LiveReadTable, (db: Database) => void>([
       [designs, (db) => createStoredDesign(db, { name: "Silk slip dress" })],
-      [categories, (db) => createCategory(db, { name: "Knitwear" })],
-      [collections, (db) => createCollection(db, { name: "Spring", year: 2027 })],
+      [categories, (db) => createStoredCategory(db, { name: "Knitwear" })],
+      [collections, (db) => createStoredCollection(db, { name: "Spring", year: 2027 })],
     ]);
 
     for (const [table, write] of writes) {
@@ -118,8 +117,14 @@ describe("category records", () => {
     );
   });
 
-  test("creates a category and returns it ready to select", () => {
-    const category = createCategory(database, { name: "  Knitwear  " });
+  test("an accepted name answers stored with the trimmed Category it wrote", () => {
+    const result = createCategory(database, { name: "  Knitwear  " });
+
+    expect(result).toMatchObject({ kind: "stored" });
+
+    if (result.kind !== "stored") throw new Error(result.message);
+
+    const category = result.category;
 
     expect(category.name).toBe("Knitwear");
     expect(category.id).toMatch(UUID_V4);
@@ -127,18 +132,24 @@ describe("category records", () => {
   });
 
   test("refuses a blank category name without writing", () => {
-    expect(() => createCategory(database, { name: " \n\t " })).toThrow(InvalidTaxonomyNameError);
+    const blank = { kind: "refused", field: "name", message: "A category needs a name." };
+
+    expect(createCategory(database, { name: " \n\t " })).toEqual(blank);
 
     expect(listCategories(database)).toHaveLength(7);
   });
 
   test("refuses a category name longer than the limit and accepts the boundary", () => {
-    expect(() =>
-      createCategory(database, { name: "a".repeat(TAXONOMY_NAME_MAX_LENGTH + 1) }),
-    ).toThrow(InvalidTaxonomyNameError);
+    expect(createCategory(database, { name: "a".repeat(TAXONOMY_NAME_MAX_LENGTH + 1) })).toEqual({
+      kind: "refused",
+      field: "name",
+      message: `A category name can be at most ${TAXONOMY_NAME_MAX_LENGTH} characters.`,
+    });
     expect(listCategories(database)).toHaveLength(7);
 
-    const boundary = createCategory(database, { name: "a".repeat(TAXONOMY_NAME_MAX_LENGTH) });
+    const boundary = createStoredCategory(database, {
+      name: "a".repeat(TAXONOMY_NAME_MAX_LENGTH),
+    });
 
     expect(boundary.name).toHaveLength(TAXONOMY_NAME_MAX_LENGTH);
   });
@@ -157,7 +168,13 @@ describe("collection records", () => {
   });
 
   test("creates a collection with no year", () => {
-    const collection = createCollection(database, { name: "  Spring  " });
+    const result = createCollection(database, { name: "  Spring  " });
+
+    expect(result).toMatchObject({ kind: "stored" });
+
+    if (result.kind !== "stored") throw new Error(result.message);
+
+    const collection = result.collection;
 
     expect(collection.name).toBe("Spring");
     expect(collection.year).toBeNull();
@@ -166,32 +183,44 @@ describe("collection records", () => {
   });
 
   test("creates a collection with an integer year", () => {
-    const collection = createCollection(database, { name: "Spring 2027", year: 2027 });
+    const result = createCollection(database, { name: "Spring 2027", year: 2027 });
 
-    expect(collection).toMatchObject({ name: "Spring 2027", year: 2027 });
-    expect(listCollections(database)).toContainEqual(collection);
+    expect(result).toEqual({
+      kind: "stored",
+      collection: expect.objectContaining({ name: "Spring 2027", year: 2027 }),
+    });
+
+    if (result.kind !== "stored") throw new Error(result.message);
+
+    expect(listCollections(database)).toContainEqual(result.collection);
   });
 
   test("accepts the first and last year it allows", () => {
-    const first = createCollection(database, { name: "First", year: COLLECTION_YEAR_MIN });
-    const last = createCollection(database, { name: "Last", year: COLLECTION_YEAR_MAX });
+    const first = createStoredCollection(database, { name: "First", year: COLLECTION_YEAR_MIN });
+    const last = createStoredCollection(database, { name: "Last", year: COLLECTION_YEAR_MAX });
 
     expect(first.year).toBe(COLLECTION_YEAR_MIN);
     expect(last.year).toBe(COLLECTION_YEAR_MAX);
   });
 
   test("refuses a blank collection name without writing", () => {
-    expect(() => createCollection(database, { name: " \n\t " })).toThrow(InvalidTaxonomyNameError);
+    expect(createCollection(database, { name: " \n\t " })).toEqual({
+      kind: "refused",
+      field: "name",
+      message: "A collection needs a name.",
+    });
 
     expect(listCollections(database)).toEqual([]);
   });
 
   test.each([-1, 0, COLLECTION_YEAR_MAX + 1, 2027.5, Number.NaN])(
-    "refuses the year %p without writing",
+    "refuses the year %p through the year field without writing",
     (year) => {
-      expect(() => createCollection(database, { name: "Spring", year })).toThrow(
-        InvalidCollectionYearError,
-      );
+      expect(createCollection(database, { name: "Spring", year })).toEqual({
+        kind: "refused",
+        field: "year",
+        message: `A collection year must be a whole number between ${COLLECTION_YEAR_MIN} and ${COLLECTION_YEAR_MAX}.`,
+      });
 
       expect(listCollections(database)).toEqual([]);
     },
@@ -221,8 +250,8 @@ describe("a Collection's name and year", () => {
   });
 
   test("stores two Collections under one name when their years differ", () => {
-    const spring2027 = createCollection(database, { name: "Spring", year: 2027 });
-    const spring2028 = createCollection(database, { name: "Spring", year: 2028 });
+    const spring2027 = createStoredCollection(database, { name: "Spring", year: 2027 });
+    const spring2028 = createStoredCollection(database, { name: "Spring", year: 2028 });
 
     expect(spring2028.id).not.toBe(spring2027.id);
     expect(listCollections(database)).toHaveLength(2);
@@ -230,51 +259,54 @@ describe("a Collection's name and year", () => {
   });
 
   test("refuses a second Collection with the same name and year, naming its label", () => {
-    createCollection(database, { name: "Spring", year: 2027 });
+    createStoredCollection(database, { name: "Spring", year: 2027 });
 
-    expect(() => createCollection(database, { name: " Spring ", year: 2027 })).toThrow(
-      "Spring (2027) is already in the list.",
-    );
-    expect(() => createCollection(database, { name: "Spring", year: 2027 })).toThrow(
-      InvalidTaxonomyNameError,
-    );
+    expect(createCollection(database, { name: " Spring ", year: 2027 })).toEqual({
+      kind: "refused",
+      field: "name",
+      message: "Spring (2027) is already in the list.",
+    });
     expect(listCollections(database)).toHaveLength(1);
   });
 
   test("refuses two no-year Collections with the same name, naming its label", () => {
-    createCollection(database, { name: "Spring" });
+    createStoredCollection(database, { name: "Spring" });
 
-    expect(() => createCollection(database, { name: " Spring " })).toThrow(
-      "Spring is already in the list.",
-    );
+    expect(createCollection(database, { name: " Spring " })).toEqual({
+      kind: "refused",
+      field: "name",
+      message: "Spring is already in the list.",
+    });
     expect(listCollections(database)).toHaveLength(1);
   });
 
   test("restores a removed Collection when its name and year return", () => {
-    const removed = createCollection(database, { name: "Spring", year: 2027 });
+    const removed = createStoredCollection(database, { name: "Spring", year: 2027 });
     deleteCollection(database, removed.id, 100);
 
-    const restored = createCollection(database, { name: " Spring ", year: 2027 });
+    const result = createCollection(database, { name: " Spring ", year: 2027 });
 
-    expect(restored).toEqual(removed);
+    expect(result).toEqual({ kind: "stored", collection: removed });
     expect(listCollections(database)).toEqual([removed]);
   });
 
   test("adds a new entry when a removed Collection's name returns under a new year", () => {
-    const removed = createCollection(database, { name: "Spring", year: 2027 });
+    const removed = createStoredCollection(database, { name: "Spring", year: 2027 });
     deleteCollection(database, removed.id, 100);
 
-    const added = createCollection(database, { name: "Spring", year: 2028 });
+    const result = createCollection(database, { name: "Spring", year: 2028 });
 
-    expect(added.id).not.toBe(removed.id);
-    expect(listCollections(database)).toEqual([added]);
+    if (result.kind !== "stored") throw new Error(result.message);
+
+    expect(result.collection.id).not.toBe(removed.id);
+    expect(listCollections(database)).toEqual([result.collection]);
   });
 
   test("both reads order shared names by year, with no year first", () => {
-    const spring2028 = createCollection(database, { name: "Spring", year: 2028 });
-    const springNoYear = createCollection(database, { name: "Spring" });
-    const autumn = createCollection(database, { name: "Autumn", year: 2026 });
-    const spring2027 = createCollection(database, { name: "Spring", year: 2027 });
+    const spring2028 = createStoredCollection(database, { name: "Spring", year: 2028 });
+    const springNoYear = createStoredCollection(database, { name: "Spring" });
+    const autumn = createStoredCollection(database, { name: "Autumn", year: 2026 });
+    const spring2027 = createStoredCollection(database, { name: "Spring", year: 2027 });
 
     expect(listCollections(database)).toEqual([autumn, springNoYear, spring2027, spring2028]);
     expect(listCollections(database).map(taxonomyLabel)).toEqual([
@@ -317,7 +349,7 @@ describe("removing a taxonomy entry", () => {
   });
 
   test("deleting a Collection sets its deleted time and leaves the picker", () => {
-    const spring = createCollection(database, { name: "Spring", year: 2027 });
+    const spring = createStoredCollection(database, { name: "Spring", year: 2027 });
 
     expect(deleteCollection(database, spring.id, 600)).toEqual({ kind: "removed" });
 
@@ -338,7 +370,7 @@ describe("removing a taxonomy entry", () => {
   });
 
   test("a deleted Collection still resolves for an existing Design", () => {
-    const spring = createCollection(database, { name: "SS24", year: 2022 });
+    const spring = createStoredCollection(database, { name: "SS24", year: 2022 });
     const design = createStoredDesign(database, {
       name: "Silk slip dress",
       collectionId: spring.id,
@@ -378,8 +410,8 @@ describe("the taxonomy management read", () => {
   test("lists live entries alphabetically with how many Designs use each", () => {
     const dress = listCategories(database).find((category) => category.name === "Dress");
     if (!dress) throw new Error("the Dress seed should be listed");
-    const knitwear = createCategory(database, { name: "Knitwear" });
-    const spring = createCollection(database, { name: "Spring", year: 2027 });
+    const knitwear = createStoredCategory(database, { name: "Knitwear" });
+    const spring = createStoredCollection(database, { name: "Spring", year: 2027 });
 
     createStoredDesign(database, {
       name: "Silk slip dress",
@@ -408,7 +440,7 @@ describe("the taxonomy management read", () => {
   });
 
   test("does not count a trashed Design", () => {
-    const knitwear = createCategory(database, { name: "Knitwear" });
+    const knitwear = createStoredCategory(database, { name: "Knitwear" });
     const design = createStoredDesign(database, { name: "Ribbed top", categoryId: knitwear.id });
 
     expect(usageOf("category", knitwear.id)).toBe(1);
@@ -419,7 +451,7 @@ describe("the taxonomy management read", () => {
   });
 
   test("counts a rejected Design", () => {
-    const knitwear = createCategory(database, { name: "Knitwear" });
+    const knitwear = createStoredCategory(database, { name: "Knitwear" });
     const design = createStoredDesign(database, { name: "Ribbed top", categoryId: knitwear.id });
 
     changeStatus(database, design.id, {
@@ -432,7 +464,7 @@ describe("the taxonomy management read", () => {
   });
 
   test("counts a Collection's Designs the same way", () => {
-    const spring = createCollection(database, { name: "Spring", year: 2027 });
+    const spring = createStoredCollection(database, { name: "Spring", year: 2027 });
     const design = createStoredDesign(database, {
       name: "Silk slip dress",
       collectionId: spring.id,
@@ -459,23 +491,25 @@ describe("creating a name the list already knows", () => {
   });
 
   test("a deleted Category's name restores its row instead of adding a second", () => {
-    const removed = createCategory(database, { name: "Knitwear" });
+    const removed = createStoredCategory(database, { name: "Knitwear" });
     deleteCategory(database, removed.id, 100);
 
-    const restored = createCategory(database, { name: "  Knitwear  " });
+    const result = createCategory(database, { name: "  Knitwear  " });
 
-    expect(restored).toEqual(removed);
+    expect(result).toEqual({ kind: "stored", category: removed });
     expect(listCategories(database).filter((category) => category.name === "Knitwear")).toEqual([
-      restored,
+      removed,
     ]);
   });
 
   test("a live Category's name is refused without writing, naming its label", () => {
-    createCategory(database, { name: "Knitwear" });
+    createStoredCategory(database, { name: "Knitwear" });
 
-    expect(() => createCategory(database, { name: " Knitwear " })).toThrow(
-      "Knitwear is already in the list.",
-    );
+    expect(createCategory(database, { name: " Knitwear " })).toEqual({
+      kind: "refused",
+      field: "name",
+      message: "Knitwear is already in the list.",
+    });
     expect(
       listCategories(database).filter((category) => category.name === "Knitwear"),
     ).toHaveLength(1);
