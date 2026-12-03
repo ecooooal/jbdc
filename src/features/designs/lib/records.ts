@@ -237,12 +237,13 @@ export function createDesign(
 
 /**
  * The one write path for a Design and its Material uses. A caller declares the
- * field and use changes; this function reads the row and its uses once, decides
- * once whether anything changed, and stores the row, its uses, the rebuilt
- * `search_text`, and the moved `updatedAt` in one transaction. An observer sees
- * the row and its search text together or not at all. It answers once: what it
- * stored with one outcome per declared change, the rule that refused it, or
- * `design-missing` when the Design row is no longer in the catalog.
+ * field and use changes; this function reads the row and its uses once for the
+ * change decision, then stores the row, its uses, the `search_text` that
+ * `designSearchText` rebuilds from resolved names, and the moved `updatedAt` in
+ * one transaction. An observer sees the row and its search text together or not
+ * at all. It answers once: what it stored with one outcome per declared change,
+ * the rule that refused it, or `design-missing` when the Design row is no
+ * longer in the catalog.
  */
 export function writeDesign(
   database: Database,
@@ -301,8 +302,10 @@ export function writeDesign(
       return change;
     });
 
-    // One name read and one use read per write. Both the search rebuild and the
-    // returned uses work from these, so a write never walks either table twice.
+    // The uses are read once here, for the change decision and the returned
+    // uses. The stored `search_text` resolves its names again through
+    // `designSearchText` after the use rows are written, so the row and its
+    // text still land together.
     const names = readMaterialNames(tx);
     const beforeUses = listMaterialUses(tx, designId, names);
     const next = { ...current, ...fieldsAfterPatch(current, fields) };
