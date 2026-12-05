@@ -1,7 +1,6 @@
-import { and, count, eq, isNull } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import {
   declareLiveRead,
-  designs,
   imageNotes,
   images,
   IMAGE_KINDS,
@@ -14,6 +13,7 @@ import { parseName } from "@/shared/lib/name-rule";
 import { IMAGE_NOTE_NAME_POLICY } from "./image-notes";
 import type { Image, ImageNote } from "./images";
 import type { ImageFile, ImageStore } from "./image-store";
+import { designExists, findImage, touchDesign } from "./rows";
 
 /** The image kinds, for the runtime check a caller outside TypeScript can reach. */
 const KINDS: readonly string[] = IMAGE_KINDS;
@@ -167,28 +167,6 @@ export function forgetDesign(database: Database, designId: string): ImageFile[] 
   database.db.delete(images).where(eq(images.designId, designId)).run();
 
   return [...files.values()];
-}
-
-/** Whether a live Design row is there to write to. */
-function designExists(database: Database, designId: string): boolean {
-  return (
-    database.db
-      .select({ id: designs.id })
-      .from(designs)
-      .where(and(eq(designs.id, designId), isNull(designs.deletedAt)))
-      .get() !== undefined
-  );
-}
-
-/** One Design's image by id, or null when it is not that Design's. */
-function findImage(database: Database, designId: string, imageId: string): Image | null {
-  return (
-    database.db
-      .select()
-      .from(images)
-      .where(and(eq(images.id, imageId), eq(images.designId, designId)))
-      .get() ?? null
-  );
 }
 
 /** The note columns, selected explicitly so a joined read answers an ImageNote. */
@@ -435,7 +413,7 @@ export async function writeImages(
         };
       }
 
-      tx.db.update(designs).set({ updatedAt: now }).where(eq(designs.id, designId)).run();
+      touchDesign(tx, designId, now);
 
       const event = recordImageChange(tx, {
         id: tx.newId(),
@@ -478,7 +456,7 @@ export async function writeImages(
       // A note is a change to the Design it explains, so the Design moves with
       // it and the Library re-sorts; no Event is recorded, because History
       // records the image's life, not the note's.
-      tx.db.update(designs).set({ updatedAt: now }).where(eq(designs.id, designId)).run();
+      touchDesign(tx, designId, now);
 
       return { kind: "image-note-stored", note };
     });
@@ -493,7 +471,7 @@ export async function writeImages(
       if (!note) return { kind: "image-note-missing", noteId: change.noteId };
 
       tx.db.delete(imageNotes).where(eq(imageNotes.id, note.id)).run();
-      tx.db.update(designs).set({ updatedAt: now }).where(eq(designs.id, designId)).run();
+      touchDesign(tx, designId, now);
 
       return { kind: "image-note-removed", note };
     });
@@ -516,7 +494,7 @@ export async function writeImages(
       }
 
       tx.db.update(images).set({ kind: change.to }).where(eq(images.id, image.id)).run();
-      tx.db.update(designs).set({ updatedAt: now }).where(eq(designs.id, designId)).run();
+      touchDesign(tx, designId, now);
 
       return { kind: "stored", images: listDesignImages(tx, designId), event: null };
     }
@@ -531,7 +509,7 @@ export async function writeImages(
     // The image's notes go with it: the foreign key cascades inside this same
     // delete, silently, so no note outlives the picture it explains.
     tx.db.delete(images).where(eq(images.id, image.id)).run();
-    tx.db.update(designs).set({ updatedAt: now }).where(eq(designs.id, designId)).run();
+    touchDesign(tx, designId, now);
 
     const event = recordImageChange(tx, {
       id: tx.newId(),
