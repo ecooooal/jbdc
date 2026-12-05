@@ -121,6 +121,21 @@ describe("the Voice Feature delivery", () => {
     await expect(attempt).rejects.toMatchObject({ stage: "model" });
   });
 
+  test("a download that resolves without the file on disk is stopped and keeps its token", async () => {
+    const { store, resumes } = fakeStore({
+      resumes: { [WHISPER.fileName]: "12400000" },
+      download: async (file, _resume, onBytes) => {
+        onBytes(file.bytes);
+      },
+    });
+
+    const attempt = createVoiceDelivery(store).download(() => {});
+
+    await expect(attempt).rejects.toBeInstanceOf(SttError);
+    await expect(attempt).rejects.toMatchObject({ stage: "model" });
+    expect(resumes.get(WHISPER.fileName)).toBe("12400000");
+  });
+
   test("verify checks each file's SHA-256 and deletes the file that disagrees", async () => {
     const { store, deleted, resumes } = fakeStore({
       sizes: { [WHISPER.fileName]: WHISPER.bytes, [VAD.fileName]: VAD.bytes },

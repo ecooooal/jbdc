@@ -104,6 +104,12 @@ export function createVoiceDelivery(store: VoiceFileStore): VoiceDelivery {
           throw new SttError("model", DOWNLOAD_STOPPED);
         }
 
+        // A paused download resolves instead of rejecting, so the disk is the
+        // only proof of completion; a short file keeps its token for next time.
+        if ((store.size(file.fileName) ?? 0) < file.bytes) {
+          throw new SttError("model", DOWNLOAD_STOPPED);
+        }
+
         completed += file.bytes;
         store.writeResume(file.fileName, null);
         report(completed);

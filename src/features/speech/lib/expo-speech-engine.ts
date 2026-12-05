@@ -10,14 +10,16 @@ import {
 import { SttError, type SpeechEngine, type SpeechEngineEvent, type Transcript } from "./contracts";
 import { SPEECH_MODEL_FILES } from "./model-manifest";
 import { ensureMicrophonePermission, type MicrophoneAnswer } from "./permission";
+import {
+  recordingAction,
+  RECORDING_LIMIT_MS,
+  type RecordingAction,
+  type RecordingFacts,
+} from "./recording-rule";
 import { buildTranscript, type TranscriptSlice } from "./transcript";
 import { voiceModelFile } from "./voice-model-files";
 
-/** Five seconds with no speech at all ends a silent press. */
-const SILENCE_LIMIT_MS = 5_000;
-/** A forgotten recording stops and settles at sixty seconds. */
-const RECORDING_LIMIT_MS = 60_000;
-/** How often the silent-press rule is checked; it is not a reducer clock. */
+/** How often the recording-end rule is checked; it is not a reducer clock. */
 const SILENCE_POLL_MS = 250;
 /** 16 kHz is 16 samples per millisecond. */
 const SAMPLES_PER_MS = 16;
@@ -58,6 +60,7 @@ export function createExpoSpeechEngine(): SpeechEngine {
   let discard = false;
 
   let lastSpeechAt = 0;
+  let startedAt = 0;
   let maxEndSample = 0;
   let heardSpeech = false;
   let silenceTimer: ReturnType<typeof setInterval> | null = null;
@@ -173,6 +176,29 @@ export function createExpoSpeechEngine(): SpeechEngine {
     emit({ type: "silence" });
   }
 
+  function recordingFacts(): RecordingFacts {
+    const now = Date.now();
+
+    return { heardSpeech, idleMs: now - lastSpeechAt, elapsedMs: now - startedAt };
+  }
+
+  /** Maps the pure rule's answer to the engine's events and stops. */
+  function applyRecordingAction(action: RecordingAction): void {
+    switch (action) {
+      case "continue":
+        return;
+      case "settle":
+        void stop();
+        return;
+      case "discard":
+        void stopForSilence();
+        return;
+      case "limit":
+        emit({ type: "limit-reached" });
+        void stop();
+    }
+  }
+
   function stop(): Promise<void> {
     if (stopping !== null) return stopping;
 
@@ -216,6 +242,7 @@ export function createExpoSpeechEngine(): SpeechEngine {
         maxEndSample = 0;
         heardSpeech = false;
         lastSpeechAt = 0;
+        startedAt = 0;
         transcriber = null;
 
         // A start waits for the previous audio stream to be released.
@@ -227,6 +254,18 @@ export function createExpoSpeechEngine(): SpeechEngine {
     stopping = finalize();
 
     return stopping;
+  }
+
+  async function cancel(): Promise<void> {
+    if (stopping !== null) {
+      await stopping;
+      return;
+    }
+
+    if (!recording) return;
+
+    discard = true;
+    await stop();
   }
 
   return {
@@ -293,6 +332,7 @@ export function createExpoSpeechEngine(): SpeechEngine {
       heardSpeech = false;
       discard = false;
       lastSpeechAt = Date.now();
+      startedAt = Date.now();
       recording = true;
       transcriber = next;
 
@@ -309,36 +349,26 @@ export function createExpoSpeechEngine(): SpeechEngine {
       }
 
       limitTimer = setTimeout(() => {
-        emit({ type: "limit-reached" });
-        void stop();
+        if (!recording) return;
+
+        applyRecordingAction(recordingAction(recordingFacts()));
       }, RECORDING_LIMIT_MS);
 
       // Five seconds without speech ends the recording; with text it settles,
       // and a silent press is discarded with the "Nothing heard" fact.
       silenceTimer = setInterval(() => {
-        if (Date.now() - lastSpeechAt < SILENCE_LIMIT_MS) return;
+        if (!recording) return;
 
-        if (heardSpeech) void stop();
-        else void stopForSilence();
+        applyRecordingAction(recordingAction(recordingFacts()));
       }, SILENCE_POLL_MS);
     },
 
     stop,
 
-    async cancel() {
-      if (stopping !== null) {
-        await stopping;
-        return;
-      }
-
-      if (!recording) return;
-
-      discard = true;
-      await stop();
-    },
+    cancel,
 
     async release() {
-      await this.cancel();
+      await cancel();
       await releaseContexts();
     },
 
