@@ -318,6 +318,7 @@ Rules:
 - The Quiet Turn Rule. Motion never announces — it only arrives and leaves, in 200ms or less.
 - The Press Beat Rule. Every press answers on press-in in 120ms: a 0.98 dip under its Kraft wash; a full-width row takes the wash alone and photography takes an ink veil.
 - The Separate Exit Rule. The one Status that ends a Design never shares a box with the Statuses that move it onward.
+- The Term-Mark Rule. A mark names a noun, and the noun is always spelled out beside it — scissors for Category, layers for Collection, a spool for Material, a ruler for Specification, a compass for Creative direction; never a Status, an action, or decoration.
 Elevation:
 - Whisper: 0 1px 3px 0 rgba(0,0,0,0.05), 0 1px 2px -1px rgba(0,0,0,0.05)
 - Dialog: 0 10px 15px -3px rgba(0,0,0,0.05), 0 4px 6px -4px rgba(0,0,0,0.05)
@@ -326,6 +327,7 @@ Don't:
 - Don't lift a card with a shadow heavier than the 5% whisper; no glass, no gradients, no blur backdrops — the single view's details panel may blur only the photography beneath it.
 - Don't set a status in anything but a pill — never a rectangle, a banner, or a colored row.
 - Don't mark a single choice with a check; the Deep Wood fill and the ink crossing are its mark. The check belongs to multiple choice.
+- Don't use a term mark alone, as a substitute for the name, or for anything that is not one of the Owner's five nouns; it never stands in for a Status's glyph.
 - Don't turn the filter's Statuses into a list; they are five named pills, and the ending Status takes its own line below the four that move a Design on.
 - Don't fill an empty stage with illustration or icon decoration; the dashed frame is the empty state.
 - Don't place persistent paper chrome on a photograph; use the translucent-black pill.
