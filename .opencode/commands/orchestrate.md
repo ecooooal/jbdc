@@ -59,6 +59,11 @@ When the body carries `## Parent`, fetch the parent's `## Implementation Decisio
 contradicts a merged decision is a frontier stop: name the criterion and the decision, and ask before
 cutting the worktree. Keep the decisions for §4.2's review prompt.
 
+A ticket with no `## Parent` inherits the `## Decisions` of the ticket it is blocked by, when that
+blocker is itself a ticket (`## Steps` present) rather than a spec: read that section and hold it
+beside the criteria the same way. A child published without the link is common; the blocking edge is
+the record that survives.
+
 Skip, and report, any ticket that is closed, lacks `ready-for-agent`, has an open blocker, or lacks `## Steps`.
 A blocker whose work is already in the slice counts as satisfied while its issue is open: check
 `git -C /home/echo/workspace/jbdc log --oneline <slice> --grep "(#<m>)"`. Merge, not closure, is the dispatch
@@ -160,6 +165,10 @@ git -C /home/echo/workspace/wt/<n> checkout --detach "$(git -C /home/echo/worksp
 (cd /home/echo/workspace/wt/<n> && pnpm check)
 git -C /home/echo/workspace/jbdc worktree remove /home/echo/workspace/wt/<n>
 ```
+
+An `--no-ff` merge keeps git's default `Merge …` subject, or names one (`Merge #<n>: <what>`). Never
+pass a lowercase `-m`: the commit-msg hook exempts only subjects starting `Merge `, and a rejected
+merge is left staged.
 
 Before the merge, read the implementer's app-criteria lines. A `device-pending` merge is allowed only with those
 criteria named in §8; the user runs the build before closing the ticket.

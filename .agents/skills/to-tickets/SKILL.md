@@ -59,6 +59,7 @@ Ask the user:
 - Are the blocking edges correct: does each ticket only depend on tickets that genuinely gate it?
 - Should any tickets be merged or split further?
 - Does this ticket honour every parent decision that bears on it?
+- Does every step's count — files, symbols, assertions — match the tree?
 - Can the user point at each acceptance criterion? If not, it needs rewriting before publishing.
 
 Iterate until the user approves the breakdown.
