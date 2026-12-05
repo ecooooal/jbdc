@@ -29,6 +29,17 @@ describe("voice readiness", () => {
     expect(tester.getState()).toEqual({ status: "downloading", bytes: 12_400_000 });
   });
 
+  test("a read arriving during a download leaves it downloading with its bytes", () => {
+    const tester = readiness();
+
+    tester.send({ type: "readiness-read", ready: false, resumableBytes: 0 });
+    tester.send({ type: "download-pressed" });
+    tester.send({ type: "download-progress", bytes: 12_400_000 });
+    tester.send({ type: "readiness-read", ready: false, resumableBytes: 0 });
+
+    expect(tester.getState()).toEqual({ status: "downloading", bytes: 12_400_000 });
+  });
+
   test("a finished download verifies before it is ready offline", () => {
     const tester = readiness();
 

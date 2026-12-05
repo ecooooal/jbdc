@@ -125,7 +125,11 @@ export type VoiceDelivery = {
   read(): Promise<VoiceDeliveryReading>;
   /** Resumes or starts the download, reporting the aggregate bytes as they land. */
   download(onProgress: (bytes: number) => void): Promise<void>;
-  /** Checks both files against the manifest; rejects with SttError on a mismatch. */
+  /**
+   * Checks both files against the manifest. A SHA-256 mismatch deletes the
+   * mismatched file before rejecting with SttError, so there is nothing to
+   * resume.
+   */
   verify(): Promise<void>;
   /** Deletes both files. */
   delete(): Promise<void>;

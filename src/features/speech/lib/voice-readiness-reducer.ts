@@ -6,7 +6,7 @@
  */
 
 /** What the disk and the download have made true right now. */
-export type VoiceReadiness =
+export type VoiceReadinessState =
   | { status: "not-downloaded"; resumableBytes: number }
   | { status: "downloading"; bytes: number }
   | { status: "verifying" }
@@ -31,15 +31,18 @@ export type VoiceReadinessEvent =
 export type VoiceReadinessEffect = { type: "download" } | { type: "verify" } | { type: "delete" };
 
 export type VoiceReadinessResult = {
-  state: VoiceReadiness;
+  state: VoiceReadinessState;
   effects: VoiceReadinessEffect[];
 };
 
-function answer(state: VoiceReadiness, ...effects: VoiceReadinessEffect[]): VoiceReadinessResult {
+function answer(
+  state: VoiceReadinessState,
+  ...effects: VoiceReadinessEffect[]
+): VoiceReadinessResult {
   return { state, effects };
 }
 
-export function createInitialVoiceReadinessState(): VoiceReadiness {
+export function createInitialVoiceReadinessState(): VoiceReadinessState {
   return { status: "not-downloaded", resumableBytes: 0 };
 }
 
@@ -50,11 +53,19 @@ export function createInitialVoiceReadinessState(): VoiceReadiness {
  * feature ready or deletes the bad file and offers Retry.
  */
 export function voiceReadinessReducer(
-  state: VoiceReadiness,
+  state: VoiceReadinessState,
   event: VoiceReadinessEvent,
 ): VoiceReadinessResult {
   switch (event.type) {
     case "readiness-read":
+      // A read that arrives mid-transition would undo work already in flight.
+      if (
+        state.status === "downloading" ||
+        state.status === "verifying" ||
+        state.status === "deleting"
+      ) {
+        return answer(state);
+      }
       return answer(
         event.ready
           ? { status: "ready" }
