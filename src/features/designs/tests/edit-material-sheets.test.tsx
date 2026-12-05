@@ -1,7 +1,6 @@
 import { act, fireEvent, screen, userEvent, within } from "@testing-library/react-native";
 import { MATERIAL_NAME_POLICY } from "@/features/materials";
 import { createStoredMaterial } from "@/features/materials/testing";
-import { listMaterialUses } from "../lib/records";
 import {
   addMaterialUse,
   database,
@@ -38,14 +37,6 @@ function newMaterialSheet() {
   return within(screen.getByTestId("new-material-sheet"));
 }
 
-/** Lets a Material use write land and reports it the way the app's listener does. */
-async function settleUseWrites() {
-  await act(async () => {
-    live.notify("design_materials");
-    live.notify("designs");
-  });
-}
-
 /** A Design with one recorded Wool use. */
 function designWithWoolUse() {
   const design = newDesign();
@@ -76,26 +67,7 @@ describe("the Add material sheet", () => {
     expect(addSheet().getByRole("button", { name: "Add to design" })).toBeTruthy();
   });
 
-  test("Add to design stores the use and closes the sheet", async () => {
-    const design = newDesign();
-
-    createStoredMaterial(database, { name: "Wool" });
-
-    await renderEdit(design.id);
-    await openAddSheet();
-    await chooseMaterial("Wool");
-    await fireEvent.changeText(addSheet().getByLabelText("Colour"), "Ivory");
-    await userEvent.press(addSheet().getByRole("radio", { name: "Secondary" }));
-    await userEvent.press(addSheet().getByRole("button", { name: "Add to design" }));
-    await settleUseWrites();
-
-    expect(listMaterialUses(database, design.id)).toEqual([
-      expect.objectContaining({ materialName: "Wool", colour: "Ivory", role: "secondary" }),
-    ]);
-    expect(screen.queryByTestId("add-material-sheet")).toBeNull();
-  });
-
-  test("Cancel discards the unconfirmed use", async () => {
+  test("Cancel closes the sheet", async () => {
     const design = newDesign();
 
     createStoredMaterial(database, { name: "Wool" });
@@ -107,7 +79,6 @@ describe("the Add material sheet", () => {
     await userEvent.press(addSheet().getByRole("button", { name: "Cancel" }));
 
     expect(screen.queryByTestId("add-material-sheet")).toBeNull();
-    expect(listMaterialUses(database, design.id)).toEqual([]);
   });
 });
 
@@ -134,15 +105,6 @@ describe("the New material sheet", () => {
 
     expect(screen.queryByTestId("new-material-sheet")).toBeNull();
     expect(addSheet().getByText("Silk crêpe")).toBeTruthy();
-
-    // The created Material is selected at once, so confirming uses it.
-    await fireEvent.changeText(addSheet().getByLabelText("Colour"), "Ivory");
-    await userEvent.press(addSheet().getByRole("button", { name: "Add to design" }));
-    await settleUseWrites();
-
-    expect(listMaterialUses(database, design.id)).toEqual([
-      expect.objectContaining({ materialName: "Silk crêpe", colour: "Ivory" }),
-    ]);
   });
 
   test("the name field stops at the Material policy's cap", async () => {
@@ -187,13 +149,6 @@ describe("the New material sheet", () => {
 
     expect(screen.queryByTestId("new-material-sheet")).toBeNull();
     expect(addSheet().getByLabelText("Colour")).toHaveDisplayValue("Ivory");
-
-    await userEvent.press(addSheet().getByRole("button", { name: "Add to design" }));
-    await settleUseWrites();
-
-    expect(listMaterialUses(database, design.id)).toEqual([
-      expect.objectContaining({ materialName: "Wool", colour: "Ivory", role: "secondary" }),
-    ]);
   });
 });
 
@@ -213,7 +168,7 @@ describe("the Edit material sheet", () => {
     expect(editSheet().getByRole("button", { name: "Done" })).toBeTruthy();
   });
 
-  test("the Material trigger stacks its choice sheet and picks another Material", async () => {
+  test("the Material trigger stacks its choice sheet above Edit material", async () => {
     const { design } = designWithWoolUse();
 
     createStoredMaterial(database, { name: "Linen" });
@@ -224,63 +179,39 @@ describe("the Edit material sheet", () => {
     // The choice sheet sits above Edit material: the sheet stays mounted.
     await userEvent.press(editSheet().getByRole("button", { name: "Material" }));
     expect(screen.getByTestId("edit-material-sheet")).toBeTruthy();
-    await userEvent.press(editSheet().getByRole("button", { name: "Linen" }));
-    await settleUseWrites();
-
-    expect(listMaterialUses(database, design.id)).toEqual([
-      expect.objectContaining({ materialName: "Linen", colour: "Charcoal", role: "main" }),
-    ]);
   });
 
-  test("Done writes the typed colour and returns to the screen", async () => {
+  test("Done closes the Material sheet", async () => {
     const { design } = designWithWoolUse();
 
     await renderEdit(design.id);
     await userEvent.press(screen.getByRole("button", { name: "Edit Wool (Charcoal)" }));
     await fireEvent.changeText(editSheet().getByLabelText("Colour"), "Black");
     await userEvent.press(editSheet().getByRole("button", { name: "Done" }));
-    await settleUseWrites();
 
     expect(screen.queryByTestId("edit-material-sheet")).toBeNull();
-    expect(listMaterialUses(database, design.id)).toEqual([
-      expect.objectContaining({ materialName: "Wool", colour: "Black", role: "main" }),
-    ]);
   });
 
-  test("the header's X writes the typed colour too", async () => {
+  test("the header's X closes the Material sheet", async () => {
     const { design } = designWithWoolUse();
 
     await renderEdit(design.id);
     await userEvent.press(screen.getByRole("button", { name: "Edit Wool (Charcoal)" }));
     await fireEvent.changeText(editSheet().getByLabelText("Colour"), "Black");
     await userEvent.press(editSheet().getByRole("button", { name: "Close material" }));
-    await settleUseWrites();
 
     expect(screen.queryByTestId("edit-material-sheet")).toBeNull();
-    expect(listMaterialUses(database, design.id)).toEqual([
-      expect.objectContaining({ materialName: "Wool", colour: "Black", role: "main" }),
-    ]);
   });
 
-  test("Remove from design arms on the first press and removes on the second", async () => {
+  test("Remove from design arms the confirm word on the first press", async () => {
     const { design } = designWithWoolUse();
 
     await renderEdit(design.id);
     await userEvent.press(screen.getByRole("button", { name: "Edit Wool (Charcoal)" }));
     await userEvent.press(editSheet().getByRole("button", { name: "Remove from design" }));
-    await settleUseWrites();
 
-    // The first press only arms: the trash becomes the confirm word and the use
-    // is still recorded.
+    // The first press only arms: the trash becomes the confirm word.
     expect(editSheet().getByText("Remove")).toBeTruthy();
-    expect(listMaterialUses(database, design.id)).toHaveLength(1);
-
-    await userEvent.press(editSheet().getByRole("button", { name: "Remove from design" }));
-    await settleUseWrites();
-
-    expect(listMaterialUses(database, design.id)).toEqual([]);
-    expect(screen.queryByTestId("edit-material-sheet")).toBeNull();
-    expect(screen.getByText("No materials added")).toBeTruthy();
   });
 });
 

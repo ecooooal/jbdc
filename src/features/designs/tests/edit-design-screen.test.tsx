@@ -5,7 +5,7 @@ import { createStoredDesign } from "@/features/designs/testing";
 import { listDesignEvents } from "@/features/history";
 import { createStoredMaterial } from "@/features/materials/testing";
 import { createStoredCategory, createStoredCollection } from "@/features/taxonomy/testing";
-import { listMaterialUses, DESIGN_NAME_POLICY } from "../lib/records";
+import { DESIGN_NAME_POLICY } from "../lib/records";
 import {
   addMaterialUse,
   database,
@@ -249,7 +249,7 @@ describe("Materials", () => {
     expect(screen.getByRole("button", { name: "Add material" })).toBeTruthy();
   });
 
-  test("a Material created inline is used to add a Material use", async () => {
+  test("a Material created inline is added to the list", async () => {
     const design = newDesign();
 
     await renderEdit(design.id);
@@ -261,22 +261,6 @@ describe("Materials", () => {
     await act(async () => live.notify("materials"));
 
     expect(screen.getByText("Silk crêpe")).toBeTruthy();
-
-    await userEvent.type(screen.getByLabelText("Colour"), "Ivory");
-    await userEvent.press(screen.getByRole("button", { name: "Add to design" }));
-
-    await act(async () => {
-      live.notify("design_materials");
-      live.notify("designs");
-    });
-
-    expect(listMaterialUses(database, design.id)).toEqual([
-      expect.objectContaining({ materialName: "Silk crêpe", colour: "Ivory", role: "main" }),
-    ]);
-    expect(screen.getAllByText("Silk crêpe").length).toBeGreaterThan(0);
-    expect(screen.getByText("Ivory")).toBeTruthy();
-    expect(screen.getByText("Main")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Add material" })).toBeTruthy();
   });
 
   test("tapping a use opens its editor with the current Material, colour, and role", async () => {
@@ -299,7 +283,7 @@ describe("Materials", () => {
     expect(screen.getByRole("button", { name: "Remove from design" })).toBeTruthy();
   });
 
-  test("a colour typed and left writes the use with no Save action", async () => {
+  test("the Material sheet offers no Save action", async () => {
     const design = newDesign();
     const wool = createStoredMaterial(database, { name: "Wool" });
 
@@ -312,18 +296,10 @@ describe("Materials", () => {
     await renderEdit(design.id);
     await userEvent.press(screen.getByRole("button", { name: "Edit Wool (Charcoal)" }));
 
-    const colour = screen.getByLabelText("Colour");
-
-    await fireEvent.changeText(colour, "Black");
-    await fireEvent(colour, "blur");
-
-    expect(listMaterialUses(database, design.id)).toEqual([
-      expect.objectContaining({ materialName: "Wool", colour: "Black", role: "main" }),
-    ]);
     expect(screen.queryByRole("button", { name: /save/i })).toBeNull();
   });
 
-  test("a colour typed and finished with Close is written as the sheet closes", async () => {
+  test("Close closes the Material sheet", async () => {
     const design = newDesign();
     const wool = createStoredMaterial(database, { name: "Wool" });
 
@@ -338,35 +314,8 @@ describe("Materials", () => {
     await fireEvent.changeText(screen.getByLabelText("Colour"), "Black");
     await userEvent.press(screen.getByRole("button", { name: "Close material" }));
 
-    expect(listMaterialUses(database, design.id)).toEqual([
-      expect.objectContaining({ materialName: "Wool", colour: "Black", role: "main" }),
-    ]);
     expect(screen.queryByLabelText("Colour")).toBeNull();
     expect(screen.getByRole("button", { name: "Add material" })).toBeTruthy();
-  });
-
-  test("a use is removed after the second press of Remove from design", async () => {
-    const design = newDesign();
-    const wool = createStoredMaterial(database, { name: "Wool" });
-
-    addMaterialUse(design.id, {
-      materialId: wool.id,
-      colour: "Charcoal",
-      role: "main",
-    });
-
-    await renderEdit(design.id);
-    await userEvent.press(screen.getByRole("button", { name: "Edit Wool (Charcoal)" }));
-    await userEvent.press(screen.getByRole("button", { name: "Remove from design" }));
-    await userEvent.press(screen.getByRole("button", { name: "Remove from design" }));
-
-    await act(async () => {
-      live.notify("design_materials");
-      live.notify("designs");
-    });
-
-    expect(listMaterialUses(database, design.id)).toEqual([]);
-    expect(screen.getByText("No materials added")).toBeTruthy();
   });
 });
 

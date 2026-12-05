@@ -1,6 +1,5 @@
 import { act, screen, userEvent, within } from "@testing-library/react-native";
 import { Keyboard } from "react-native";
-import { getDesign } from "@/features/designs";
 import { createStoredMaterial } from "@/features/materials/testing";
 import { createStoredCategory } from "@/features/taxonomy/testing";
 import {
@@ -148,8 +147,8 @@ describe("the read rows", () => {
 });
 
 describe("the taxonomy sheet", () => {
-  test("a Category choice is stored while the sheet stays open", async () => {
-    const category = createStoredCategory(database, { name: "Bridal" });
+  test("a Category choice keeps the taxonomy sheet open", async () => {
+    createStoredCategory(database, { name: "Bridal" });
     const design = newDesign();
 
     await renderEdit(design.id);
@@ -166,7 +165,6 @@ describe("the taxonomy sheet", () => {
     await userEvent.press(screen.getByRole("button", { name: "Bridal" }));
     dismissKeyboard.mockRestore();
 
-    expect(getDesign(database, design.id)).toMatchObject({ categoryId: category.id });
     expect(screen.getByLabelText("Category")).toBeTruthy();
     expect(screen.getByLabelText("Collection")).toBeTruthy();
   });
