@@ -1,4 +1,5 @@
 import { act, screen, userEvent, within } from "@testing-library/react-native";
+import { IMAGE_NOTE_NAME_POLICY } from "../lib/image-notes";
 import { listDesignImageNotes } from "../lib/records";
 import {
   addNote,
@@ -95,6 +96,16 @@ test("Save note is disabled while the draft is empty", async () => {
   await userEvent.type(sheet.getByLabelText("New note"), "Widened the shoulder.");
 
   expect(sheet.getByRole("button", { name: "Save note" })).toBeEnabled();
+});
+
+test("the composer stops typing at the note policy's cap", async () => {
+  await galleryWithNotes(1);
+
+  const sheet = await openNotesSheet(1);
+
+  await userEvent.press(sheet.getByRole("button", { name: "Add note" }));
+
+  expect(sheet.getByLabelText("New note")).toHaveProp("maxLength", IMAGE_NOTE_NAME_POLICY.cap);
 });
 
 test("Save stores the note and leaves the sheet open with the note listed", async () => {
