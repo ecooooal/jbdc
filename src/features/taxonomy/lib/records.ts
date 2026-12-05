@@ -1,9 +1,25 @@
 import { and, asc, count, eq, isNull } from "drizzle-orm";
 import type { Database } from "@/features/database";
 import { categories, collections, declareLiveRead, designs } from "@/features/database";
+import { parseName, type NamePolicy } from "@/shared/lib/name-rule";
 
 /** A name is trimmed and must survive trimming; this is the only cap. */
 export const TAXONOMY_NAME_MAX_LENGTH = 120;
+
+/** The Category's name policy: the shared rule judges its text with this cap and noun. */
+export const CATEGORY_NAME_POLICY: NamePolicy = {
+  cap: TAXONOMY_NAME_MAX_LENGTH,
+  noun: "category",
+};
+
+/**
+ * The Collection's name policy: the same taxonomy cap and a collection as the
+ * noun its refusals name. The year is a separate rule below.
+ */
+export const COLLECTION_NAME_POLICY: NamePolicy = {
+  cap: TAXONOMY_NAME_MAX_LENGTH,
+  noun: "collection",
+};
 
 /** A Collection year is a whole calendar year, or absent. */
 export const COLLECTION_YEAR_MIN = 1;
@@ -104,21 +120,6 @@ export type RenameEntry = (
   id: string,
   draft: RenameEntryDraft,
 ) => RenameTaxonomyEntryResult;
-
-/** The one name rule: it judges a name the caller has already trimmed. */
-function nameProblem(name: string): "empty" | "too_long" | null {
-  if (name.length === 0) return "empty";
-  if (name.length > TAXONOMY_NAME_MAX_LENGTH) return "too_long";
-
-  return null;
-}
-
-/** The one sentence a refused taxonomy name carries. */
-function nameProblemMessage(kind: TaxonomyEntryKind, problem: "empty" | "too_long"): string {
-  return problem === "empty"
-    ? `A ${kind} needs a name.`
-    : `A ${kind} name can be at most ${TAXONOMY_NAME_MAX_LENGTH} characters.`;
-}
 
 /** The one sentence a refused Collection year carries. */
 const COLLECTION_YEAR_PROBLEM_MESSAGE = `A collection year must be a whole number between ${COLLECTION_YEAR_MIN} and ${COLLECTION_YEAR_MAX}.`;
@@ -383,12 +384,13 @@ export function renameCategory(
 
   if (!current) return { kind: "entry-missing" };
 
-  const name = input.name.trim();
-  const problem = nameProblem(name);
+  const parsed = parseName(input.name, CATEGORY_NAME_POLICY);
 
-  if (problem) {
-    return { kind: "refused", field: "name", message: nameProblemMessage("category", problem) };
+  if (parsed.kind === "refused") {
+    return { kind: "refused", field: "name", message: parsed.message };
   }
+
+  const name = parsed.name;
 
   const rows = database.db
     .select({ id: categories.id })
@@ -427,12 +429,13 @@ export function renameCollection(
 
   if (!current) return { kind: "entry-missing" };
 
-  const name = input.name.trim();
-  const problem = nameProblem(name);
+  const parsed = parseName(input.name, COLLECTION_NAME_POLICY);
 
-  if (problem) {
-    return { kind: "refused", field: "name", message: nameProblemMessage("collection", problem) };
+  if (parsed.kind === "refused") {
+    return { kind: "refused", field: "name", message: parsed.message };
   }
+
+  const name = parsed.name;
 
   if (yearProblem(input.year)) {
     return { kind: "refused", field: "year", message: COLLECTION_YEAR_PROBLEM_MESSAGE };
@@ -516,12 +519,13 @@ export function createCategory(
   input: CreateCategoryInput,
   now: number = Date.now(),
 ): CreateCategoryResult {
-  const name = input.name.trim();
-  const problem = nameProblem(name);
+  const parsed = parseName(input.name, CATEGORY_NAME_POLICY);
 
-  if (problem) {
-    return { kind: "refused", field: "name", message: nameProblemMessage("category", problem) };
+  if (parsed.kind === "refused") {
+    return { kind: "refused", field: "name", message: parsed.message };
   }
+
+  const name = parsed.name;
 
   const rows = database.db
     .select({ id: categories.id, deletedAt: categories.deletedAt })
@@ -569,12 +573,13 @@ export function createCollection(
   input: CreateCollectionInput,
   now: number = Date.now(),
 ): CreateCollectionResult {
-  const name = input.name.trim();
-  const problem = nameProblem(name);
+  const parsed = parseName(input.name, COLLECTION_NAME_POLICY);
 
-  if (problem) {
-    return { kind: "refused", field: "name", message: nameProblemMessage("collection", problem) };
+  if (parsed.kind === "refused") {
+    return { kind: "refused", field: "name", message: parsed.message };
   }
+
+  const name = parsed.name;
 
   // The year is validated even when a removed row is restored: an invalid input
   // is refused the same way whether the row is new or coming back.

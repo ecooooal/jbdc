@@ -1,6 +1,6 @@
 import { FormField } from "@/shared/components/form-field";
 import { Input } from "@/shared/components/ui/input";
-import { TAXONOMY_NAME_MAX_LENGTH } from "../lib/records";
+import { CATEGORY_NAME_POLICY } from "../lib/records";
 
 /**
  * The name field and, for a Collection, its optional year: the block the
@@ -35,7 +35,7 @@ export function EntryFields({
           onChangeText={onNameChange}
           onSubmitEditing={onSubmit}
           placeholder={kind === "category" ? "Knitwear" : "Spring 2027"}
-          maxLength={TAXONOMY_NAME_MAX_LENGTH}
+          maxLength={CATEGORY_NAME_POLICY.cap}
           returnKeyType="done"
           autoFocus
           accessibilityLabel={`${prefix} ${kind} name`}
