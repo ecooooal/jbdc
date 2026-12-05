@@ -5,7 +5,7 @@ import { createStoredDesign } from "@/features/designs/testing";
 import { listDesignEvents } from "@/features/history";
 import { createStoredMaterial } from "@/features/materials/testing";
 import { createStoredCategory, createStoredCollection } from "@/features/taxonomy/testing";
-import { listMaterialUses } from "../lib/records";
+import { listMaterialUses, DESIGN_NAME_POLICY } from "../lib/records";
 import {
   addMaterialUse,
   database,
@@ -51,6 +51,15 @@ describe("edit hero", () => {
     expect(screen.getByText("A design needs a name.")).toBeTruthy();
     expect(screen.getByLabelText("Design name")).toHaveDisplayValue("Silk slip dress");
     expect(getDesign(database, design.id)).toMatchObject({ name: "Silk slip dress" });
+  });
+
+  test("the name field carries the Design policy's cap", async () => {
+    const design = newDesign();
+
+    await renderEdit(design.id);
+    await openRow("Design name");
+
+    expect(screen.getByLabelText("Design name")).toHaveProp("maxLength", DESIGN_NAME_POLICY.cap);
   });
 
   test("a name typed but not left is written when the screen closes", async () => {
