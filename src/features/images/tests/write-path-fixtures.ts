@@ -1,11 +1,9 @@
 /**
- * Fixtures shared by the image writes' suites: `write-path`,
- * `write-path-release`, and `reclassify-write`. Call `setupWritePathFixtures()`
- * at the top of a suite to
- * give every test a fresh migrated database, a real temp Image store, and a
- * scratch directory holding the source files a pick would hand the write path.
- * `database` and `store` are the live values for the test that is running; the
- * rest build what a write needs.
+ * Fixtures shared by the image write suites. Call `setupWritePathFixtures()` at
+ * the top of a suite to give every test a fresh migrated database, a real temp
+ * Image store, and a scratch directory holding the source files a pick would
+ * hand the write path. `database` and `store` are the live values for the test
+ * that is running; the rest build what a write needs.
  */
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,8 +24,8 @@ let disposeStore: () => void;
 let sourceDirectory: string;
 
 /**
- * Registers the per-test setup both write path suites need; call it once at the
- * top of a suite.
+ * Registers the per-test setup every image write suite needs; call it once at
+ * the top of a suite.
  */
 export function setupWritePathFixtures(): void {
   beforeEach(() => {

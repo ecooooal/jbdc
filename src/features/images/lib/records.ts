@@ -191,8 +191,8 @@ export function releaseImageFiles(
  * Event, because the image detail records the visit's one net reclassification
  * when it closes (#119). A same-kind call stores nothing and moves no
  * `updatedAt`, and a changed kind moves it in the same transaction as the row.
- * The endings are the images it stored, the rule that refused the kind, or the
- * row it could not find.
+ * The endings are the images it stored, the rule that refused the kind, a
+ * missing Design row, or the row it could not find.
  */
 export async function reclassifyImage(
   database: Database,
