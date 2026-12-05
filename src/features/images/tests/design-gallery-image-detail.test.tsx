@@ -81,7 +81,7 @@ test("reclassifying a non-Cover image in the image detail changes the Cover on r
   expect(screen.getByRole("button", { name: "Open Final image 2 of 2" })).toBeTruthy();
 });
 
-test("unmounting the gallery while the detail is open writes one image_change", async () => {
+test("unmounting the gallery with the image detail open closes the visit", async () => {
   const design = galleryDesign("Wool coat");
 
   await attach(design.id, "sketch", "sketch bytes", 1000);
