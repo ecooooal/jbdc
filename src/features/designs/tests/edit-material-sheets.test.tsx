@@ -176,9 +176,12 @@ describe("the Edit material sheet", () => {
     await renderEdit(design.id);
     await userEvent.press(screen.getByRole("button", { name: "Edit Wool (Charcoal)" }));
 
-    // The choice sheet sits above Edit material: the sheet stays mounted.
+    // The trigger opens the choice sheet above Edit material, listing the stored Materials.
     await userEvent.press(editSheet().getByRole("button", { name: "Material" }));
-    expect(screen.getByTestId("edit-material-sheet")).toBeTruthy();
+
+    expect(
+      within(screen.getByTestId("choice-sheet")).getByRole("button", { name: "Linen" }),
+    ).toBeTruthy();
   });
 
   test("Done closes the Material sheet", async () => {
