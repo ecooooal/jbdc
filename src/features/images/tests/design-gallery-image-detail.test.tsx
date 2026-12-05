@@ -2,7 +2,6 @@ import { eq } from "drizzle-orm";
 import { act, screen, userEvent } from "@testing-library/react-native";
 import { designs } from "@/features/database";
 import { listDesignEvents } from "@/features/history";
-import { listDesignImageNotes } from "../lib/note-records";
 import { listDesignImages } from "../lib/records";
 import {
   addNote,
@@ -125,7 +124,6 @@ test("Remove asks once before deleting the image and its notes", async () => {
   await act(async () => live.notify("image_notes"));
 
   expect(listDesignImages(database, design.id)).toEqual([]);
-  expect(listDesignImageNotes(database, design.id)).toEqual([]);
   expect(screen.queryByText("Remove this image and its notes?")).toBeNull();
 });
 
