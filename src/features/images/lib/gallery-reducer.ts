@@ -1,4 +1,9 @@
 import type { ImageKind } from "@/features/database";
+import {
+  armedDeleteReducer,
+  clearArmedDelete,
+  type ArmedDeleteState,
+} from "./armed-delete-reducer";
 import type { ImagePickResult, ImageSource } from "./image-picker";
 import type {
   ImageAddNoteChange,
@@ -94,8 +99,8 @@ export type GalleryState = {
   notesSheetOpen: boolean;
   /** The expanded inline note composer for the current image; null when collapsed. */
   imageNoteComposer: ImageNoteComposer | null;
-  /** The note row whose first delete press armed it; null when none is armed. */
-  armedNoteId: string | null;
+  /** The armed-delete slice: the note whose first delete press armed it, or null. */
+  armedNoteId: ArmedDeleteState;
 };
 
 /**
@@ -464,7 +469,7 @@ function selected(state: GalleryState, kind: ImageKind, imageId: string | null):
     imageId,
     notesSheetOpen: false,
     imageNoteComposer: null,
-    armedNoteId: null,
+    armedNoteId: clearArmedDelete(state.armedNoteId),
   };
 }
 
@@ -547,9 +552,10 @@ export function galleryAfterRead(
  * nothing. The notes button opens the current image's notes sheet; Add note
  * expands the inline composer, which collapses once its note lands while the
  * sheet stays open, and is dropped when the sheet closes or the owner moves on.
- * A delete press only arms its row, and a second press on the same row declares
- * exactly one removal; closing the sheet or the image detail disarms it, so a
- * return visit never deletes on its first press. The result carries the writes
+ * A delete press is the armed-delete slice's: its first press arms one row, and
+ * a second press on that row declares one removal. Closing the sheet or the
+ * image detail disarms it through the slice, so a return visit never deletes on
+ * its first press. The result carries the writes
  * the event declares: a source choice declares its pick, the notes' own presses
  * declare their writes, and every other event declares none.
  */
@@ -663,24 +669,30 @@ export function galleryReducer(state: GalleryState, event: GalleryEvent): Galler
           }
         : only(state);
 
-    case "image-note-delete-pressed":
-      // The first press only arms its row; a second press on the same row
-      // declares exactly one removal and disarms it. The live read drops the row
-      // once the write lands, and arming another id replaces this one.
-      if (state.armedNoteId !== event.noteId) {
-        return only({ ...state, armedNoteId: event.noteId });
-      }
+    case "image-note-delete-pressed": {
+      // The armed-delete slice owns the press rule: its first press arms the
+      // row, and a second press on that row answers the id it confirms. The
+      // live read drops the row once that removal lands.
+      const press = armedDeleteReducer(state.armedNoteId, {
+        type: "delete-pressed",
+        noteId: event.noteId,
+      });
+      const next = { ...state, armedNoteId: press.state };
+      const confirmed = press.confirmedNoteId;
 
-      return {
-        state: { ...state, armedNoteId: null },
-        effects: [
-          {
-            type: "remove-image-note",
-            designId: state.designId,
-            change: { kind: "remove-note", noteId: event.noteId },
-          },
-        ],
-      };
+      return confirmed === null
+        ? only(next)
+        : {
+            state: next,
+            effects: [
+              {
+                type: "remove-image-note",
+                designId: state.designId,
+                change: { kind: "remove-note", noteId: confirmed },
+              },
+            ],
+          };
+    }
 
     case "image-note-added": {
       // The note landed on the image the composer was opened for. A read that
@@ -699,13 +711,18 @@ export function galleryReducer(state: GalleryState, event: GalleryEvent): Galler
 
     case "notes-sheet-closed":
       // Every close — the control, a drag, the scrim, or Back — sends this one
-      // fact. It drops the draft and the arming, so a return visit starts
-      // collapsed and never deletes on its first press.
-      return only({ ...state, notesSheetOpen: false, imageNoteComposer: null, armedNoteId: null });
+      // fact. It drops the draft and the arming through the slice, so a return
+      // visit starts collapsed and never deletes on its first press.
+      return only({
+        ...state,
+        notesSheetOpen: false,
+        imageNoteComposer: null,
+        armedNoteId: clearArmedDelete(state.armedNoteId),
+      });
 
     case "image-detail-closed":
-      // One row is armed at a time, and closing the detail ends the arming: a
-      // return visit must never delete on its first press.
-      return only({ ...state, armedNoteId: null });
+      // One row is armed at a time, and closing the detail ends the arming
+      // through the slice: a return visit must never delete on its first press.
+      return only({ ...state, armedNoteId: clearArmedDelete(state.armedNoteId) });
   }
 }

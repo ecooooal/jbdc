@@ -1,5 +1,5 @@
 import type { GalleryState } from "../lib/gallery-reducer";
-import { DESIGN_ID, journey, noNoteUI, onImage, send, stage } from "./gallery-reducer-fixtures";
+import { journey, noNoteUI, onImage, send, stage } from "./gallery-reducer-fixtures";
 
 /** A gallery on one image with the notes sheet open. */
 function sheetOpen(state: GalleryState = onImage("s1")): GalleryState {
@@ -118,42 +118,13 @@ describe("the notes belong to their image", () => {
   });
 });
 
-describe("the two-step delete", () => {
-  test("the first press only arms one row", () => {
-    const first = send(sheetOpen(), { type: "image-note-delete-pressed", noteId: "n1" });
-
-    expect(first.state.armedNoteId).toBe("n1");
-    expect(first.effects).toEqual([]);
-  });
-
-  test("the second press declares exactly one removal and disarms the row", () => {
-    const armed = send(sheetOpen(), { type: "image-note-delete-pressed", noteId: "n1" }).state;
-    const second = send(armed, { type: "image-note-delete-pressed", noteId: "n1" });
-
-    expect(second.state.armedNoteId).toBeNull();
-    expect(second.state.notesSheetOpen).toBe(true);
-    expect(second.effects).toEqual([
-      {
-        type: "remove-image-note",
-        designId: DESIGN_ID,
-        change: { kind: "remove-note", noteId: "n1" },
-      },
-    ]);
-  });
-
-  test("arming another row replaces the armed one", () => {
-    const armed = send(sheetOpen(), { type: "image-note-delete-pressed", noteId: "n1" }).state;
-    const another = send(armed, { type: "image-note-delete-pressed", noteId: "n2" });
-
-    expect(another.state.armedNoteId).toBe("n2");
-    expect(another.effects).toEqual([]);
-  });
-
+describe("the two-step delete's disarm", () => {
   test("closing the image detail disarms the row and leaves the sheet open", () => {
-    const armed = send(sheetOpen(), { type: "image-note-delete-pressed", noteId: "n1" }).state;
-    const closed = send(armed, { type: "image-detail-closed" });
+    const open: GalleryState = { ...sheetOpen(), armedNoteId: "n1" };
 
-    expect(closed.state).toEqual({ ...armed, armedNoteId: null });
+    const closed = send(open, { type: "image-detail-closed" });
+
+    expect(closed.state).toEqual({ ...open, armedNoteId: null });
     expect(closed.effects).toEqual([]);
   });
 });
