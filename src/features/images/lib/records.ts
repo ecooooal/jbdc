@@ -9,11 +9,9 @@ import {
   type LiveReadDeclaration,
 } from "@/features/database";
 import { recordImageChange, type DesignEvent } from "@/features/history";
-import { parseName } from "@/shared/lib/name-rule";
-import { IMAGE_NOTE_NAME_POLICY } from "./image-notes";
 import type { Image, ImageNote } from "./images";
 import type { ImageFile, ImageStore } from "./image-store";
-import { findNote, listDesignImageNotes } from "./note-records";
+import { listDesignImageNotes } from "./note-records";
 import { designExists, findImage, touchDesign } from "./rows";
 
 /** The image kinds, for the runtime check a caller outside TypeScript can reach. */
@@ -38,24 +36,13 @@ export type ImageReclassifyChange = { kind: "reclassify"; imageId: string; to: I
 /** One image removed, and with it the notes it explains. */
 export type ImageRemoveChange = { kind: "remove"; imageId: string };
 
-/** One note added to one image. */
-export type ImageAddNoteChange = { kind: "add-note"; imageId: string; text: string };
-
-/** One note removed from one image. */
-export type ImageRemoveNoteChange = { kind: "remove-note"; noteId: string };
-
 /**
- * One change to a Design's images: attach one or more files, change one image's
- * kind, remove one image, or add or remove one Image note. Attaching several
- * files at once is one action and records one Event; a note write records none,
- * because History records the image's life, not the note's.
+ * One structural change to a Design's images: attach one or more files, change
+ * one image's kind, or remove one image. Attaching several files at once is one
+ * action and records one Event. An Image note is a record of its own, written
+ * through `writeImageNotes`, so it never rides this union.
  */
-export type ImageChange =
-  | ImageAttachChange
-  | ImageReclassifyChange
-  | ImageRemoveChange
-  | ImageAddNoteChange
-  | ImageRemoveNoteChange;
+export type ImageChange = ImageAttachChange | ImageReclassifyChange | ImageRemoveChange;
 
 /**
  * What a structural change stored: the Design's images after it, and the one
@@ -112,30 +99,12 @@ export type ImageRemoveResult =
   | { kind: "image-missing"; imageId: string }
   | ImageStoreFailure;
 
-/** What one add-note answered: the note it stored, the rule that refused it, or a row it could not find. */
-export type ImageAddNoteResult =
-  | { kind: "image-note-stored"; note: ImageNote }
-  | { kind: "refused"; field: "image-note"; message: string }
-  | { kind: "design-missing" }
-  | { kind: "image-missing"; imageId: string };
-
-/** What one remove-note answered: the note it removed, or a row it could not find. */
-export type ImageRemoveNoteResult =
-  | { kind: "image-note-removed"; note: ImageNote }
-  | { kind: "design-missing" }
-  | { kind: "image-note-missing"; noteId: string };
-
 /**
- * Every answer the write path gives, across all change kinds. The overloads
+ * Every answer the write path gives, across its change kinds. The overloads
  * below narrow it to the endings one change can produce, so a caller never
  * inspects an answer its own change cannot reach.
  */
-export type ImageWriteResult =
-  | ImageAttachResult
-  | ImageReclassifyResult
-  | ImageRemoveResult
-  | ImageAddNoteResult
-  | ImageRemoveNoteResult;
+export type ImageWriteResult = ImageAttachResult | ImageReclassifyResult | ImageRemoveResult;
 
 /** One Design's images, oldest first, so a stage reads as a chronicle. */
 export function listDesignImages(database: Database, designId: string): Image[] {
@@ -217,20 +186,20 @@ export function releaseImageFiles(
 }
 
 /**
- * The one write path for a Design's images. A caller declares one change; this
- * function copies the files it needs into the catalog's image directory, stores
- * the image rows or the note row — skipping an attach's file when its bytes are
- * already on the Design, and storing the first kind a repeated pick gives it —
- * and moves the Design's `updatedAt`. Attach and remove hand History the facts
- * for one `image_change` Event in the same transaction; a reclassification
- * records none, because the image detail records the visit's net change when it
- * closes. The file of an image whose last reference goes is deleted, and a
- * removed image takes its notes with it. It answers once with only the endings
- * the declared change can produce: what it stored, the rule that refused it, the
- * store that could not take a file, or the row it could not find. It never
- * throws for a failed copy, a missing store, or a store that cannot release a
- * file. A note write needs no Image store, because it neither copies nor
- * releases a file.
+ * The write path for a Design's images: attach, reclassify, remove. A caller
+ * declares one change; this function copies the files it needs into the
+ * catalog's image directory, stores the image rows — skipping an attach's file
+ * when its bytes are already on the Design, and storing the first kind a
+ * repeated pick gives it — and moves the Design's `updatedAt`. Attach and
+ * remove hand History the facts for one `image_change` Event in the same
+ * transaction; a reclassification records none, because the image detail
+ * records the visit's net change when it closes. The file of an image whose
+ * last reference goes is deleted, and a removed image takes its notes with it.
+ * It answers once with only the endings the declared change can produce: what
+ * it stored, the rule that refused it, the store that could not take a file, or
+ * the row it could not find. It never throws for a failed copy, a missing
+ * store, or a store that cannot release a file. An Image note is written by
+ * `writeImageNotes`, which needs no Image store.
  */
 export function writeImages(
   database: Database,
@@ -253,20 +222,6 @@ export function writeImages(
   change: ImageRemoveChange,
   now?: number,
 ): Promise<ImageRemoveResult>;
-export function writeImages(
-  database: Database,
-  store: ImageStore | null,
-  designId: string,
-  change: ImageAddNoteChange,
-  now?: number,
-): Promise<ImageAddNoteResult>;
-export function writeImages(
-  database: Database,
-  store: ImageStore | null,
-  designId: string,
-  change: ImageRemoveNoteChange,
-  now?: number,
-): Promise<ImageRemoveNoteResult>;
 export async function writeImages(
   database: Database,
   store: ImageStore | null,
@@ -395,52 +350,6 @@ export async function writeImages(
         event,
         skipped: skippedFiles.length,
       };
-    });
-  }
-
-  if (change.kind === "add-note") {
-    const parsed = parseName(change.text, IMAGE_NOTE_NAME_POLICY);
-
-    if (parsed.kind === "refused") {
-      return { kind: "refused", field: "image-note", message: parsed.message };
-    }
-
-    return database.transaction((tx) => {
-      if (!designExists(tx, designId)) return { kind: "design-missing" };
-
-      const image = findImage(tx, designId, change.imageId);
-
-      if (!image) return { kind: "image-missing", imageId: change.imageId };
-
-      const note: ImageNote = {
-        id: tx.newId(),
-        imageId: image.id,
-        text: parsed.name,
-        createdAt: now,
-      };
-
-      tx.db.insert(imageNotes).values(note).run();
-      // A note is a change to the Design it explains, so the Design moves with
-      // it and the Library re-sorts; no Event is recorded, because History
-      // records the image's life, not the note's.
-      touchDesign(tx, designId, now);
-
-      return { kind: "image-note-stored", note };
-    });
-  }
-
-  if (change.kind === "remove-note") {
-    return database.transaction((tx) => {
-      if (!designExists(tx, designId)) return { kind: "design-missing" };
-
-      const note = findNote(tx, designId, change.noteId);
-
-      if (!note) return { kind: "image-note-missing", noteId: change.noteId };
-
-      tx.db.delete(imageNotes).where(eq(imageNotes.id, note.id)).run();
-      touchDesign(tx, designId, now);
-
-      return { kind: "image-note-removed", note };
     });
   }
 

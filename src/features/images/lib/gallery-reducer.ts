@@ -3,10 +3,10 @@ import type { ImagePickResult, ImageSource } from "./image-picker";
 import type {
   ImageAddNoteChange,
   ImageAddNoteResult,
-  ImageAttachResult,
   ImageRemoveNoteChange,
   ImageRemoveNoteResult,
-} from "./records";
+} from "./note-records";
+import type { ImageAttachResult } from "./records";
 
 /**
  * One image as the journey reads it: what it is and the stage it belongs to.
@@ -102,7 +102,7 @@ export type GalleryState = {
  * The writes the gallery asks for, as data for its thin runner. A note is
  * declared where the state that names it lives: the composer holds its image
  * and words, and a note row holds its id. The Design and the change ride the
- * effect, so the runner calls the write path without building anything itself.
+ * effect, so the runner calls its write without building anything itself.
  * A source choice declares a pick-and-attach instead of a change: the files are
  * unknown until the picker answers, so the effect names the Design, the stage,
  * and the source, and the runner builds the attach from what the picker

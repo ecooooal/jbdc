@@ -9,7 +9,7 @@ import { writeImages } from "@/features/images";
 import type { ImageStore } from "../lib/image-store";
 import { createTempImageStore } from "@/features/images/testing";
 import { designImagesRead, listDesignImages } from "../lib/records";
-import { listDesignImageNotes } from "../lib/note-records";
+import { listDesignImageNotes, writeImageNotes } from "../lib/note-records";
 
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;
@@ -83,9 +83,8 @@ describe("the Design images live read", () => {
     const [image] = listDesignImages(database, design.id);
 
     await expectLiveReadReruns(designImagesRead(design.id), imageNotes, database, async (db) => {
-      await writeImages(
+      await writeImageNotes(
         db,
-        store,
         design.id,
         { kind: "add-note", imageId: image.id, text: "Widened the shoulder." },
         2000,

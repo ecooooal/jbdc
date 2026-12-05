@@ -75,13 +75,17 @@ async function trashedDesignWithRecords(name = "Wool coat", now = 10) {
 
   if (attached.kind !== "stored") throw new Error("the fixture's attach should store");
 
-  await writeImages(
-    database,
-    store,
-    design.id,
-    { kind: "add-note", imageId: attached.images[0].id, text: "Wool first." },
-    now + 40,
-  );
+  // The note write lives inside the images package; the purge fixture seeds
+  // the row directly so Trash keeps importing only the images entry.
+  database.db
+    .insert(imageNotes)
+    .values({
+      id: database.newId(),
+      imageId: attached.images[0].id,
+      text: "Wool first.",
+      createdAt: now + 40,
+    })
+    .run();
 
   trashDesign(database, design.id, now + 50);
 

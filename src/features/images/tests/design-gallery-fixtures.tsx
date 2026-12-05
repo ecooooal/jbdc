@@ -21,6 +21,7 @@ import { DesignGallery, ImagePickerProvider, ImageStoreProvider } from "@/featur
 import { createTempImageStore } from "@/features/images/testing";
 import type { ImagePicker } from "../lib/image-picker";
 import type { ImageStore } from "../lib/image-store";
+import { writeImageNotes } from "../lib/note-records";
 import { listDesignImages } from "../lib/records";
 
 /** The sync subscribe the provider uses; a test notifies it after a write. */
@@ -77,11 +78,11 @@ export function sourceFile(name: string, bytes: string): string {
   return path;
 }
 
-/** One note on the Design's first image, as the write path stores it. */
+/** One note on the Design's first image, as the note write stores it. */
 export async function addNote(designId: string, text: string, now: number) {
   const [image] = listDesignImages(database, designId);
 
-  await writeImages(database, store, designId, { kind: "add-note", imageId: image.id, text }, now);
+  await writeImageNotes(database, designId, { kind: "add-note", imageId: image.id, text }, now);
 }
 
 /** The gallery inside the providers a rendered surface reads through. */

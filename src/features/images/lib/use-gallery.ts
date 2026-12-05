@@ -19,6 +19,7 @@ import { imageNotesOf } from "./image-notes";
 import { useImagePicker } from "./image-picker-context";
 import { coverOf, imageStages } from "./images";
 import { useImageStore } from "./image-store-context";
+import { writeImageNotes } from "./note-records";
 import { designImagesRead, writeImages } from "./records";
 
 /** The one event a component's fact becomes: a gesture carries the live journey. */
@@ -47,7 +48,7 @@ function eventOf(fact: GalleryFact, stages: readonly GalleryStage[]): GalleryEve
  * declared stage. Each attempt carries the write path's own answer for that
  * change kind; the picker's answer is one ending like any other, folded by the
  * same rule, so this bridge carries no policy and no catch of its own. The
- * notes' writes need no Image store; they copy and release nothing.
+ * note write needs no Image store; it copies and releases nothing.
  */
 export function useGallery(designId: string) {
   const database = useDatabase();
@@ -93,7 +94,7 @@ export function useGallery(designId: string) {
         fold({
           type: "add-note",
           change: effect.change,
-          ending: await writeImages(database, null, effect.designId, effect.change),
+          ending: await writeImageNotes(database, effect.designId, effect.change),
         });
         return;
 
@@ -101,7 +102,7 @@ export function useGallery(designId: string) {
         fold({
           type: "remove-note",
           change: effect.change,
-          ending: await writeImages(database, null, effect.designId, effect.change),
+          ending: await writeImageNotes(database, effect.designId, effect.change),
         });
         return;
     }

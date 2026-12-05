@@ -10,12 +10,12 @@ import { createTempImageStore } from "@/features/images/testing";
 import { listDesignEvents } from "@/features/history";
 import { IMAGE_NOTE_MAX_LENGTH } from "../lib/image-notes";
 import {
-  listDesignImages,
+  listDesignImageNotes,
+  writeImageNotes,
   type ImageAddNoteResult,
   type ImageRemoveNoteResult,
-  type ImageRemoveResult,
-} from "../lib/records";
-import { listDesignImageNotes } from "../lib/note-records";
+} from "../lib/note-records";
+import { listDesignImages, type ImageRemoveResult } from "../lib/records";
 
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;
@@ -71,9 +71,8 @@ describe("adding a note", () => {
     const { designId, imageId } = await designWithImage(1000);
     const events = listDesignEvents(database, designId).length;
 
-    const result: ImageAddNoteResult = await writeImages(
+    const result: ImageAddNoteResult = await writeImageNotes(
       database,
-      store,
       designId,
       { kind: "add-note", imageId, text: "Widened the shoulder." },
       2000,
@@ -99,9 +98,8 @@ describe("adding a note", () => {
   test("a note is trimmed, so whitespace around it is not stored", async () => {
     const { designId, imageId } = await designWithImage();
 
-    const result = await writeImages(
+    const result = await writeImageNotes(
       database,
-      store,
       designId,
       { kind: "add-note", imageId, text: "  Kept the collar high.  " },
       2000,
@@ -114,9 +112,8 @@ describe("adding a note", () => {
     const { designId, imageId } = await designWithImage();
     const boundary = "a".repeat(IMAGE_NOTE_MAX_LENGTH);
 
-    const result = await writeImages(
+    const result = await writeImageNotes(
       database,
-      store,
       designId,
       { kind: "add-note", imageId, text: boundary },
       2000,
@@ -131,9 +128,8 @@ describe("adding a note", () => {
     const { designId, imageId } = await designWithImage(1000);
     const events = listDesignEvents(database, designId).length;
 
-    const result = await writeImages(
+    const result = await writeImageNotes(
       database,
-      store,
       designId,
       { kind: "add-note", imageId, text: "a".repeat(IMAGE_NOTE_MAX_LENGTH + 1) },
       2000,
@@ -149,12 +145,11 @@ describe("adding a note", () => {
     expect(listDesignEvents(database, designId)).toHaveLength(events);
   });
 
-  test("a note write needs no Image store, because it copies and releases nothing", async () => {
+  test("adds and removes a note through one write that names no store", async () => {
     const { designId, imageId } = await designWithImage(1000);
 
-    const stored = await writeImages(
+    const stored = await writeImageNotes(
       database,
-      null,
       designId,
       { kind: "add-note", imageId, text: "Kept the collar high." },
       2000,
@@ -165,7 +160,7 @@ describe("adding a note", () => {
     const noteId = stored.kind === "image-note-stored" ? stored.note.id : "";
 
     expect(
-      await writeImages(database, null, designId, { kind: "remove-note", noteId }, 3000),
+      await writeImageNotes(database, designId, { kind: "remove-note", noteId }, 3000),
     ).toMatchObject({ kind: "image-note-removed", note: { id: noteId } });
   });
 
@@ -173,13 +168,7 @@ describe("adding a note", () => {
     const { designId, imageId } = await designWithImage(1000);
 
     expect(
-      await writeImages(
-        database,
-        store,
-        designId,
-        { kind: "add-note", imageId, text: "   " },
-        2000,
-      ),
+      await writeImageNotes(database, designId, { kind: "add-note", imageId, text: "   " }, 2000),
     ).toEqual({ kind: "refused", field: "image-note", message: "A note needs words." });
     expect(listDesignImageNotes(database, designId)).toEqual([]);
     expect(getDesign(database, designId)?.updatedAt).toBe(1000);
@@ -190,9 +179,8 @@ describe("removing a note", () => {
   test("removes it at once and moves the design's updatedAt, with no Event", async () => {
     const { designId, imageId } = await designWithImage(1000);
 
-    const stored = await writeImages(
+    const stored = await writeImageNotes(
       database,
-      store,
       designId,
       { kind: "add-note", imageId, text: "First pass was fitted." },
       2000,
@@ -200,9 +188,8 @@ describe("removing a note", () => {
     const noteId = stored.kind === "image-note-stored" ? stored.note.id : "";
     const events = listDesignEvents(database, designId).length;
 
-    const result: ImageRemoveNoteResult = await writeImages(
+    const result: ImageRemoveNoteResult = await writeImageNotes(
       database,
-      store,
       designId,
       { kind: "remove-note", noteId },
       3000,
@@ -218,7 +205,7 @@ describe("removing a note", () => {
     const { designId } = await designWithImage(1000);
 
     expect(
-      await writeImages(database, store, designId, { kind: "remove-note", noteId: "ghost" }, 2000),
+      await writeImageNotes(database, designId, { kind: "remove-note", noteId: "ghost" }, 2000),
     ).toEqual({ kind: "image-note-missing", noteId: "ghost" });
     expect(getDesign(database, designId)?.updatedAt).toBe(1000);
   });
@@ -228,9 +215,8 @@ describe("notes dying with their image", () => {
   test("removing an image removes its notes in the same write, silently", async () => {
     const { designId, imageId } = await designWithImage(1000);
 
-    await writeImages(
+    await writeImageNotes(
       database,
-      store,
       designId,
       { kind: "add-note", imageId, text: "Widened the shoulder." },
       2000,
@@ -271,16 +257,14 @@ describe("notes dying with their image", () => {
 
     const [first, second] = listDesignImages(database, designId);
 
-    await writeImages(
+    await writeImageNotes(
       database,
-      store,
       designId,
       { kind: "add-note", imageId: first.id, text: "First pass." },
       2000,
     );
-    await writeImages(
+    await writeImageNotes(
       database,
-      store,
       designId,
       { kind: "add-note", imageId: second.id, text: "Landed on this." },
       2100,
@@ -300,9 +284,8 @@ describe("notes reached only through their Design", () => {
     const otherDesign = createStoredDesign(database, { name: "Silk slip" }, 500).id;
 
     expect(
-      await writeImages(
+      await writeImageNotes(
         database,
-        store,
         otherDesign,
         { kind: "add-note", imageId, text: "Not mine." },
         2000,
@@ -313,9 +296,8 @@ describe("notes reached only through their Design", () => {
   test("a note cannot be removed through another Design", async () => {
     const { designId, imageId } = await designWithImage();
     const otherDesign = createStoredDesign(database, { name: "Silk slip" }, 500).id;
-    const stored = await writeImages(
+    const stored = await writeImageNotes(
       database,
-      store,
       designId,
       { kind: "add-note", imageId, text: "Widened the shoulder." },
       2000,
@@ -323,7 +305,7 @@ describe("notes reached only through their Design", () => {
     const noteId = stored.kind === "image-note-stored" ? stored.note.id : "";
 
     expect(
-      await writeImages(database, store, otherDesign, { kind: "remove-note", noteId }, 3000),
+      await writeImageNotes(database, otherDesign, { kind: "remove-note", noteId }, 3000),
     ).toEqual({ kind: "image-note-missing", noteId });
     expect(listDesignImageNotes(database, designId)).toHaveLength(1);
   });
@@ -332,9 +314,8 @@ describe("notes reached only through their Design", () => {
     const { imageId } = await designWithImage();
 
     expect(
-      await writeImages(
+      await writeImageNotes(
         database,
-        store,
         "no-such-design",
         { kind: "add-note", imageId, text: "Not mine." },
         2000,

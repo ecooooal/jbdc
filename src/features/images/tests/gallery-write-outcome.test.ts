@@ -8,14 +8,14 @@ import { createTempImageStore } from "@/features/images/testing";
 import { writeOutcome, type GalleryEvent, type GalleryWriteAttempt } from "../lib/gallery-reducer";
 import type { ImagePickResult } from "../lib/image-picker";
 import type { ImageStore } from "../lib/image-store";
-import type {
-  ImageAddNoteChange,
-  ImageAddNoteResult,
-  ImageAttachChange,
-  ImageAttachResult,
-  ImageRemoveNoteChange,
-  ImageRemoveNoteResult,
-} from "../lib/records";
+import {
+  writeImageNotes,
+  type ImageAddNoteChange,
+  type ImageAddNoteResult,
+  type ImageRemoveNoteChange,
+  type ImageRemoveNoteResult,
+} from "../lib/note-records";
+import type { ImageAttachChange, ImageAttachResult } from "../lib/records";
 
 const NOW = 1_700_000_000_000;
 const NOTE_TEXT = "The collar sits high.";
@@ -75,9 +75,8 @@ beforeEach(async () => {
   if (attached.kind !== "stored") throw new Error("The fixture image did not land.");
   imageId = attached.images[0].id;
 
-  const noted = await writeImages(
+  const noted = await writeImageNotes(
     database,
-    null,
     designId,
     { kind: "add-note", imageId, text: NOTE_TEXT },
     NOW,
@@ -150,7 +149,7 @@ async function addNoteWritten(
   change: ImageAddNoteChange,
   { design = designId, expected }: AddNoteWrittenOptions,
 ): Promise<AttemptExpectation> {
-  const result: ImageAddNoteResult = await writeImages(database, null, design, change, NOW);
+  const result: ImageAddNoteResult = await writeImageNotes(database, design, change, NOW);
 
   return { attempt: { type: "add-note", change, ending: result }, expected };
 }
@@ -166,7 +165,7 @@ async function removeNoteWritten(
   change: ImageRemoveNoteChange,
   { design = designId, expected }: RemoveNoteWrittenOptions,
 ): Promise<AttemptExpectation> {
-  const result: ImageRemoveNoteResult = await writeImages(database, null, design, change, NOW);
+  const result: ImageRemoveNoteResult = await writeImageNotes(database, design, change, NOW);
 
   return { attempt: { type: "remove-note", change, ending: result }, expected };
 }

@@ -12,6 +12,7 @@ import { createTempDatabase } from "@/features/database/testing";
 import { createStoredDesign } from "@/features/designs/testing";
 import { forgetDesign, writeImages, type ImageStore } from "@/features/images";
 import { createTempImageStore } from "@/features/images/testing";
+import { writeImageNotes } from "../lib/note-records";
 
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;
@@ -89,9 +90,8 @@ describe("Images forgetting one Design", () => {
     const design = createStoredDesign(database, { name: "Wool coat" }, 10);
     const image = await attach(design.id, sourceFile("sketch.jpg", "sketch bytes"), "sketch", 20);
 
-    await writeImages(
+    await writeImageNotes(
       database,
-      store,
       design.id,
       { kind: "add-note", imageId: image.id, text: "Wool first." },
       30,
@@ -111,9 +111,8 @@ describe("Images forgetting one Design", () => {
     const other = createStoredDesign(database, { name: "Linen shirt" }, 30);
     const otherImage = await attach(other.id, sourceFile("final.jpg", "final bytes"), "final", 40);
 
-    await writeImages(
+    await writeImageNotes(
       database,
-      store,
       other.id,
       { kind: "add-note", imageId: otherImage.id, text: "Linen first." },
       50,

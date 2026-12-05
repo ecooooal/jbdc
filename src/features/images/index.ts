@@ -1,7 +1,7 @@
 /**
  * Images — the visual record attached to a Design. It owns the four kinds, the
- * derived Cover, the journey the stages read in, the image store port, the one
- * image write path, the reads the Library and Detail consume, the forget of one
+ * derived Cover, the journey the stages read in, the image store port, the image
+ * writes, the reads the Library and Detail consume, the forget of one
  * Design's Images, and the release of the stored files they held.
  */
 export { coverOf } from "./lib/images";
