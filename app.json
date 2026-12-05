@@ -19,7 +19,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.jbdc"
+      "package": "com.anonymous.jbdc",
+      "permissions": ["android.permission.RECORD_AUDIO"]
     },
     "web": {
       "output": "server",
@@ -46,7 +47,7 @@
         {
           "photosPermission": "JBDC reads your photos only to attach the ones you pick to a design.",
           "cameraPermission": "JBDC uses your camera only to photograph a design you attach.",
-          "microphonePermission": false
+          "microphonePermission": "JBDC uses your microphone only to transcribe the dictation you start."
         }
       ],
       "expo-font",

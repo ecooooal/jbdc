@@ -6,6 +6,7 @@ minimumReleaseAgeExclude:
 allowBuilds:
   better-sqlite3: true
   '@parcel/watcher': false
+  whisper.rn: true
 
 permissions:
   drizzle-kit:
