@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { useDatabase } from "@/features/database/react";
 import { useReducerRunner } from "@/shared/hooks/use-reducer-runner";
 import { useImageStore } from "./image-store-context";
+import { writeImageNotes } from "./note-records";
 import { recordImageReclassification, reclassifyImage, writeImages } from "./records";
 import {
   createInitialImageDetailState,
@@ -21,6 +22,10 @@ import {
  * gallery's: a stored removal closes the image detail, and every other answer
  * keeps the image open and says it did not land. A reclassification's answer
  * needs no surface: the live read moves the image to the stage the write stored.
+ *
+ * A note removal's ending owes nothing: the live read drops the row, and a note
+ * still on screen merely stays, so its write's answer is ignored as the
+ * reclassification's is.
  *
  * The image detail owns the clock (`FRONTEND_STATE` 5): the component sends a
  * close with the live Image and `send` stamps the time it closes at.
@@ -60,6 +65,12 @@ export function useImageDetail(designId: string): {
         imageId: effect.imageId,
         to: effect.to,
       });
+      return;
+    }
+
+    if (effect.type === "remove-image-note") {
+      // The ending needs no surface: the live read is the only answer.
+      await writeImageNotes(database, effect.designId, effect.change);
       return;
     }
 
