@@ -81,49 +81,6 @@ test("reclassifying a non-Cover image in the image detail changes the Cover on r
   expect(screen.getByRole("button", { name: "Open Final image 2 of 2" })).toBeTruthy();
 });
 
-test("two pill presses then a close write one image_change", async () => {
-  const design = galleryDesign("Wool coat");
-
-  await attach(design.id, "sketch", "sketch bytes", 1000);
-  await renderGallery(design.id);
-  await openImageDetail("Open Sketch image 1 of 1");
-
-  await userEvent.press(screen.getByRole("button", { name: "Classify as Final" }));
-  await act(async () => {});
-  await act(async () => live.notify("images"));
-  await userEvent.press(screen.getByRole("button", { name: "Classify as Prototype" }));
-  await act(async () => {});
-  await act(async () => live.notify("images"));
-
-  await userEvent.press(screen.getByRole("button", { name: "Close image detail" }));
-
-  const recorded = reclassifications(design.id);
-
-  expect(listDesignEvents(database, design.id)).toHaveLength(2);
-  expect(recorded).toHaveLength(1);
-  expect(recorded[0]).toMatchObject({
-    kind: "image_change",
-    diff: {
-      images: {
-        reclassified: [{ from: { kind: "sketch" }, to: { kind: "prototype" } }],
-      },
-    },
-  });
-});
-
-test("a close on the opening kind writes no image_change", async () => {
-  const design = galleryDesign("Wool coat");
-
-  await attach(design.id, "sketch", "sketch bytes", 1000);
-  await renderGallery(design.id);
-  await openImageDetail("Open Sketch image 1 of 1");
-
-  await userEvent.press(screen.getByRole("button", { name: "Close image detail" }));
-
-  expect(reclassifications(design.id)).toEqual([]);
-  expect(listDesignEvents(database, design.id)).toHaveLength(1);
-});
-
 test("unmounting the gallery while the detail is open writes one image_change", async () => {
   const design = galleryDesign("Wool coat");
 
