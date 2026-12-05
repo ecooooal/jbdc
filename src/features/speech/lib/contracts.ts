@@ -96,6 +96,12 @@ export type SpeechEngineEvent =
 export type SpeechEngine = {
   /** Loads the resident whisper and VAD contexts; the first Edit open calls it. */
   prepare(): Promise<void>;
+  /**
+   * Asks for the microphone once Edit opens with the Voice Feature ready. A
+   * denial rejects with `SttError` stage `permission` and nothing prompts on
+   * the first tap.
+   */
+  requestPermission(): Promise<void>;
   /** Starts one recording; resolves after the audio stream starts. */
   start(): Promise<void>;
   /**

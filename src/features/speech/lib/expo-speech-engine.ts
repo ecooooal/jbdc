@@ -1,0 +1,353 @@
+import { PermissionsAndroid, Platform, type PermissionStatus } from "react-native";
+import { initWhisper, initWhisperVad } from "whisper.rn";
+import type { WhisperContext, WhisperVadContext } from "whisper.rn";
+import { AudioPcmStreamAdapter } from "whisper.rn/realtime-transcription/adapters/AudioPcmStreamAdapter";
+import {
+  RealtimeTranscriber,
+  type RealtimeTranscribeEvent,
+  type RealtimeVadEvent,
+} from "whisper.rn/realtime-transcription/index";
+import { SttError, type SpeechEngine, type SpeechEngineEvent, type Transcript } from "./contracts";
+import { SPEECH_MODEL_FILES } from "./model-manifest";
+import { ensureMicrophonePermission, type MicrophoneAnswer } from "./permission";
+import { buildTranscript, type TranscriptSlice } from "./transcript";
+import { voiceModelFile } from "./voice-model-files";
+
+/** Five seconds with no speech at all ends a silent press. */
+const SILENCE_LIMIT_MS = 5_000;
+/** A forgotten recording stops and settles at sixty seconds. */
+const RECORDING_LIMIT_MS = 60_000;
+/** How often the silent-press rule is checked; it is not a reducer clock. */
+const SILENCE_POLL_MS = 250;
+/** 16 kHz is 16 samples per millisecond. */
+const SAMPLES_PER_MS = 16;
+
+const MODEL_FAILED = "The Voice Feature could not start.";
+const ENGINE_FAILED = "Speech recognition stopped.";
+const AUDIO_FAILED = "The microphone could not start.";
+const PERMISSION_DENIED = "Microphone off.";
+
+const [WHISPER_MODEL, VAD_MODEL] = SPEECH_MODEL_FILES;
+
+function permissionAnswer(status: PermissionStatus): MicrophoneAnswer {
+  if (status === PermissionsAndroid.RESULTS.GRANTED) return "granted";
+  if (status === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) return "never-ask-again";
+
+  return "denied";
+}
+
+/**
+ * The app's speech engine: whisper.rn's whisper and VAD contexts stay resident
+ * for the session, and each recording gets a fresh realtime transcriber and
+ * audio stream so no prompt leaks between recordings. Drafts are provisional
+ * text; finals are collected by slice and become the one Transcript on stop.
+ * Failures reach the surface through the error channel, never by throwing from
+ * stop or cancel. Device-only: Jest never imports this file.
+ */
+export function createExpoSpeechEngine(): SpeechEngine {
+  const listeners = new Set<(event: SpeechEngineEvent) => void>();
+  const finals = new Map<number, TranscriptSlice>();
+
+  let whisperContext: WhisperContext | null = null;
+  let vadContext: WhisperVadContext | null = null;
+  let preparing: Promise<void> | null = null;
+
+  let transcriber: RealtimeTranscriber | null = null;
+  let recording = false;
+  let stopping: Promise<void> | null = null;
+  let discard = false;
+
+  let lastSpeechAt = 0;
+  let maxEndSample = 0;
+  let heardSpeech = false;
+  let silenceTimer: ReturnType<typeof setInterval> | null = null;
+  let limitTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function emit(event: SpeechEngineEvent): void {
+    for (const listener of [...listeners]) {
+      try {
+        listener(event);
+      } catch {
+        // A surface's listener must not take the engine down.
+      }
+    }
+  }
+
+  function fail(stage: SttError["stage"], message: string): void {
+    emit({ type: "error", error: new SttError(stage, message) });
+  }
+
+  function clearTimers(): void {
+    if (silenceTimer !== null) clearInterval(silenceTimer);
+    if (limitTimer !== null) clearTimeout(limitTimer);
+
+    silenceTimer = null;
+    limitTimer = null;
+  }
+
+  async function releaseContexts(): Promise<void> {
+    const whisper = whisperContext;
+    const vad = vadContext;
+
+    whisperContext = null;
+    vadContext = null;
+
+    await whisper?.release().catch(() => {});
+    await vad?.release().catch(() => {});
+  }
+
+  async function prepareContexts(): Promise<void> {
+    if (whisperContext !== null && vadContext !== null) return;
+
+    const whisperFile = voiceModelFile(WHISPER_MODEL.fileName);
+    const vadFile = voiceModelFile(VAD_MODEL.fileName);
+
+    if (!whisperFile.exists || !vadFile.exists) {
+      fail("model", MODEL_FAILED);
+      return;
+    }
+
+    try {
+      whisperContext = await initWhisper({ filePath: whisperFile.uri });
+      vadContext = await initWhisperVad({ filePath: vadFile.uri });
+    } catch {
+      await releaseContexts();
+      fail("model", MODEL_FAILED);
+    }
+  }
+
+  function handleTranscribe(event: RealtimeTranscribeEvent): void {
+    if (event.type !== "transcribe" || !event.data) return;
+
+    maxEndSample = Math.max(maxEndSample, event.endSample ?? 0);
+
+    const text = event.data.result;
+
+    if (!event.isFinal) {
+      emit({ type: "provisional", sliceIndex: event.sliceIndex, text: text.trim() });
+      return;
+    }
+
+    const known = finals.has(event.sliceIndex);
+    finals.set(event.sliceIndex, {
+      sliceIndex: event.sliceIndex,
+      startSample: event.startSample ?? 0,
+      text,
+      segments: event.data.segments,
+    });
+
+    // A repeated final of the same slice replaces the collected final quietly.
+    if (!known) emit({ type: "slice-settled", sliceIndex: event.sliceIndex, text: text.trim() });
+  }
+
+  function handleVad(event: RealtimeVadEvent): void {
+    if (event.type !== "speech_start" && event.type !== "speech_continue") return;
+
+    heardSpeech = true;
+    lastSpeechAt = Date.now();
+  }
+
+  function handleError(): void {
+    fail("engine", ENGINE_FAILED);
+  }
+
+  async function prepareEngine(): Promise<void> {
+    if (whisperContext !== null && vadContext !== null) return;
+    if (preparing !== null) return preparing;
+
+    preparing = prepareContexts();
+
+    try {
+      await preparing;
+    } finally {
+      preparing = null;
+    }
+  }
+
+  async function stopForSilence(): Promise<void> {
+    if (!recording || stopping !== null) return;
+
+    // Nothing was heard, so there is no transcript to keep.
+    discard = true;
+    await stop();
+    emit({ type: "silence" });
+  }
+
+  function stop(): Promise<void> {
+    if (stopping !== null) return stopping;
+
+    const active = transcriber;
+    if (!recording || active === null) return Promise.resolve();
+
+    const shouldDiscard = discard;
+    discard = false;
+    recording = false;
+    clearTimers();
+
+    const finalize = async () => {
+      const finalizedAt = Date.now();
+      let capturedSamples = 0;
+
+      try {
+        // Captured before stop(): stop() resets the transcriber's counters.
+        capturedSamples = active.getStatistics().audioStats.accumulatedSamples;
+      } catch {
+        // The last slice's end is the fallback when statistics are unavailable.
+      }
+
+      try {
+        // stop() closes the open slice with end_of_stream and waits for its
+        // final; the finals have already reached handleTranscribe by now.
+        await active.stop();
+
+        if (!shouldDiscard) {
+          const transcript: Transcript = buildTranscript([...finals.values()], {
+            language: "en",
+            audioMs: Math.round((capturedSamples || maxEndSample) / SAMPLES_PER_MS),
+            finalizeMs: Date.now() - finalizedAt,
+          });
+
+          emit({ type: "transcript", transcript });
+        }
+      } catch {
+        fail("engine", ENGINE_FAILED);
+      } finally {
+        finals.clear();
+        maxEndSample = 0;
+        heardSpeech = false;
+        lastSpeechAt = 0;
+        transcriber = null;
+
+        // A start waits for the previous audio stream to be released.
+        await active.release().catch(() => {});
+        stopping = null;
+      }
+    };
+
+    stopping = finalize();
+
+    return stopping;
+  }
+
+  return {
+    prepare: prepareEngine,
+
+    async requestPermission() {
+      if (Platform.OS !== "android") return;
+
+      try {
+        await ensureMicrophonePermission(async () =>
+          permissionAnswer(
+            await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO),
+          ),
+        );
+      } catch (caught) {
+        if (caught instanceof SttError) throw caught;
+
+        throw new SttError("permission", PERMISSION_DENIED);
+      }
+    },
+
+    async start() {
+      if (recording || stopping !== null) return;
+
+      if (Platform.OS === "android") {
+        const granted = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
+
+        if (!granted) {
+          fail("permission", PERMISSION_DENIED);
+          return;
+        }
+      }
+
+      await prepareEngine();
+      if (whisperContext === null || vadContext === null) return;
+
+      const audioStream = new AudioPcmStreamAdapter();
+      const next = new RealtimeTranscriber(
+        { whisperContext, vadContext, audioStream },
+        {
+          vadPreset: "default",
+          vadOptions: { maxSpeechDurationS: 15 },
+          transcribeOptions: { language: "en", maxThreads: 4, suppressNst: true },
+          draftTranscribeOptions: { language: "en", maxThreads: 2 },
+          realtimeProcessingPauseMs: 400,
+          promptPreviousSlices: true,
+          audioStreamConfig: {
+            sampleRate: 16_000,
+            channels: 1,
+            bitsPerSample: 16,
+            audioSource: 6,
+          },
+        },
+        {
+          onBeginTranscribe: async () => true,
+          onTranscribe: handleTranscribe,
+          onVad: handleVad,
+          onError: handleError,
+        },
+      );
+
+      finals.clear();
+      maxEndSample = 0;
+      heardSpeech = false;
+      discard = false;
+      lastSpeechAt = Date.now();
+      recording = true;
+      transcriber = next;
+
+      try {
+        // Resolves only after the audio stream's start call, so the control's
+        // "Listening" is the microphone actually being open.
+        await next.start();
+      } catch {
+        recording = false;
+        transcriber = null;
+        await next.release().catch(() => {});
+        fail("audio", AUDIO_FAILED);
+        return;
+      }
+
+      limitTimer = setTimeout(() => {
+        emit({ type: "limit-reached" });
+        void stop();
+      }, RECORDING_LIMIT_MS);
+
+      // Five seconds without speech ends the recording; with text it settles,
+      // and a silent press is discarded with the "Nothing heard" fact.
+      silenceTimer = setInterval(() => {
+        if (Date.now() - lastSpeechAt < SILENCE_LIMIT_MS) return;
+
+        if (heardSpeech) void stop();
+        else void stopForSilence();
+      }, SILENCE_POLL_MS);
+    },
+
+    stop,
+
+    async cancel() {
+      if (stopping !== null) {
+        await stopping;
+        return;
+      }
+
+      if (!recording) return;
+
+      discard = true;
+      await stop();
+    },
+
+    async release() {
+      await this.cancel();
+      await releaseContexts();
+    },
+
+    subscribe(listener) {
+      listeners.add(listener);
+
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}

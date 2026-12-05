@@ -10,6 +10,13 @@
       "@/shared/*": ["./src/shared/*"],
       "@/components/*": ["./src/shared/components/*"],
       "@/utils/*": ["./src/shared/lib/*"],
+      "whisper.rn": ["./node_modules/whisper.rn/lib/typescript/index.d.ts"],
+      "whisper.rn/realtime-transcription/index": [
+        "./node_modules/whisper.rn/lib/typescript/realtime-transcription/index.d.ts"
+      ],
+      "whisper.rn/realtime-transcription/adapters/AudioPcmStreamAdapter": [
+        "./node_modules/whisper.rn/lib/typescript/realtime-transcription/adapters/AudioPcmStreamAdapter.d.ts"
+      ]
     }
   },
   "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"]
