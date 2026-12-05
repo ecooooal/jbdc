@@ -14,11 +14,5 @@ export const baseline = {
   // The speech module's five contracts are the parent spec's public seam
   // (#152). The Edit surface and the Voice Feature screen import them when
   // their tickets land; remove these names then.
-  "src/features/speech/index.ts": [
-    "DictationRun",
-    "SpeechEngine",
-    "SttError",
-    "Transcript",
-    "VoiceDelivery",
-  ],
+  "src/features/speech/index.ts": ["DictationRun", "SpeechEngine", "Transcript", "VoiceDelivery"],
 };

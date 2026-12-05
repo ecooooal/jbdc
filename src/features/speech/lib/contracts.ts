@@ -140,3 +140,9 @@ export type VoiceDelivery = {
   /** Deletes both files. */
   delete(): Promise<void>;
 };
+
+/** The one object a provider injects into the Edit and Voice Feature screens. */
+export type Speech = {
+  engine: SpeechEngine;
+  delivery: VoiceDelivery;
+};

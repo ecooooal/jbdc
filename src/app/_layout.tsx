@@ -15,6 +15,8 @@ import { DatabaseProvider } from "@/features/database/react";
 import { createExpoImagePicker, createExpoImageStore } from "@/features/images/expo";
 import { ImagePickerProvider, ImageStoreProvider } from "@/features/images/react";
 import { ThemeChoiceProvider, useAppTheme } from "@/features/settings/react";
+import { createExpoSpeechEngine, createExpoVoiceDelivery } from "@/features/speech/expo";
+import { SpeechProvider } from "@/features/speech/react";
 import { DETAIL_ARRIVAL } from "@/shared/lib/motion";
 import { NAV_THEME } from "@/shared/lib/theme";
 import "../global.css";
@@ -60,6 +62,10 @@ function AppNavigator() {
 export default function RootLayout() {
   const [imageStore] = useState(createExpoImageStore);
   const [imagePicker] = useState(createExpoImagePicker);
+  const [speech] = useState(() => ({
+    engine: createExpoSpeechEngine(),
+    delivery: createExpoVoiceDelivery(),
+  }));
 
   // The ledger's three voices: Cormorant Garamond titles, DM Sans text, DM Mono data.
   const [fontsLoaded, fontError] = useFonts([
@@ -92,18 +98,20 @@ export default function RootLayout() {
   }
 
   return (
-    <DatabaseProvider>
-      <ThemeChoiceProvider>
-        <ImageStoreProvider store={imageStore}>
-          <ImagePickerProvider picker={imagePicker}>
-            <KeyboardProvider>
-              <BottomSheetProvider>
-                <AppNavigator />
-              </BottomSheetProvider>
-            </KeyboardProvider>
-          </ImagePickerProvider>
-        </ImageStoreProvider>
-      </ThemeChoiceProvider>
-    </DatabaseProvider>
+    <SpeechProvider speech={speech}>
+      <DatabaseProvider>
+        <ThemeChoiceProvider>
+          <ImageStoreProvider store={imageStore}>
+            <ImagePickerProvider picker={imagePicker}>
+              <KeyboardProvider>
+                <BottomSheetProvider>
+                  <AppNavigator />
+                </BottomSheetProvider>
+              </KeyboardProvider>
+            </ImagePickerProvider>
+          </ImageStoreProvider>
+        </ThemeChoiceProvider>
+      </DatabaseProvider>
+    </SpeechProvider>
   );
 }
