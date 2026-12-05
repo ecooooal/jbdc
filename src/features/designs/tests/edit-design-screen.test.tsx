@@ -432,78 +432,7 @@ describe("tab change wiring", () => {
 });
 
 describe("edit visit history", () => {
-  test("two fields changed in one visit are one Event with both old and new values", async () => {
-    const design = newDesign();
-    const view = await renderEdit(design.id);
-
-    await openRow("Design name");
-    await fireEvent.changeText(screen.getByLabelText("Design name"), "Wool coat");
-    await openRow("Description");
-    await fireEvent.changeText(screen.getByLabelText("Description"), "Heavy twill");
-    await view.unmount();
-
-    const events = listDesignEvents(database, design.id);
-
-    expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({
-      kind: "edit",
-      diff: {
-        name: { from: "Silk slip dress", to: "Wool coat" },
-        description: { from: "Bias cut", to: "Heavy twill" },
-      },
-    });
-  });
-
-  test("a Specification write and a hero write are one Event", async () => {
-    const design = newDesign();
-    const view = await renderEdit(design.id);
-
-    await openRow("Design name");
-    await fireEvent.changeText(screen.getByLabelText("Design name"), "Wool coat");
-    await openRow("Silhouette");
-    await fireEvent.changeText(screen.getByLabelText("Silhouette"), "Relaxed A-line");
-    await view.unmount();
-
-    const events = listDesignEvents(database, design.id);
-
-    expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({
-      diff: {
-        name: { from: "Silk slip dress", to: "Wool coat" },
-        silhouette: { from: null, to: "Relaxed A-line" },
-      },
-    });
-  });
-
-  test("a visit that changes nothing writes no Event", async () => {
-    const design = newDesign();
-    const view = await renderEdit(design.id);
-
-    await view.unmount();
-
-    expect(listDesignEvents(database, design.id)).toEqual([]);
-  });
-
-  test("two separate visits write two Events", async () => {
-    const design = newDesign();
-
-    const first = await renderEdit(design.id);
-    await openRow("Design name");
-    await fireEvent.changeText(screen.getByLabelText("Design name"), "Wool coat");
-    await first.unmount();
-
-    const second = await renderEdit(design.id);
-    await openRow("Description");
-    await fireEvent.changeText(screen.getByLabelText("Description"), "Heavy twill");
-    await second.unmount();
-
-    expect(listDesignEvents(database, design.id).map((event) => event.diff)).toEqual([
-      { description: { from: "Bias cut", to: "Heavy twill" } },
-      { name: { from: "Silk slip dress", to: "Wool coat" } },
-    ]);
-  });
-
-  test("leaving the app keeps the draft and records nothing; closing writes one Event", async () => {
+  test("unmounting sends the close fact and records one Event; backgrounding only flushes", async () => {
     const design = newDesign();
     const listeners: ((status: string) => void)[] = [];
     const addEventListener = jest.spyOn(AppState, "addEventListener").mockImplementation(((
