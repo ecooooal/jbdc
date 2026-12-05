@@ -1,9 +1,16 @@
 import { asc, eq, isNull } from "drizzle-orm";
 import type { Database } from "@/features/database";
 import { declareLiveRead, materials } from "@/features/database";
+import { parseName, type NamePolicy } from "@/shared/lib/name-rule";
 
 /** A name is trimmed and must survive trimming; this is the only cap. */
 export const MATERIAL_NAME_MAX_LENGTH = 120;
+
+/** The Material's name policy: the shared rule's cap and the noun its sentences name. */
+export const MATERIAL_NAME_POLICY: NamePolicy = {
+  cap: MATERIAL_NAME_MAX_LENGTH,
+  noun: "material",
+};
 
 /** A Material as a picker needs it: enough to show and to select. */
 export type Material = {
@@ -22,21 +29,6 @@ export type CreateMaterialInput = {
  */
 export type CreateMaterialResult =
   { kind: "stored"; material: Material } | { kind: "refused"; field: "name"; message: string };
-
-/** The one name rule: a name is trimmed before it is judged. */
-function materialNameProblem(name: string): "empty" | "too_long" | null {
-  if (name.length === 0) return "empty";
-  if (name.length > MATERIAL_NAME_MAX_LENGTH) return "too_long";
-
-  return null;
-}
-
-/** The one sentence a refused name carries. */
-function nameProblemMessage(problem: "empty" | "too_long"): string {
-  return problem === "empty"
-    ? "A material needs a name."
-    : `A material name can be at most ${MATERIAL_NAME_MAX_LENGTH} characters.`;
-}
 
 /** The one sentence a live duplicate carries. */
 const DUPLICATE_NAME_MESSAGE = "That material is already in the list.";
@@ -94,12 +86,13 @@ export function createMaterial(
   input: CreateMaterialInput,
   now: number = Date.now(),
 ): CreateMaterialResult {
-  const name = input.name.trim();
-  const problem = materialNameProblem(name);
+  const parsed = parseName(input.name, MATERIAL_NAME_POLICY);
 
-  if (problem) {
-    return { kind: "refused", field: "name", message: nameProblemMessage(problem) };
+  if (parsed.kind === "refused") {
+    return { kind: "refused", field: "name", message: parsed.message };
   }
+
+  const name = parsed.name;
 
   const rows = database.db
     .select({ id: materials.id, deletedAt: materials.deletedAt })
