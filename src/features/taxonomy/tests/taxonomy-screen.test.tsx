@@ -8,7 +8,12 @@ import { rebuildTaxonomySearchText } from "@/features/designs";
 import { createStoredDesign } from "@/features/designs/testing";
 import { renameTaxonomyEntry, type RenameEntry } from "@/features/taxonomy";
 import { TaxonomyScreen } from "@/features/taxonomy/react";
-import { deleteCategory, listCategories, listCollections } from "../lib/records";
+import {
+  CATEGORY_NAME_POLICY,
+  deleteCategory,
+  listCategories,
+  listCollections,
+} from "../lib/records";
 import { createStoredCategory, createStoredCollection } from "../testing";
 
 jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
@@ -122,6 +127,18 @@ test("the list adds a Collection with its year", async () => {
   expect(listCollections(database)).toEqual([
     expect.objectContaining({ name: "Spring 2027", year: 2027 }),
   ]);
+});
+
+test("the entry name field carries the Category policy's cap", async () => {
+  const user = userEvent.setup();
+
+  await renderList();
+  await user.press(screen.getByRole("button", { name: "New category" }));
+
+  expect(screen.getByLabelText("New category name")).toHaveProp(
+    "maxLength",
+    CATEGORY_NAME_POLICY.cap,
+  );
 });
 
 test("a refused new collection names its label and keeps the draft", async () => {
