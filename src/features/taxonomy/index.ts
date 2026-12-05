@@ -6,7 +6,6 @@
  */
 export {
   deleteCategory,
-  listCategories,
   readTaxonomyNames,
   renameCategory,
   renameCollection,
