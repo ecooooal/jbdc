@@ -2,6 +2,14 @@
 
 The words issues use come in three kinds: domain words (GLOSSARY.md owns them), code vocabulary (this file owns them — the codebase's own words for its mechanisms and parts), and plain English. Entries are added lazily, when an issue first uses the word.
 
+## The test layers
+
+**rule**:
+A decision a surface makes, owned by its reducer and tested without a renderer. The test drives the reducer with a sequence of facts and asserts the next state and the declared effects. Its operational test is the stub: replace the transition with the state it was given and no effects, and the rule test must go red. The stub criterion covers claims about changed state or declared work. A claim of absence or of no declared effect is judged on the declared effects: the transition stub cannot redden it, because the stubbed state is the state it was given, so it is tested on effects rather than on the stub. A claim whose failure survives its operational test is not the reducer's, whatever the assertion text says.
+
+**wiring**:
+What only React can carry: a gesture dispatching the fact it names, a subscription hearing a fact and cleaning up, the state a component renders as the user sees it, and an effect reaching the handler it names. The test renders the surface through RNTL and asserts what is visible or what reaches the outside world. Its operational test is the stub: remove the dispatch, the subscription, or the performer, and the rendered test must go red. A rendered test that stays green with its wiring stubbed is a rule test in the wrong layer and belongs to the reducer.
+
 ## The database port
 
 **DatabaseConnection**:

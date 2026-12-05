@@ -71,7 +71,7 @@ A single text draft and its refusal are fine this way: one field, no effect. `Ne
 
 ## Testing
 
-Two layers. The rule is which layer gets what.
+Two layers. The rule is which layer gets what. Every claim has one home, and ownership is judged by the claim rather than by the assertion text: a test proves a **rule** when stubbing the reducer's transition makes it go red, and it proves **wiring** when stubbing the path only React can carry — the press dispatching its fact, the subscription, the effect performer, the rendered state — makes it go red. For a claim of absence or of no declared effect the transition stub cannot redden the test, because the stubbed state is the state it was given; that claim is judged on the declared effects and tested on effects rather than on the stub, while the stub criterion stands for claims about changed state or declared work. A rendered test that stays green with its wiring stubbed is a rule test in the wrong layer, and a reducer test that only the renderer can break proves nothing. `docs/CODE-VOCABULARY.md` names both layers.
 
 **Decisions go to the reducer, directly.** No renderer, no mocks.
 
