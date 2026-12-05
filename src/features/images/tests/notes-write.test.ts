@@ -10,12 +10,12 @@ import { createTempImageStore } from "@/features/images/testing";
 import { listDesignEvents } from "@/features/history";
 import { IMAGE_NOTE_MAX_LENGTH } from "../lib/image-notes";
 import {
-  listDesignImageNotes,
   listDesignImages,
   type ImageAddNoteResult,
   type ImageRemoveNoteResult,
   type ImageRemoveResult,
 } from "../lib/records";
+import { listDesignImageNotes } from "../lib/note-records";
 
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;

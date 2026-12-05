@@ -8,7 +8,8 @@ import { createStoredDesign } from "@/features/designs/testing";
 import { writeImages } from "@/features/images";
 import type { ImageStore } from "../lib/image-store";
 import { createTempImageStore } from "@/features/images/testing";
-import { designImagesRead, listDesignImageNotes, listDesignImages } from "../lib/records";
+import { designImagesRead, listDesignImages } from "../lib/records";
+import { listDesignImageNotes } from "../lib/note-records";
 
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;

@@ -1,6 +1,6 @@
 import { act, screen, userEvent, within } from "@testing-library/react-native";
 import { IMAGE_NOTE_NAME_POLICY } from "../lib/image-notes";
-import { listDesignImageNotes } from "../lib/records";
+import { listDesignImageNotes } from "../lib/note-records";
 import {
   addNote,
   attach,

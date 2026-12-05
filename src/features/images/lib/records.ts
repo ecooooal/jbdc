@@ -13,6 +13,7 @@ import { parseName } from "@/shared/lib/name-rule";
 import { IMAGE_NOTE_NAME_POLICY } from "./image-notes";
 import type { Image, ImageNote } from "./images";
 import type { ImageFile, ImageStore } from "./image-store";
+import { findNote, listDesignImageNotes } from "./note-records";
 import { designExists, findImage, touchDesign } from "./rows";
 
 /** The image kinds, for the runtime check a caller outside TypeScript can reach. */
@@ -167,40 +168,6 @@ export function forgetDesign(database: Database, designId: string): ImageFile[] 
   database.db.delete(images).where(eq(images.designId, designId)).run();
 
   return [...files.values()];
-}
-
-/** The note columns, selected explicitly so a joined read answers an ImageNote. */
-const NOTE_COLUMNS = {
-  id: imageNotes.id,
-  imageId: imageNotes.imageId,
-  text: imageNotes.text,
-  createdAt: imageNotes.createdAt,
-};
-
-/** Every note on one Design's images, oldest first, so a list reads as it was written. */
-export function listDesignImageNotes(database: Database, designId: string): ImageNote[] {
-  return database.db
-    .select(NOTE_COLUMNS)
-    .from(imageNotes)
-    .innerJoin(images, eq(images.id, imageNotes.imageId))
-    .where(eq(images.designId, designId))
-    .orderBy(imageNotes.createdAt, imageNotes.id)
-    .all();
-}
-
-/**
- * One note by id, or null when it does not belong to an image of this Design —
- * a note is reached only through the image it explains.
- */
-function findNote(database: Database, designId: string, noteId: string): ImageNote | null {
-  return (
-    database.db
-      .select(NOTE_COLUMNS)
-      .from(imageNotes)
-      .innerJoin(images, eq(images.id, imageNotes.imageId))
-      .where(and(eq(imageNotes.id, noteId), eq(images.designId, designId)))
-      .get() ?? null
-  );
 }
 
 /**

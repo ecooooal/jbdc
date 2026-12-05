@@ -2,7 +2,8 @@ import { eq } from "drizzle-orm";
 import { act, screen, userEvent } from "@testing-library/react-native";
 import { designs } from "@/features/database";
 import { listDesignEvents } from "@/features/history";
-import { listDesignImageNotes, listDesignImages } from "../lib/records";
+import { listDesignImageNotes } from "../lib/note-records";
+import { listDesignImages } from "../lib/records";
 import {
   addNote,
   attach,
