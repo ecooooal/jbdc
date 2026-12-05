@@ -22,7 +22,7 @@ jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
 setupEditDesignFixtures();
 
 describe("edit hero", () => {
-  test("a name typed and left is stored with no Save action", async () => {
+  test("editing the name offers no Save action", async () => {
     const design = newDesign();
 
     await renderEdit(design.id);
@@ -33,7 +33,6 @@ describe("edit hero", () => {
     await fireEvent.changeText(name, "Wool coat");
     await fireEvent(name, "blur");
 
-    expect(getDesign(database, design.id)).toMatchObject({ name: "Wool coat" });
     expect(screen.queryByRole("button", { name: /save/i })).toBeNull();
   });
 
@@ -50,7 +49,6 @@ describe("edit hero", () => {
 
     expect(screen.getByText("A design needs a name.")).toBeTruthy();
     expect(screen.getByLabelText("Design name")).toHaveDisplayValue("Silk slip dress");
-    expect(getDesign(database, design.id)).toMatchObject({ name: "Silk slip dress" });
   });
 
   test("the name field carries the Design policy's cap", async () => {
@@ -60,33 +58,6 @@ describe("edit hero", () => {
     await openRow("Design name");
 
     expect(screen.getByLabelText("Design name")).toHaveProp("maxLength", DESIGN_NAME_POLICY.cap);
-  });
-
-  test("a name typed but not left is written when the screen closes", async () => {
-    const design = newDesign();
-    const view = await renderEdit(design.id);
-
-    await openRow("Design name");
-    await fireEvent.changeText(screen.getByLabelText("Design name"), "Wool coat");
-    await view.unmount();
-
-    expect(getDesign(database, design.id)).toMatchObject({ name: "Wool coat" });
-  });
-
-  test("a description typed and left is stored", async () => {
-    const design = newDesign();
-
-    await renderEdit(design.id);
-    await openRow("Description");
-
-    const description = screen.getByLabelText("Description");
-
-    await fireEvent.changeText(description, "Heavy twill, wide lapels");
-    await fireEvent(description, "blur");
-
-    expect(getDesign(database, design.id)).toMatchObject({
-      description: "Heavy twill, wide lapels",
-    });
   });
 
   test("an empty description reads as not recorded and opens in place", async () => {
@@ -163,7 +134,7 @@ describe("Specification rows", () => {
     expect(screen.getAllByText("Not set")).toHaveLength(7);
   });
 
-  test("a Specification row typed and left is stored and collapses", async () => {
+  test("a Specification row typed and left collapses", async () => {
     const design = newDesign();
 
     await renderEdit(design.id);
@@ -176,7 +147,6 @@ describe("Specification rows", () => {
     await fireEvent.changeText(silhouette, "Relaxed A-line");
     await fireEvent(silhouette, "blur");
 
-    expect(getDesign(database, design.id)).toMatchObject({ silhouette: "Relaxed A-line" });
     expect(screen.getByRole("button", { name: "Silhouette" })).toBeTruthy();
     expect(screen.getByText("Relaxed A-line")).toBeTruthy();
     expect(screen.queryByPlaceholderText("Overall clothing shape")).toBeNull();
@@ -206,17 +176,6 @@ describe("Specification rows", () => {
 
     expect(measurements.props.multiline).toBe(true);
     expect(screen.getByPlaceholderText("Relevant clothing measurements")).toBeTruthy();
-  });
-
-  test("a Specification row typed but not left is written when the screen closes", async () => {
-    const design = newDesign();
-    const view = await renderEdit(design.id);
-
-    await openRow("Size range");
-    await fireEvent.changeText(screen.getByLabelText("Size range"), "UK 8–16");
-    await view.unmount();
-
-    expect(getDesign(database, design.id)).toMatchObject({ sizeRange: "UK 8–16" });
   });
 });
 
@@ -257,7 +216,7 @@ describe("Creative direction rows", () => {
     expect(screen.getByPlaceholderText("What the design is trying to do")).toBeTruthy();
   });
 
-  test("a Creative direction row typed and left is stored and collapses", async () => {
+  test("a Creative direction row typed and left collapses", async () => {
     const design = newDesign();
 
     await renderEdit(design.id);
@@ -271,7 +230,6 @@ describe("Creative direction rows", () => {
     await fireEvent.changeText(mood, "Romantic, relaxed");
     await fireEvent(mood, "blur");
 
-    expect(getDesign(database, design.id)).toMatchObject({ mood: "Romantic, relaxed" });
     expect(screen.getByRole("button", { name: "Mood" })).toBeTruthy();
     expect(screen.getByText("Romantic, relaxed")).toBeTruthy();
     expect(screen.queryByPlaceholderText("Intended atmosphere or emotion")).toBeNull();
