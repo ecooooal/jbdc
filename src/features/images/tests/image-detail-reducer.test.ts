@@ -43,6 +43,7 @@ describe("opening the image detail", () => {
       opened: IMAGE,
       confirmingRemoval: false,
       removeFailed: false,
+      armedNoteId: null,
     });
     expect(tester.getEffects()).toEqual([]);
   });
@@ -51,6 +52,55 @@ describe("opening the image detail", () => {
     const tester = opened();
 
     tester.send({ type: "remove-pressed" });
+    tester.send({ type: "detail-closed", image: IMAGE, now: 2000 });
+
+    expect(tester.getState()).toEqual(createInitialImageDetailState(DESIGN_ID));
+    expect(tester.getEffects()).toEqual([]);
+  });
+});
+
+describe("the notes' two-step delete", () => {
+  test("the first press arms the note and declares nothing", () => {
+    const tester = opened();
+
+    tester.send({ type: "image-note-delete-pressed", noteId: "note-1" });
+
+    expect(tester.getState()).toEqual({
+      designId: DESIGN_ID,
+      opened: IMAGE,
+      confirmingRemoval: false,
+      removeFailed: false,
+      armedNoteId: "note-1",
+    });
+    expect(tester.getEffects()).toEqual([]);
+  });
+
+  test("the second press on the armed note declares one removal", () => {
+    const tester = opened();
+
+    tester.send({ type: "image-note-delete-pressed", noteId: "note-1" });
+    tester.send({ type: "image-note-delete-pressed", noteId: "note-1" });
+
+    expect(tester.getState()).toEqual({
+      designId: DESIGN_ID,
+      opened: IMAGE,
+      confirmingRemoval: false,
+      removeFailed: false,
+      armedNoteId: null,
+    });
+    expect(tester.getEffects()).toEqual([
+      {
+        type: "remove-image-note",
+        designId: DESIGN_ID,
+        change: { kind: "remove-note", noteId: "note-1" },
+      },
+    ]);
+  });
+
+  test("closing the image detail leaves nothing armed", () => {
+    const tester = opened();
+
+    tester.send({ type: "image-note-delete-pressed", noteId: "note-1" });
     tester.send({ type: "detail-closed", image: IMAGE, now: 2000 });
 
     expect(tester.getState()).toEqual(createInitialImageDetailState(DESIGN_ID));
@@ -69,6 +119,7 @@ describe("reclassifying in the image detail", () => {
       opened: IMAGE,
       confirmingRemoval: false,
       removeFailed: false,
+      armedNoteId: null,
     });
     expect(tester.getEffects()).toEqual([
       { type: "reclassify-image", designId: DESIGN_ID, imageId: "image-1", to: "final" },
@@ -197,6 +248,7 @@ describe("removing an image", () => {
       opened: IMAGE,
       confirmingRemoval: true,
       removeFailed: false,
+      armedNoteId: null,
     });
     expect(tester.getEffects()).toEqual([]);
   });
@@ -212,6 +264,7 @@ describe("removing an image", () => {
       opened: IMAGE,
       confirmingRemoval: false,
       removeFailed: false,
+      armedNoteId: null,
     });
     expect(tester.getEffects()).toEqual([
       { type: "remove-image", designId: DESIGN_ID, imageId: "image-1" },
@@ -243,6 +296,7 @@ describe("removing an image", () => {
       opened: IMAGE,
       confirmingRemoval: false,
       removeFailed: true,
+      armedNoteId: null,
     });
     expect(tester.getEffects()).toEqual([
       { type: "remove-image", designId: DESIGN_ID, imageId: "image-1" },
@@ -262,6 +316,7 @@ describe("removing an image", () => {
       opened: IMAGE,
       confirmingRemoval: true,
       removeFailed: false,
+      armedNoteId: null,
     });
   });
 
@@ -277,6 +332,7 @@ describe("removing an image", () => {
       opened: IMAGE,
       confirmingRemoval: false,
       removeFailed: false,
+      armedNoteId: null,
     });
   });
 
@@ -290,6 +346,7 @@ describe("removing an image", () => {
       opened: IMAGE,
       confirmingRemoval: false,
       removeFailed: false,
+      armedNoteId: null,
     });
     expect(tester.getEffects()).toEqual([]);
   });
@@ -317,6 +374,7 @@ describe("removing an image", () => {
       opened: IMAGE,
       confirmingRemoval: false,
       removeFailed: false,
+      armedNoteId: null,
     });
     expect(tester.getEffects()).toEqual([]);
   });

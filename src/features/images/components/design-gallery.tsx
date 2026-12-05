@@ -1,6 +1,5 @@
 import { View } from "react-native";
 import { Text } from "@/shared/components/ui/text";
-import type { ImageDetailGesture } from "../lib/image-detail-reducer";
 import { imageNotesOf } from "../lib/image-notes";
 import { useGallery } from "../lib/use-gallery";
 import { useImageDetail } from "../lib/use-image-detail";
@@ -22,8 +21,9 @@ import { NotesSheet } from "./notes-sheet";
  * The notes button opens the one notes sheet, where Add note expands the inline
  * composer and every note reads with the two-step delete; its open state stays
  * in the gallery reducer. A tap on a page opens the image detail, whose own
- * reducer owns reclassification and the one remove question. Until the images
- * read lands, the loading frame holds the gallery's whole shape, so the sheet
+ * reducer owns reclassification, its notes' two-step delete, and the one remove
+ * question. Until the images read lands, the loading frame holds the gallery's
+ * whole shape, so the sheet
  * beneath it never jumps when the images arrive. The designs module composes it
  * above Detail's identity block.
  */
@@ -33,13 +33,6 @@ export function DesignGallery({ designId }: { designId: string }) {
   const detail = useImageDetail(designId);
   const opened = detail.state.opened;
   const detailImage = opened ? (images.find((image) => image.id === opened.id) ?? null) : null;
-  // The detail's close also reaches the gallery, which owns the two-step
-  // delete's arming and drops it so a return visit starts unarmed.
-  const sendDetail = (gesture: ImageDetailGesture) => {
-    detail.send(gesture);
-
-    if (gesture.type === "detail-closed") send({ type: "image-detail-closed" });
-  };
 
   if (error) {
     return <Text className="text-destructive">{error.message}</Text>;
@@ -89,11 +82,10 @@ export function DesignGallery({ designId }: { designId: string }) {
         <ImageDetail
           image={detailImage}
           notes={imageNotesOf(imageNotes, detailImage.id)}
-          armedNoteId={state.armedNoteId}
+          armedNoteId={detail.state.armedNoteId}
           confirmingRemoval={detail.state.confirmingRemoval}
           removeFailed={detail.state.removeFailed}
-          send={sendDetail}
-          onNoteDeletePress={(noteId) => send({ type: "image-note-delete-pressed", noteId })}
+          send={detail.send}
         />
       ) : null}
     </View>

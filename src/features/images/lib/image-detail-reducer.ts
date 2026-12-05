@@ -1,14 +1,16 @@
 import type { ImageKind } from "@/features/database";
+import { armedDeleteReducer, type ArmedDeleteState } from "./armed-delete-reducer";
 import type { Image } from "./images";
+import type { ImageRemoveNoteChange } from "./note-records";
 import type { ImageRemoveResult } from "./records";
 
 /**
  * The image detail's decisions: the Image it opened — null when it is closed —
- * whether Remove has asked its one question, and whether the last removal
- * answered that it did not land. The opened Image is the visit's baseline for
- * its one net `image_change`; the kind the pills read stays the live read, so
- * no current copy is kept here. The Design rides here so the effects name it,
- * exactly as the gallery's do.
+ * whether Remove has asked its one question, whether the last removal answered
+ * that it did not land, and the note its two-step delete armed. The opened
+ * Image is the visit's baseline for its one net `image_change`; the kind the
+ * pills read stays the live read, so no current copy is kept here. The Design
+ * rides here so the effects name it, exactly as the gallery's do.
  */
 export type ImageDetailState = {
   /** The Design whose image the image detail shows; every effect names it. */
@@ -18,6 +20,8 @@ export type ImageDetailState = {
   confirmingRemoval: boolean;
   /** The last removal did not store, so the image stays open with its reason. */
   removeFailed: boolean;
+  /** The armed-delete slice: the note whose first delete press armed it, or null. */
+  armedNoteId: ArmedDeleteState;
 };
 
 /** What the owner did in the image detail, and what a write answered it. */
@@ -29,7 +33,8 @@ export type ImageDetailEvent =
   | { type: "remove-cancelled" }
   | { type: "remove-confirmed" }
   | { type: "remove-stored"; imageId: string }
-  | { type: "remove-failed"; imageId: string };
+  | { type: "remove-failed"; imageId: string }
+  | { type: "image-note-delete-pressed"; noteId: string };
 
 /**
  * The events a component sends: the close's time is left to the hook, the way
@@ -51,6 +56,7 @@ export function stampedImageDetailEvent(
 export type ImageDetailEffect =
   | { type: "reclassify-image"; designId: string; imageId: string; to: ImageKind }
   | { type: "remove-image"; designId: string; imageId: string }
+  | { type: "remove-image-note"; designId: string; change: ImageRemoveNoteChange }
   | {
       type: "record-image-reclassification";
       designId: string;
@@ -70,7 +76,13 @@ export type ImageDetailResult = {
 
 /** Before the owner taps an image there is nothing to show. */
 export function createInitialImageDetailState(designId: string): ImageDetailState {
-  return { designId, opened: null, confirmingRemoval: false, removeFailed: false };
+  return {
+    designId,
+    opened: null,
+    confirmingRemoval: false,
+    removeFailed: false,
+    armedNoteId: null,
+  };
 }
 
 /**
@@ -96,6 +108,11 @@ export function removeImageOutcome(imageId: string, ending: ImageRemoveResult): 
  * answers: only a stored removal closes it, while a failure keeps it and says
  * so, so a failed removal never looks like a successful one.
  *
+ * A note's trash follows the armed-delete slice: the first press arms one row
+ * and a second press on it declares one removal, whose ending owes no event
+ * because the live read drops the row. The close clears the arming with the
+ * rest of the visit, so a reopened detail never deletes on its first press.
+ *
  * The close records the visit's one net reclassification: the kind it opened on
  * against the live kind it closed on. A same-kind close records nothing, and a
  * stored removal already closed the visit, so its close adds no reclassification
@@ -113,6 +130,7 @@ export function imageDetailReducer(
           opened: event.image,
           confirmingRemoval: false,
           removeFailed: false,
+          armedNoteId: null,
         },
         effects: [],
       };
@@ -183,5 +201,32 @@ export function imageDetailReducer(
             effects: [],
           }
         : { state, effects: [] };
+
+    case "image-note-delete-pressed": {
+      if (!state.opened) return { state, effects: [] };
+
+      // The armed-delete slice owns the press rule: its first press arms the
+      // row, and a second press on that row answers the id it confirms. The
+      // live read drops the row once that removal lands.
+      const press = armedDeleteReducer(state.armedNoteId, {
+        type: "delete-pressed",
+        noteId: event.noteId,
+      });
+      const next = { ...state, armedNoteId: press.state };
+      const confirmed = press.confirmedNoteId;
+
+      return confirmed === null
+        ? { state: next, effects: [] }
+        : {
+            state: next,
+            effects: [
+              {
+                type: "remove-image-note",
+                designId: state.designId,
+                change: { kind: "remove-note", noteId: confirmed },
+              },
+            ],
+          };
+    }
   }
 }

@@ -29,8 +29,8 @@ const CONTENT_EXIT = FadeOut.duration(EXIT_MOTION_DURATION_MS).reduceMotion(Redu
 
 /**
  * The one delete control: a trash glyph at rest that becomes the confirm word
- * on the first press. The surface reducer owns the two-step rule and passes
- * `armed`; the second press, on that same word, confirms. The word is the
+ * on the first press. The surface's own reducer owns the two-step rule and
+ * passes `armed`; the second press, on that same word, confirms. The word is the
  * control, so no separate cue can look pressable without being pressable.
  * While unarmed, the control announces the rule to a screen reader, so every
  * delete promises the same two presses. `overPhotography` swaps the paper

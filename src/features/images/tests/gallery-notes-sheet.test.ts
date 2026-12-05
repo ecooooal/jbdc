@@ -117,14 +117,3 @@ describe("the notes belong to their image", () => {
     expect(moved.effects).toEqual([]);
   });
 });
-
-describe("the two-step delete's disarm", () => {
-  test("closing the image detail disarms the row and leaves the sheet open", () => {
-    const open: GalleryState = { ...sheetOpen(), armedNoteId: "n1" };
-
-    const closed = send(open, { type: "image-detail-closed" });
-
-    expect(closed.state).toEqual({ ...open, armedNoteId: null });
-    expect(closed.effects).toEqual([]);
-  });
-});

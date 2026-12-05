@@ -99,7 +99,7 @@ export type GalleryState = {
   notesSheetOpen: boolean;
   /** The expanded inline note composer for the current image; null when collapsed. */
   imageNoteComposer: ImageNoteComposer | null;
-  /** The armed-delete slice: the note whose first delete press armed it, or null. */
+  /** The armed-delete slice: the notes sheet's note whose first delete press armed it, or null. */
   armedNoteId: ArmedDeleteState;
 };
 
@@ -163,8 +163,7 @@ export type GalleryFact =
   | { type: "image-note-save-pressed" }
   | { type: "image-note-delete-pressed"; noteId: string }
   | { type: "notes-button-pressed" }
-  | { type: "notes-sheet-closed" }
-  | { type: "image-detail-closed" };
+  | { type: "notes-sheet-closed" };
 
 /** The picker's answer that picked no file: a change of mind, or a refused permission. */
 type PickEnding = Extract<ImagePickResult, { kind: "cancelled" } | { kind: "denied" }>;
@@ -553,9 +552,9 @@ export function galleryAfterRead(
  * expands the inline composer, which collapses once its note lands while the
  * sheet stays open, and is dropped when the sheet closes or the owner moves on.
  * A delete press is the armed-delete slice's: its first press arms one row, and
- * a second press on that row declares one removal. Closing the sheet or the
- * image detail disarms it through the slice, so a return visit never deletes on
- * its first press. The result carries the writes
+ * a second press on that row declares one removal. Closing the sheet disarms it
+ * through the slice, so a return visit never deletes on its first press. The
+ * result carries the writes
  * the event declares: a source choice declares its pick, the notes' own presses
  * declare their writes, and every other event declares none.
  */
@@ -719,10 +718,5 @@ export function galleryReducer(state: GalleryState, event: GalleryEvent): Galler
         imageNoteComposer: null,
         armedNoteId: clearArmedDelete(state.armedNoteId),
       });
-
-    case "image-detail-closed":
-      // One row is armed at a time, and closing the detail ends the arming
-      // through the slice: a return visit must never delete on its first press.
-      return only({ ...state, armedNoteId: clearArmedDelete(state.armedNoteId) });
   }
 }

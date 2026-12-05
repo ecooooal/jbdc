@@ -19,8 +19,8 @@ import { NotesList } from "./notes-list";
  * things the owner does here: one pill per kind reclassifies it, and Remove
  * hides behind its one question before the image and its notes go. The notes
  * list is the same read-only list as the notes sheet, with the same two-step
- * delete; its presses go to the gallery reducer, which owns the one arming
- * rule. The image detail is the whole screen, so the pager's swipe and the rail
+ * delete; its presses go to this detail's own reducer, which arms one row at a
+ * time. The image detail is the whole screen, so the pager's swipe and the rail
  * wait behind it. The image keeps a bounded area and everything beneath it
  * scrolls, so a long note never pushes the controls out of reach; the one
  * question grows the end of the page and the view follows it. A removal that
@@ -33,7 +33,6 @@ export function ImageDetail({
   confirmingRemoval,
   removeFailed,
   send,
-  onNoteDeletePress,
 }: {
   image: StoredImage;
   notes: readonly ImageNote[];
@@ -41,7 +40,6 @@ export function ImageDetail({
   confirmingRemoval: boolean;
   removeFailed: boolean;
   send: (gesture: ImageDetailGesture) => void;
-  onNoteDeletePress: (noteId: string) => void;
 }) {
   const uri = useImageUri(image);
   const label = imageKindLabel(image.kind);
@@ -157,7 +155,7 @@ export function ImageDetail({
               <NotesList
                 notes={notes}
                 armedNoteId={armedNoteId}
-                onDeletePress={onNoteDeletePress}
+                onDeletePress={(noteId) => send({ type: "image-note-delete-pressed", noteId })}
                 overPhotography
               />
             </View>
