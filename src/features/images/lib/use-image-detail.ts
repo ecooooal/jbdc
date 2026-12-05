@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useDatabase } from "@/features/database/react";
 import { useReducerRunner } from "@/shared/hooks/use-reducer-runner";
 import { useImageStore } from "./image-store-context";
-import { recordImageReclassification, writeImages } from "./records";
+import { recordImageReclassification, reclassifyImage, writeImages } from "./records";
 import {
   createInitialImageDetailState,
   removeImageOutcome,
@@ -16,8 +16,8 @@ import {
 
 /**
  * Runs the image detail's reducer and the writes it asks for. The database
- * calls are synchronous, so an effect is performed inside `send`; the write
- * path answers once and never throws, so a removal's ending is folded like the
+ * calls are synchronous, so an effect is performed inside `send`; the image
+ * writes answer once and never throw, so a removal's ending is folded like the
  * gallery's: a stored removal closes the image detail, and every other answer
  * keeps the image open and says it did not land. A reclassification's answer
  * needs no surface: the live read moves the image to the stage the write stored.
@@ -41,8 +41,8 @@ export function useImageDetail(designId: string): {
     dispatch: (event: ImageDetailEvent) => void,
   ) => {
     if (effect.type === "record-image-reclassification") {
-      // One append, beside the write path, at the close's time. The row is the
-      // truth: the recorder refuses an Image that is no longer there.
+      // One append, beside `reclassifyImage`, at the close's time. The row is
+      // the truth: the recorder refuses an Image that is no longer there.
       recordImageReclassification(
         database,
         effect.designId,
@@ -56,8 +56,7 @@ export function useImageDetail(designId: string): {
     }
 
     if (effect.type === "reclassify-image") {
-      await writeImages(database, null, effect.designId, {
-        kind: "reclassify",
+      await reclassifyImage(database, effect.designId, {
         imageId: effect.imageId,
         to: effect.to,
       });

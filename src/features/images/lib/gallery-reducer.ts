@@ -186,10 +186,10 @@ type GalleryRemoveNoteAttempt = {
 
 /**
  * One gallery write attempt: the change the gallery declared where its fold
- * reads it, and the ending it observed. Each write's ending is the write path's
- * own answer for that change kind, plus the picker's answer for an attach,
- * because the write path narrows the rest at its interface and answers a failed
- * store instead of throwing. The fold is therefore total and has no branch for
+ * reads it, and the ending it observed. Each write's ending is that write's own
+ * answer for its change kind, plus the picker's answer for an attach, because
+ * the write narrows the rest at its interface and answers a failed store
+ * instead of throwing. The fold is therefore total and has no branch for
  * an ending its write cannot produce, and needs no guard to tell the writes
  * apart.
  */

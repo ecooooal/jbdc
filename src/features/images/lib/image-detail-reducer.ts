@@ -76,7 +76,7 @@ export function createInitialImageDetailState(designId: string): ImageDetailStat
 /**
  * What one removal's ending owes the image detail: a stored removal closes it,
  * while every other ending keeps the image open and says the removal did not
- * land. The fold is total over the write path's own answers, which never throw.
+ * land. The fold is total over the write's own answers, which never throw.
  */
 export function removeImageOutcome(imageId: string, ending: ImageRemoveResult): ImageDetailEvent[] {
   return ending.kind === "stored"
@@ -89,7 +89,7 @@ export function removeImageOutcome(imageId: string, ending: ImageRemoveResult): 
  * the visit's baseline, closing back to nothing while keeping the Design its
  * effects name. A kind pill writes one reclassification of the open image at
  * once and does not copy the kind here: the live read is the current kind, and
- * the write path treats the same kind again as no change. Remove asks once: the
+ * `reclassifyImage` treats the same kind again as no change. Remove asks once: the
  * press raises the question and only a confirm that answers it deletes, so a
  * stray confirm with no question showing writes nothing, and a second answer
  * cannot repeat the delete. A confirm keeps the image open until the write

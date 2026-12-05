@@ -2,12 +2,7 @@ import { getDesign } from "@/features/designs";
 import { createStoredDesign } from "@/features/designs/testing";
 import { coverOf, writeImages } from "@/features/images";
 import { listDesignEvents } from "@/features/history";
-import {
-  listDesignImages,
-  type ImageAttachResult,
-  type ImageReclassifyResult,
-  type ImageRemoveResult,
-} from "../lib/records";
+import { listDesignImages, type ImageAttachResult, type ImageRemoveResult } from "../lib/records";
 import {
   createWoolCoat,
   database,
@@ -62,108 +57,6 @@ describe("attaching images", () => {
     const designId = createWoolCoat();
 
     expect(coverOf(listDesignImages(database, designId))).toBeNull();
-  });
-});
-
-describe("reclassifying an image", () => {
-  test("changes the Cover with no other act", async () => {
-    const designId = createWoolCoat();
-
-    await writeImages(
-      database,
-      store,
-      designId,
-      {
-        kind: "attach",
-        images: [{ sourcePath: sourceFile("sketch.jpg", "sketch"), kind: "sketch" }],
-      },
-      1000,
-    );
-
-    const [image] = listDesignImages(database, designId);
-
-    expect(coverOf(listDesignImages(database, designId))).toMatchObject({ kind: "sketch" });
-
-    await writeImages(
-      database,
-      store,
-      designId,
-      { kind: "reclassify", imageId: image.id, to: "final" },
-      2000,
-    );
-
-    expect(coverOf(listDesignImages(database, designId))).toMatchObject({
-      id: image.id,
-      kind: "final",
-    });
-  });
-
-  test("stores the Image's new kind without recording an Event", async () => {
-    const designId = createWoolCoat();
-
-    await writeImages(
-      database,
-      store,
-      designId,
-      {
-        kind: "attach",
-        images: [{ sourcePath: sourceFile("sketch.jpg", "sketch"), kind: "sketch" }],
-      },
-      1000,
-    );
-
-    const [image] = listDesignImages(database, designId);
-    const eventsBefore = listDesignEvents(database, designId);
-
-    const result: ImageReclassifyResult = await writeImages(
-      database,
-      store,
-      designId,
-      { kind: "reclassify", imageId: image.id, to: "prototype" },
-      2000,
-    );
-
-    expect(result).toEqual({
-      kind: "stored",
-      images: [{ ...image, kind: "prototype" }],
-      event: null,
-    });
-    expect(listDesignImages(database, designId)).toEqual([{ ...image, kind: "prototype" }]);
-    expect(getDesign(database, designId)?.updatedAt).toBe(2000);
-    expect(listDesignEvents(database, designId)).toEqual(eventsBefore);
-  });
-
-  test("to the kind it already has stores nothing and records nothing", async () => {
-    const designId = createWoolCoat();
-
-    await writeImages(
-      database,
-      store,
-      designId,
-      {
-        kind: "attach",
-        images: [{ sourcePath: sourceFile("sketch.jpg", "sketch"), kind: "sketch" }],
-      },
-      1000,
-    );
-
-    const [image] = listDesignImages(database, designId);
-
-    const result: ImageReclassifyResult = await writeImages(
-      database,
-      store,
-      designId,
-      { kind: "reclassify", imageId: image.id, to: "sketch" },
-      2000,
-    );
-
-    expect(result).toEqual({
-      kind: "stored",
-      images: [image],
-      event: null,
-    });
-    expect(listDesignEvents(database, designId)).toHaveLength(1);
-    expect(getDesign(database, designId)?.updatedAt).toBe(1000);
   });
 });
 
@@ -278,7 +171,7 @@ describe("removing an image", () => {
 });
 
 describe("the moved updatedAt", () => {
-  test("every structural write moves it in the same transaction", async () => {
+  test("an attach and a removal each move it in the same transaction", async () => {
     const designId = createWoolCoat(500);
 
     await writeImages(
@@ -295,17 +188,8 @@ describe("the moved updatedAt", () => {
 
     const [image] = listDesignImages(database, designId);
 
-    await writeImages(
-      database,
-      store,
-      designId,
-      { kind: "reclassify", imageId: image.id, to: "final" },
-      2000,
-    );
+    await writeImages(database, store, designId, { kind: "remove", imageId: image.id }, 2000);
     expect(getDesign(database, designId)?.updatedAt).toBe(2000);
-
-    await writeImages(database, store, designId, { kind: "remove", imageId: image.id }, 3000);
-    expect(getDesign(database, designId)?.updatedAt).toBe(3000);
   });
 });
 
@@ -472,20 +356,6 @@ describe("refused writes", () => {
     expect(listDesignImages(database, designId)).toEqual([image]);
     expect(listDesignEvents(database, designId)).toHaveLength(1);
     expect(storedFiles()).toHaveLength(1);
-  });
-
-  test("reclassifying an image the design does not have answers image-missing", async () => {
-    const designId = createWoolCoat();
-
-    expect(
-      await writeImages(
-        database,
-        store,
-        designId,
-        { kind: "reclassify", imageId: "ghost", to: "final" },
-        1000,
-      ),
-    ).toEqual({ kind: "image-missing", imageId: "ghost" });
   });
 
   test("removing an image the design does not have answers image-missing", async () => {

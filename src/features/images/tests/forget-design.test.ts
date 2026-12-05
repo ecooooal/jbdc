@@ -41,7 +41,7 @@ function sourceFile(name: string, contents: string): string {
   return path;
 }
 
-/** Attaches one file through the one write path and answers the Image row. */
+/** Attaches one file through `writeImages` and answers the Image row. */
 async function attach(designId: string, sourcePath: string, kind: ImageKind, now: number) {
   const result = await writeImages(
     database,

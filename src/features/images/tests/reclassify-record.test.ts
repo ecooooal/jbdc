@@ -1,5 +1,10 @@
 import { listDesignEvents } from "@/features/history";
-import { listDesignImages, recordImageReclassification, writeImages } from "../lib/records";
+import {
+  listDesignImages,
+  reclassifyImage,
+  recordImageReclassification,
+  writeImages,
+} from "../lib/records";
 import {
   createWoolCoat,
   database,
@@ -25,13 +30,7 @@ async function reclassifiedSketch(designId: string) {
 
   const [opened] = listDesignImages(database, designId);
 
-  await writeImages(
-    database,
-    store,
-    designId,
-    { kind: "reclassify", imageId: opened.id, to: "prototype" },
-    2000,
-  );
+  await reclassifyImage(database, designId, { imageId: opened.id, to: "prototype" }, 2000);
 
   const [closed] = listDesignImages(database, designId);
 

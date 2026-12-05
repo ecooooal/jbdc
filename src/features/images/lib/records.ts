@@ -30,23 +30,23 @@ export type ImageAttach = {
 /** One attach: the files chosen, each with the kind the owner gave it. */
 export type ImageAttachChange = { kind: "attach"; images: readonly ImageAttach[] };
 
-/** One image moved to another kind. */
-export type ImageReclassifyChange = { kind: "reclassify"; imageId: string; to: ImageKind };
+/** One image moved to another kind, the change `reclassifyImage` performs. */
+export type ImageReclassifyChange = { imageId: string; to: ImageKind };
 
 /** One image removed, and with it the notes it explains. */
 export type ImageRemoveChange = { kind: "remove"; imageId: string };
 
 /**
- * One structural change to a Design's images: attach one or more files, change
- * one image's kind, or remove one image. Attaching several files at once is one
- * action and records one Event. An Image note is a record of its own, written
- * through `writeImageNotes`, so it never rides this union.
+ * One change `writeImages` performs: attach one or more files or remove one
+ * image. Both need the Image store. Attaching several files at once is one
+ * action and records one Event. A kind change is `reclassifyImage`'s and an
+ * Image note is `writeImageNotes`', so neither rides this union.
  */
-export type ImageChange = ImageAttachChange | ImageReclassifyChange | ImageRemoveChange;
+export type ImageChange = ImageAttachChange | ImageRemoveChange;
 
 /**
- * What a structural change stored: the Design's images after it, and the one
- * Event the write path recorded, null when it recorded none.
+ * What an attach or a removal stored: the Design's images after it, and the one
+ * Event the write recorded, null when it recorded none.
  */
 export type ImageStoredResult = {
   kind: "stored";
@@ -87,7 +87,7 @@ export type ImageAttachResult =
  * refused kind, or a row it could not find.
  */
 export type ImageReclassifyResult =
-  | { kind: "stored"; images: Image[]; event: null }
+  | { kind: "stored"; images: Image[] }
   | { kind: "refused"; field: "kind"; message: string }
   | { kind: "design-missing" }
   | { kind: "image-missing"; imageId: string };
@@ -100,11 +100,11 @@ export type ImageRemoveResult =
   | ImageStoreFailure;
 
 /**
- * Every answer the write path gives, across its change kinds. The overloads
- * below narrow it to the endings one change can produce, so a caller never
- * inspects an answer its own change cannot reach.
+ * Every answer `writeImages` gives, across the two changes it serves. The
+ * overloads below narrow it to the endings one change can produce, so a caller
+ * never inspects an answer its own change cannot reach.
  */
-export type ImageWriteResult = ImageAttachResult | ImageReclassifyResult | ImageRemoveResult;
+export type ImageWriteResult = ImageAttachResult | ImageRemoveResult;
 
 /** One Design's images, oldest first, so a stage reads as a chronicle. */
 export function listDesignImages(database: Database, designId: string): Image[] {
@@ -186,20 +186,61 @@ export function releaseImageFiles(
 }
 
 /**
- * The write path for a Design's images: attach, reclassify, remove. A caller
+ * The write that moves one Image to another kind. It takes no Image store: a
+ * kind is a label on the row, so nothing is copied or released. It answers no
+ * Event, because the image detail records the visit's one net reclassification
+ * when it closes (#119). A same-kind call stores nothing and moves no
+ * `updatedAt`, and a changed kind moves it in the same transaction as the row.
+ * The endings are the images it stored, the rule that refused the kind, or the
+ * row it could not find.
+ */
+export async function reclassifyImage(
+  database: Database,
+  designId: string,
+  change: ImageReclassifyChange,
+  now: number = Date.now(),
+): Promise<ImageReclassifyResult> {
+  // The refusal is decided before the transaction opens, so a refused kind
+  // leaves the catalog exactly as it was.
+  if (!KINDS.includes(change.to)) {
+    return { kind: "refused", field: "kind", message: UNKNOWN_KIND_MESSAGE };
+  }
+
+  return database.transaction((tx) => {
+    if (!designExists(tx, designId)) return { kind: "design-missing" };
+
+    const image = findImage(tx, designId, change.imageId);
+
+    if (!image) return { kind: "image-missing", imageId: change.imageId };
+
+    // The same kind again is not a structural change: no row and no moved
+    // `updatedAt`.
+    if (image.kind === change.to) {
+      return { kind: "stored", images: listDesignImages(tx, designId) };
+    }
+
+    tx.db.update(images).set({ kind: change.to }).where(eq(images.id, image.id)).run();
+    touchDesign(tx, designId, now);
+
+    return { kind: "stored", images: listDesignImages(tx, designId) };
+  });
+}
+
+/**
+ * The one Image write that needs the Image store: attach or remove. A caller
  * declares one change; this function copies the files it needs into the
  * catalog's image directory, stores the image rows — skipping an attach's file
  * when its bytes are already on the Design, and storing the first kind a
- * repeated pick gives it — and moves the Design's `updatedAt`. Attach and
- * remove hand History the facts for one `image_change` Event in the same
- * transaction; a reclassification records none, because the image detail
- * records the visit's net change when it closes. The file of an image whose
- * last reference goes is deleted, and a removed image takes its notes with it.
- * It answers once with only the endings the declared change can produce: what
- * it stored, the rule that refused it, the store that could not take a file, or
- * the row it could not find. It never throws for a failed copy, a missing
- * store, or a store that cannot release a file. An Image note is written by
- * `writeImageNotes`, which needs no Image store.
+ * repeated pick gives it — and moves the Design's `updatedAt`. Both changes
+ * hand History the facts for one `image_change` Event in the same transaction.
+ * The file of an image whose last reference goes is deleted, and a removed
+ * image takes its notes with it. It answers once with only the endings the
+ * declared change can produce: what it stored, the rule that refused it, the
+ * store that could not take a file, or the row it could not find. It never
+ * throws for a failed copy, a missing store, or a store that cannot release a
+ * file. A kind change is `reclassifyImage`'s and an Image note is
+ * `writeImageNotes`'; neither takes an Image store, because neither copies nor
+ * releases a file.
  */
 export function writeImages(
   database: Database,
@@ -208,13 +249,6 @@ export function writeImages(
   change: ImageAttachChange,
   now?: number,
 ): Promise<ImageAttachResult>;
-export function writeImages(
-  database: Database,
-  store: ImageStore | null,
-  designId: string,
-  change: ImageReclassifyChange,
-  now?: number,
-): Promise<ImageReclassifyResult>;
 export function writeImages(
   database: Database,
   store: ImageStore | null,
@@ -239,10 +273,6 @@ export async function writeImages(
     if (change.images.some((attach) => !KINDS.includes(attach.kind))) {
       return { kind: "refused", field: "kind", message: UNKNOWN_KIND_MESSAGE };
     }
-  }
-
-  if (change.kind === "reclassify" && !KINDS.includes(change.to)) {
-    return { kind: "refused", field: "kind", message: UNKNOWN_KIND_MESSAGE };
   }
 
   if (change.kind === "attach") {
@@ -360,24 +390,9 @@ export async function writeImages(
 
     if (!image) return { kind: "image-missing", imageId: change.imageId };
 
-    if (change.kind === "reclassify") {
-      // The same kind again is not a structural change: no row and no moved
-      // `updatedAt`. A reclassification records no Event here either: the image
-      // detail keeps the kind it opened on and records the visit's net change
-      // when it closes, at the close's time (#119).
-      if (image.kind === change.to) {
-        return { kind: "stored", images: listDesignImages(tx, designId), event: null };
-      }
-
-      tx.db.update(images).set({ kind: change.to }).where(eq(images.id, image.id)).run();
-      touchDesign(tx, designId, now);
-
-      return { kind: "stored", images: listDesignImages(tx, designId), event: null };
-    }
-
-    // A reclassification touches no stored file; only a removal releases one.
-    // Without a store, the file could not be released, so the write answers
-    // that one ending and leaves the catalog as it found it.
+    // A removal releases a stored file. Without a store, the file could not be
+    // released, so the write answers that one ending and leaves the catalog as
+    // it found it.
     if (!store) return { kind: "store-failed" };
 
     const imageStore = store;
@@ -407,7 +422,7 @@ export async function writeImages(
  * Records the net reclassification one closed image detail leaves: one
  * `image_change` Event whose diff names the Image it opened on and the Image it
  * closed on. The close's time becomes the Event's `createdAt`, so History orders
- * it where the owner left; the write path already moved the Design's
+ * it where the owner left; `reclassifyImage` already moved the Design's
  * `updatedAt` on each pill press, so this recorder moves nothing else. The row
  * is the truth: an Image removed before its close records nothing, and a close
  * that ends on the opening kind is no change at all.

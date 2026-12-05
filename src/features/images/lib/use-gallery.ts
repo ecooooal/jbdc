@@ -45,10 +45,10 @@ function eventOf(fact: GalleryFact, stages: readonly GalleryStage[]): GalleryEve
  *
  * The plus card's source sheet declares one pick-and-attach, so the perform
  * body opens the source the owner chose and attaches what it picked to the
- * declared stage. Each attempt carries the write path's own answer for that
- * change kind; the picker's answer is one ending like any other, folded by the
- * same rule, so this bridge carries no policy and no catch of its own. The
- * note write needs no Image store; it copies and releases nothing.
+ * declared stage. Each attempt carries its write's own answer for that change
+ * kind; the picker's answer is one ending like any other, folded by the same
+ * rule, so this bridge carries no policy and no catch of its own. The note
+ * write needs no Image store; it copies and releases nothing.
  */
 export function useGallery(designId: string) {
   const database = useDatabase();

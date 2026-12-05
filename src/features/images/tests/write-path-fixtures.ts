@@ -1,6 +1,7 @@
 /**
- * Fixtures shared by the write path's two suites: `write-path` and
- * `write-path-release`. Call `setupWritePathFixtures()` at the top of a suite to
+ * Fixtures shared by the image writes' suites: `write-path`,
+ * `write-path-release`, and `reclassify-write`. Call `setupWritePathFixtures()`
+ * at the top of a suite to
  * give every test a fresh migrated database, a real temp Image store, and a
  * scratch directory holding the source files a pick would hand the write path.
  * `database` and `store` are the live values for the test that is running; the
