@@ -7,6 +7,11 @@ The words issues use come in three kinds: domain words (GLOSSARY.md owns them), 
 **DatabaseConnection**:
 The open handle an adapter returns, which is a `Database` that can close. The provider holds the one it opened — the close beside the narrow port — and hands every screen the `Database`, so no screen can close the catalog. A transaction body receives a `Database` too, a nested transaction is a savepoint, and a body that throws rolls its own transaction back whole.
 
+## The name rule
+
+**the name rule**:
+`src/shared/lib/name-rule.ts`: the one judge of the text the Owner types to name a record. `parseName` trims the text before it judges it, refuses a blank or over-long result with the record's own sentence, and answers only the trimmed text, so a caller cannot store what the rule has not judged. Each record owns a `NamePolicy` — its cap, the noun its sentences name, and any sentence that departs from the shared frame — so the rule knows no record; the shared frames read `A <noun> needs a name.` and `A <noun> name can be at most <cap> characters.`, and a policy may replace either sentence. Category, Collection, Material, Design, and Image note all judge their text through it. The parse answers the refusal sentence alone: each write still builds its own field name and result type.
+
 ## The write pattern
 
 The designs package's Edit visit proved this shape; the images gallery adopts it.
