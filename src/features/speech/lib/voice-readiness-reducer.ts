@@ -1,0 +1,99 @@
+/**
+ * The Voice Feature's readiness: one reducer shared by the Edit control and
+ * the Voice Feature screen, so a download started on one is visible on the
+ * other on return. It never reads the disk or the network; the screen reads
+ * the delivery and sends the answer as a fact.
+ */
+
+/** What the disk and the download have made true right now. */
+export type VoiceReadiness =
+  | { status: "not-downloaded"; resumableBytes: number }
+  | { status: "downloading"; bytes: number }
+  | { status: "verifying" }
+  | { status: "ready" }
+  | { status: "deleting" }
+  | { status: "failed"; message: string; resumableBytes: number };
+
+/** What the readiness surface reports as having happened. */
+export type VoiceReadinessEvent =
+  | { type: "readiness-read"; ready: boolean; resumableBytes: number }
+  | { type: "download-pressed" }
+  | { type: "download-progress"; bytes: number }
+  | { type: "download-finished" }
+  | { type: "download-failed"; message: string }
+  | { type: "verify-finished" }
+  | { type: "verify-failed"; message: string }
+  | { type: "delete-pressed" }
+  | { type: "deleted" }
+  | { type: "delete-failed" };
+
+/** What the reducer asks the delivery to perform. */
+export type VoiceReadinessEffect = { type: "download" } | { type: "verify" } | { type: "delete" };
+
+export type VoiceReadinessResult = {
+  state: VoiceReadiness;
+  effects: VoiceReadinessEffect[];
+};
+
+function answer(state: VoiceReadiness, ...effects: VoiceReadinessEffect[]): VoiceReadinessResult {
+  return { state, effects };
+}
+
+export function createInitialVoiceReadinessState(): VoiceReadiness {
+  return { status: "not-downloaded", resumableBytes: 0 };
+}
+
+/**
+ * A download begins at the bytes already on disk, whether the screen found
+ * them on open or the last attempt left them behind; Retry resumes rather than
+ * starting over. Verification follows a finished download and either turns the
+ * feature ready or deletes the bad file and offers Retry.
+ */
+export function voiceReadinessReducer(
+  state: VoiceReadiness,
+  event: VoiceReadinessEvent,
+): VoiceReadinessResult {
+  switch (event.type) {
+    case "readiness-read":
+      return answer(
+        event.ready
+          ? { status: "ready" }
+          : { status: "not-downloaded", resumableBytes: event.resumableBytes },
+      );
+    case "download-pressed":
+      if (state.status !== "not-downloaded" && state.status !== "failed") {
+        return answer(state);
+      }
+      return answer({ status: "downloading", bytes: state.resumableBytes }, { type: "download" });
+    case "download-progress":
+      if (state.status !== "downloading") return answer(state);
+      return answer({ status: "downloading", bytes: event.bytes });
+    case "download-finished":
+      if (state.status !== "downloading") return answer(state);
+      return answer({ status: "verifying" }, { type: "verify" });
+    case "download-failed":
+      if (state.status !== "downloading") return answer(state);
+      return answer({
+        status: "failed",
+        message: event.message,
+        resumableBytes: state.bytes,
+      });
+    case "verify-finished":
+      if (state.status !== "verifying") return answer(state);
+      return answer({ status: "ready" });
+    case "verify-failed":
+      // A mismatch deletes the bad file, so there is nothing to resume.
+      if (state.status !== "verifying") return answer(state);
+      return answer({ status: "failed", message: event.message, resumableBytes: 0 });
+    case "delete-pressed":
+      if (state.status !== "ready") return answer(state);
+      return answer({ status: "deleting" }, { type: "delete" });
+    case "deleted":
+      if (state.status !== "deleting") return answer(state);
+      return answer({ status: "not-downloaded", resumableBytes: 0 });
+    case "delete-failed":
+      // The files are still there; the feature is still ready offline.
+      if (state.status !== "deleting") return answer(state);
+      return answer({ status: "ready" });
+  }
+}
