@@ -1,9 +1,10 @@
-import { screen, userEvent, within } from "@testing-library/react-native";
+import { act, screen, userEvent, within } from "@testing-library/react-native";
 import { IMAGE_NOTE_NAME_POLICY } from "../lib/image-notes";
 import {
   addNote,
   attach,
   galleryDesign,
+  live,
   renderGallery,
   setupDesignGalleryFixtures,
 } from "./design-gallery-fixtures";
@@ -163,4 +164,20 @@ test("one press on the image detail's trash control arms it", async () => {
 
   // The first press only arms: the trash becomes the Delete word.
   expect(detail.getByText("Delete")).toBeTruthy();
+});
+
+test("a double press removes the note through the live read", async () => {
+  await galleryWithNotes(2);
+
+  const detail = await openImageDetail();
+
+  await userEvent.press(detail.getByRole("button", { name: "Delete note 1" }));
+  await userEvent.press(detail.getByRole("button", { name: "Delete note 1" }));
+  await act(async () => {});
+  await act(async () => live.notify("image_notes"));
+
+  // The live read drops the removed row and keeps the other one in place.
+  expect(detail.queryByText("First pass was fitted.")).toBeNull();
+  expect(detail.getByText("Widened the shoulder.")).toBeTruthy();
+  expect(detail.getByRole("button", { name: "Delete note 1" })).toBeTruthy();
 });
