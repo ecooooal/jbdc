@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, userEvent, within } from "@testing-library/react-native";
+import { MATERIAL_NAME_POLICY } from "@/features/materials";
 import { createStoredMaterial } from "@/features/materials/testing";
 import { listMaterialUses } from "../lib/records";
 import {
@@ -142,6 +143,19 @@ describe("the New material sheet", () => {
     expect(listMaterialUses(database, design.id)).toEqual([
       expect.objectContaining({ materialName: "Silk crêpe", colour: "Ivory" }),
     ]);
+  });
+
+  test("the name field stops at the Material policy's cap", async () => {
+    const design = newDesign();
+
+    await renderEdit(design.id);
+    await openAddSheet();
+    await userEvent.press(addSheet().getByRole("button", { name: "New material" }));
+
+    expect(newMaterialSheet().getByLabelText("New material name")).toHaveProp(
+      "maxLength",
+      MATERIAL_NAME_POLICY.cap,
+    );
   });
 
   test("a refused name keeps the sheet open with the write's sentence and the draft", async () => {

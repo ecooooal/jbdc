@@ -4,5 +4,5 @@
  * read that still resolves a soft-deleted Material. A design reaches its
  * Materials through Material uses, which belong to the Design aggregate.
  */
-export { createMaterial, readMaterialNames } from "./lib/records";
+export { createMaterial, MATERIAL_NAME_POLICY, readMaterialNames } from "./lib/records";
 export type { Material } from "./lib/records";
