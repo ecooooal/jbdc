@@ -106,6 +106,28 @@ _Avoid_: archive, vault, library, database
 The screen for browsing the catalog, filtered and grouped, opening on the designs the owner is actively working on. A view over the catalog, not a separate store.
 _Avoid_: gallery, home, dashboard
 
+## Voice
+
+**Dictation**:
+Speaking a Design's long-form text into the app instead of typing it, so the words arrive as a Transcript rather than keystrokes. In Phase A it is an offline recording on the Design Edit screen and writes nothing to the Design.
+_Avoid_: voice typing, speech-to-text, voice input
+
+**Transcript**:
+The text one Dictation produced: its segments on the recording's timeline, each carrying the slice it came from, and the whole text in order. It lives in memory until the next recording starts, the band's ✕ clears it, or the Edit visit ends; Phase A never writes it to the Design.
+_Avoid_: transcription, live text, caption, result
+
+**pre-speech text**:
+What a Dictation shows while the Owner is still speaking: every earlier slice's final in ink and the open slice's draft in the muted voice, revising as she speaks. It is shown, never stored.
+_Avoid_: interim transcript, partial text, live transcript
+
+**post-speech text**:
+What a Dictation shows once the Owner stops: the whole Transcript, settled in ink from its first word under the band's "Heard" line.
+_Avoid_: final transcript, settled text, result text
+
+**Voice Feature**:
+The speech models as one thing the Owner downloads, sees, and deletes from the Library's gear menu: 44.5 MB, verified against a published checksum, and named no more specifically anywhere in the interface. Its readiness is one state shared by the Edit control and the Voice Feature screen.
+_Avoid_: speech pack, model pack, voice model, Whisper, Silero
+
 ## Operations
 
 **Export**:

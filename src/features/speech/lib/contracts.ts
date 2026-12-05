@@ -1,0 +1,132 @@
+/**
+ * The speech package's contracts. A fake and the real whisper.rn engine both
+ * satisfy `SpeechEngine`; a fake and the real file-system delivery both
+ * satisfy `VoiceDelivery`. Nothing here imports a recognizer, the file system,
+ * or the database.
+ */
+
+/** The stage a speech failure belongs to; the band's caption shows the message. */
+export type SttErrorStage = "permission" | "model" | "engine" | "audio";
+
+/**
+ * A speech failure as the band receives it: the stage that failed and one
+ * sentence for the caption slot. The engine reports these through its error
+ * channel; `stop()` and `cancel()` never throw one.
+ */
+export class SttError extends Error {
+  readonly stage: SttErrorStage;
+
+  constructor(stage: SttErrorStage, message: string) {
+    super(message);
+    this.name = "SttError";
+    this.stage = stage;
+  }
+}
+
+/** One whisper segment, moved onto the recording's 10 ms timeline. */
+export type TranscriptSegment = {
+  text: string;
+  /** Start on the recording's 10 ms timeline. */
+  t0: number;
+  /** End on the recording's 10 ms timeline. */
+  t1: number;
+  /** The slice the segment came from, in recording order from 0. */
+  sliceIndex: number;
+};
+
+/** What one Dictation settled as: the whole text, its segments, and its timings. */
+export type Transcript = {
+  text: string;
+  segments: TranscriptSegment[];
+  language: string;
+  /** The captured audio's duration. */
+  audioMs: number;
+  /** Tap-off to the settled Transcript. */
+  finalizeMs: number;
+};
+
+/** Why one slice stopped being the open slice. */
+export type SliceEndReason =
+  "end_of_stream" | "max_speech" | "silence" | "limit" | "cancelled" | "error";
+
+/** The settings a Dictation ran with; the diagnostics strip shows them. */
+export type DictationSettings = {
+  /** Drafts rewrite the open slice in place; off, the band shows finals only. */
+  drafts: boolean;
+  /** The VAD's maximum speech duration for one slice. */
+  maxSliceSeconds: 15 | 30;
+  /** The audio source passed to the recorder. */
+  audioSource: 6 | 7;
+  /** The recognizer's average-log-probability floor; null leaves it unset. */
+  minAvgLogprob: number | null;
+};
+
+/** The diagnostics row: one Dictation as the strip and logcat see it. */
+export type DictationRun = {
+  audioMs: number;
+  /** Start request to the microphone being live. */
+  activationMs: number;
+  /** Microphone live to the first speech, or null when nothing was heard. */
+  firstSpeechMs: number | null;
+  finalizeMs: number;
+  draftCount: number;
+  sliceCount: number;
+  /** One reason per slice, in slice order. */
+  sliceEndReasons: SliceEndReason[];
+  rawFinalCharacters: number;
+  rawFinalPreview: string;
+  settings: DictationSettings;
+};
+
+/** One fact the engine reports while one recording runs. */
+export type SpeechEngineEvent =
+  | { type: "provisional"; sliceIndex: number; text: string }
+  | { type: "slice-settled"; sliceIndex: number; text: string }
+  | { type: "transcript"; transcript: Transcript }
+  | { type: "silence" }
+  | { type: "limit-reached" }
+  | { type: "error"; error: SttError };
+
+/**
+ * The one contract the Edit surface and the Voice Feature screen inject. The
+ * real implementation wraps whisper.rn and the audio stream; CI injects the
+ * fake from the testing entry. Operational failures arrive on the event
+ * channel; the methods reject only on programming errors.
+ */
+export type SpeechEngine = {
+  /** Loads the resident whisper and VAD contexts; the first Edit open calls it. */
+  prepare(): Promise<void>;
+  /** Starts one recording; resolves after the audio stream starts. */
+  start(): Promise<void>;
+  /**
+   * Stops, closes the open slice as `end_of_stream`, emits the settled
+   * `transcript` event, and resolves. Idempotent.
+   */
+  stop(): Promise<void>;
+  /** Stops and discards the current recording. Idempotent. */
+  cancel(): Promise<void>;
+  /** Releases the resident contexts. Idempotent. */
+  release(): Promise<void>;
+  /** Subscribes to every engine fact; the returned function unsubscribes. */
+  subscribe(listener: (event: SpeechEngineEvent) => void): () => void;
+};
+
+/** What the disk holds when readiness is read. */
+export type VoiceDeliveryReading =
+  { status: "not-downloaded"; resumableBytes: number } | { status: "ready" };
+
+/**
+ * The Voice Feature's files. `download` resumes from the savable token it kept
+ * beside the models; `verify` checks both files against the manifest; `delete`
+ * removes both. Failures arrive as `SttError` stage `model`.
+ */
+export type VoiceDelivery = {
+  /** Reads the disk: both verified files, or an absence with any resumable bytes. */
+  read(): Promise<VoiceDeliveryReading>;
+  /** Resumes or starts the download, reporting the aggregate bytes as they land. */
+  download(onProgress: (bytes: number) => void): Promise<void>;
+  /** Checks both files against the manifest; rejects with SttError on a mismatch. */
+  verify(): Promise<void>;
+  /** Deletes both files. */
+  delete(): Promise<void>;
+};

@@ -252,3 +252,16 @@ _Note_: the palettes live in `src/global.css`; `src/shared/lib/theme.ts` derives
 
 **the FAB**:
 The Library's floating action button in the bottom corner: one 56px Deep Wood circle carrying a plus, opening the create screen in one press. It owns add now that the header carries no create button, and it is present on every filtered result. It keeps one corner at every density, and the single view's panel leaves that corner clear.
+
+## The speech
+
+**speech engine**:
+The speech package's `SpeechEngine` contract: it prepares and releases the resident whisper and VAD contexts, starts and stops one recording, and reports drafts, finals, the settled Transcript, silence, the time limit, and failures through one event channel. The real engine wraps whisper.rn; CI injects the fake from the speech package's testing entry, so no screen or test names the implementation.
+
+**readiness**:
+The Voice Feature's download state, owned by the speech package's `voiceReadinessReducer`: not downloaded (with any resumable bytes), downloading with the aggregate bytes, verifying, ready, deleting, or failed. It is the one state the Edit control and the Voice Feature screen read, so a download started on one is visible on the other on return.
+_Avoid_: status — the domain glossary owns that word for a Design's standing.
+
+**diagnostics**:
+The flag build's record of the last Dictation, one `DictationRun`: audio, activation and first-speech times, finalize time, draft and slice counts, per-slice end reasons, the raw final character count and preview, and the settings used. Every run logs one structured line, and the strip keeps the last run; there is no file and no database row.
+_Avoid_: telemetry, analytics, metrics
