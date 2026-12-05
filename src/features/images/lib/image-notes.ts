@@ -1,3 +1,4 @@
+import type { NamePolicy } from "@/shared/lib/name-rule";
 import type { ImageNote } from "./images";
 
 /**
@@ -8,27 +9,18 @@ import type { ImageNote } from "./images";
 export const IMAGE_NOTE_MAX_LENGTH = 280;
 
 /**
- * The one Image note rule, judged by the write path. A note is trimmed before
- * it is judged, so whitespace alone is empty.
+ * The Image note's policy: the shared rule's cap and a note as its noun. A note
+ * is not a name, so both refusal sentences are the note's own: a blank note
+ * asks for words, and the too-long sentence drops the word "name". A refused
+ * note stays quiet on screen: the composer keeps what was typed and adds
+ * nothing.
  */
-export function imageNoteProblem(body: string): "empty" | "too_long" | null {
-  const trimmed = body.trim();
-
-  if (trimmed.length === 0) return "empty";
-  if (trimmed.length > IMAGE_NOTE_MAX_LENGTH) return "too_long";
-
-  return null;
-}
-
-/**
- * The one sentence a refused note carries. A refusal is quiet on screen: the
- * composer keeps what was typed and adds nothing.
- */
-export function imageNoteProblemMessage(problem: "empty" | "too_long"): string {
-  return problem === "empty"
-    ? "A note needs words."
-    : `A note can be at most ${IMAGE_NOTE_MAX_LENGTH} characters.`;
-}
+export const IMAGE_NOTE_NAME_POLICY: NamePolicy = {
+  cap: IMAGE_NOTE_MAX_LENGTH,
+  noun: "note",
+  emptyMessage: "A note needs words.",
+  tooLongMessage: `A note can be at most ${IMAGE_NOTE_MAX_LENGTH} characters.`,
+};
 
 /**
  * One image's notes, in the order the read returned them: oldest first, so the

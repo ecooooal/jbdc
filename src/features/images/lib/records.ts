@@ -10,7 +10,8 @@ import {
   type LiveReadDeclaration,
 } from "@/features/database";
 import { recordImageChange, type DesignEvent } from "@/features/history";
-import { imageNoteProblem, imageNoteProblemMessage } from "./image-notes";
+import { parseName } from "@/shared/lib/name-rule";
+import { IMAGE_NOTE_NAME_POLICY } from "./image-notes";
 import type { Image, ImageNote } from "./images";
 import type { ImageFile, ImageStore } from "./image-store";
 
@@ -344,14 +345,6 @@ export async function writeImages(
     return { kind: "refused", field: "kind", message: UNKNOWN_KIND_MESSAGE };
   }
 
-  if (change.kind === "add-note") {
-    const problem = imageNoteProblem(change.text);
-
-    if (problem) {
-      return { kind: "refused", field: "image-note", message: imageNoteProblemMessage(problem) };
-    }
-  }
-
   if (change.kind === "attach") {
     // Copy before opening the transaction: a missing source fails here, so no
     // image row can point at a file the store does not have. A missing store
@@ -461,6 +454,12 @@ export async function writeImages(
   }
 
   if (change.kind === "add-note") {
+    const parsed = parseName(change.text, IMAGE_NOTE_NAME_POLICY);
+
+    if (parsed.kind === "refused") {
+      return { kind: "refused", field: "image-note", message: parsed.message };
+    }
+
     return database.transaction((tx) => {
       if (!designExists(tx, designId)) return { kind: "design-missing" };
 
@@ -471,7 +470,7 @@ export async function writeImages(
       const note: ImageNote = {
         id: tx.newId(),
         imageId: image.id,
-        text: change.text.trim(),
+        text: parsed.name,
         createdAt: now,
       };
 
