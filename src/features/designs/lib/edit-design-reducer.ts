@@ -1,5 +1,6 @@
 import type { MaterialUseRole } from "@/features/database";
 import type { Material } from "@/features/materials";
+import { parseName } from "@/shared/lib/name-rule";
 import {
   addMaterialUseReducer,
   createInitialAddMaterialUseState,
@@ -18,7 +19,7 @@ import {
   type DesignTextEditableField,
 } from "./fields";
 import type { InlineCreationEvent } from "./inline-creation-reducer";
-import { designNameProblem } from "./limits";
+import { DESIGN_NAME_POLICY } from "./limits";
 import { unwrittenDesignFields, unwrittenMaterialUseFields } from "./design-change";
 import type {
   DesignChanges,
@@ -616,7 +617,8 @@ function flush(
  * what opens next.
  */
 function leftRow(state: EditDesignState, leaving: EditDesignRow | null): EditDesignState {
-  const invalidName = leaving === "name" && designNameProblem(state.draft.name) !== null;
+  const invalidName =
+    leaving === "name" && parseName(state.draft.name, DESIGN_NAME_POLICY).kind === "refused";
 
   return {
     ...state,

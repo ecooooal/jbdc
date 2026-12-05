@@ -3,10 +3,11 @@ import { designs } from "@/features/database";
 import { createTempDatabase, openTestDatabase } from "@/features/database/testing";
 import { getDesign } from "@/features/designs";
 import { createStoredDesign } from "@/features/designs/testing";
+import { parseName } from "@/shared/lib/name-rule";
 import {
   createDesign,
   DESIGN_NAME_MAX_LENGTH,
-  designNameProblem,
+  DESIGN_NAME_POLICY,
   getDesignDetail,
   listDesigns,
 } from "../lib/records";
@@ -323,10 +324,26 @@ describe("design records", () => {
 });
 
 describe("design name rule", () => {
-  test("separates an empty name from an over-long one", () => {
-    expect(designNameProblem("")).toBe("empty");
-    expect(designNameProblem("  \n\t ")).toBe("empty");
-    expect(designNameProblem("a".repeat(DESIGN_NAME_MAX_LENGTH))).toBeNull();
-    expect(designNameProblem("a".repeat(DESIGN_NAME_MAX_LENGTH + 1))).toBe("too_long");
+  test("trims a typed name and separates an empty one from an over-long one", () => {
+    expect(parseName("", DESIGN_NAME_POLICY)).toEqual({
+      kind: "refused",
+      message: "A design needs a name.",
+    });
+    expect(parseName("  \n\t ", DESIGN_NAME_POLICY)).toEqual({
+      kind: "refused",
+      message: "A design needs a name.",
+    });
+    expect(parseName("  Wool coat  ", DESIGN_NAME_POLICY)).toEqual({
+      kind: "named",
+      name: "Wool coat",
+    });
+    expect(parseName("a".repeat(DESIGN_NAME_MAX_LENGTH), DESIGN_NAME_POLICY)).toEqual({
+      kind: "named",
+      name: "a".repeat(DESIGN_NAME_MAX_LENGTH),
+    });
+    expect(parseName("a".repeat(DESIGN_NAME_MAX_LENGTH + 1), DESIGN_NAME_POLICY)).toEqual({
+      kind: "refused",
+      message: `A design name can be at most ${DESIGN_NAME_MAX_LENGTH} characters.`,
+    });
   });
 });

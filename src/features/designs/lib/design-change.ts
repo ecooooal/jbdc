@@ -1,10 +1,11 @@
+import { parseName } from "@/shared/lib/name-rule";
 import {
   DESIGN_EDITABLE_FIELDS,
   DESIGN_TEXT_FIELDS,
   type DesignDrafts,
   type DesignEditableField,
 } from "./fields";
-import { designNameProblem } from "./limits";
+import { DESIGN_NAME_POLICY } from "./limits";
 import { normalizeOptionalText } from "./optional-text";
 import type {
   DesignFields,
@@ -150,7 +151,9 @@ export function unwrittenDesignFields(
     const value = draft[field];
 
     if (field === "name") {
-      if (designNameProblem(value) === null) fields.name = value;
+      const parsed = parseName(value, DESIGN_NAME_POLICY);
+
+      if (parsed.kind === "named") fields.name = parsed.name;
       continue;
     }
 
