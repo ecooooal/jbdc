@@ -11,17 +11,18 @@ import {
 } from "@/features/database";
 import { readMaterialNames } from "@/features/materials";
 import { readTaxonomyNames, taxonomyLabel } from "@/features/taxonomy";
+import { parseName } from "@/shared/lib/name-rule";
 import { CREATIVE_DIRECTION_FIELDS } from "./creative-direction-fields";
 import { designChange, fieldsAfterPatch } from "./design-change";
 import { DESIGN_EDITABLE_FIELDS, type DesignEditableField } from "./fields";
-import { DESIGN_NAME_MAX_LENGTH, designNameProblem } from "./limits";
+import { DESIGN_NAME_POLICY } from "./limits";
 import { compareMaterialUses, listMaterialUses, type MaterialUse } from "./material-uses";
 import { normalizeOptionalText } from "./optional-text";
 import { designSearchText } from "./search-text";
 import type { DesignSectionField } from "./sections";
 import { SPECIFICATION_FIELDS } from "./specification-fields";
 
-export { DESIGN_NAME_MAX_LENGTH, designNameProblem } from "./limits";
+export { DESIGN_NAME_MAX_LENGTH, DESIGN_NAME_POLICY } from "./limits";
 
 /**
  * A design as it is stored. Derived from the table, so a new section field is
@@ -138,13 +139,6 @@ export type DesignDetail = Design & {
   latestDecision: LatestDecision | null;
 };
 
-/** The one sentence a refused name carries, shared by create and by the write. */
-function nameProblemMessage(problem: "empty" | "too_long"): string {
-  return problem === "empty"
-    ? "A design needs a name."
-    : `A design name can be at most ${DESIGN_NAME_MAX_LENGTH} characters.`;
-}
-
 /** The one sentence a refused colour carries. */
 const EMPTY_COLOUR_MESSAGE = "A material use needs a colour.";
 
@@ -200,12 +194,13 @@ export function createDesign(
   input: CreateDesignInput,
   now: number = Date.now(),
 ): CreateDesignResult {
-  const name = input.name.trim();
-  const problem = designNameProblem(name);
+  const parsed = parseName(input.name, DESIGN_NAME_POLICY);
 
-  if (problem) {
-    return { kind: "refused", field: "name", message: nameProblemMessage(problem) };
+  if (parsed.kind === "refused") {
+    return { kind: "refused", field: "name", message: parsed.message };
   }
+
+  const name = parsed.name;
 
   const description = normalizeOptionalText(input.description);
   const categoryId = input.categoryId ?? null;
@@ -264,13 +259,13 @@ export function writeDesign(
     const fields: DesignPatch = { ...changes.fields };
 
     if (fields.name !== undefined) {
-      const problem = designNameProblem(fields.name);
+      const parsed = parseName(fields.name, DESIGN_NAME_POLICY);
 
-      if (problem) {
-        return { kind: "refused", field: "name", message: nameProblemMessage(problem) };
+      if (parsed.kind === "refused") {
+        return { kind: "refused", field: "name", message: parsed.message };
       }
 
-      fields.name = fields.name.trim();
+      fields.name = parsed.name;
     }
 
     for (const change of changes.uses ?? []) {

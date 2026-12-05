@@ -6,7 +6,7 @@ import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import type { DesignEditableField } from "@/features/designs";
-import { DESIGN_NAME_MAX_LENGTH } from "../lib/records";
+import { DESIGN_NAME_POLICY } from "../lib/records";
 import { useTaxonomy } from "@/features/taxonomy/react";
 import { FieldError } from "@/shared/components/field-error";
 import { Sheet, SheetBody, SheetFooter } from "@/shared/components/sheet";
@@ -272,7 +272,7 @@ export function EditDesignScreen({
                   onBlur={() => textRowLeft("name")}
                   onSubmitEditing={() => nameInput.current?.blur()}
                   returnKeyType="done"
-                  maxLength={DESIGN_NAME_MAX_LENGTH}
+                  maxLength={DESIGN_NAME_POLICY.cap}
                   className={cn(
                     editingName
                       ? "h-auto min-h-0 border-0 bg-transparent px-4 py-4 text-2xl font-serif leading-tight shadow-none"
