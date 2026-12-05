@@ -4,12 +4,13 @@ import { join } from "node:path";
 import { render, screen, within } from "@testing-library/react-native";
 import type { ImageKind } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
-import { createDesign } from "@/features/designs";
+import { changeStatus } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { writeImages, type ImageStore } from "@/features/images";
 import { ImageStoreProvider } from "@/features/images/react";
 import { createTempImageStore } from "@/features/images/testing";
 import { listLibraryDesigns } from "@/features/library";
-import { createCategory, createCollection } from "@/features/taxonomy";
+import { createStoredCategory, createStoredCollection } from "@/features/taxonomy/testing";
 import type { LibraryDesign } from "../lib/query";
 import { LibraryCard } from "../components/library-card";
 import type { PressHighlightHandlers } from "../components/press-highlight";
@@ -70,7 +71,7 @@ async function renderCard(design: LibraryDesign) {
 }
 
 test("the card renders the Cover from the store", async () => {
-  const designId = createDesign(database, { name: "Wool coat" }, 500).id;
+  const designId = createStoredDesign(database, { name: "Wool coat" }, 500).id;
 
   await attach(designId, "sketch", "sketch bytes", 1000);
   await attach(designId, "final", "final bytes", 2000);
@@ -87,7 +88,7 @@ test("the card renders the Cover from the store", async () => {
 });
 
 test("an image-less design keeps the plate in place of a Cover", async () => {
-  createDesign(database, { name: "Early concept" }, 500);
+  createStoredDesign(database, { name: "Early concept" }, 500);
 
   const design = libraryDesign("Early concept");
 
@@ -101,7 +102,7 @@ test("an image-less design keeps the plate in place of a Cover", async () => {
 });
 
 test("the tile names the Design in the card body, not twice in the plate", async () => {
-  createDesign(database, { name: "Early concept" }, 500);
+  createStoredDesign(database, { name: "Early concept" }, 500);
 
   const design = libraryDesign("Early concept");
 
@@ -113,10 +114,10 @@ test("the tile names the Design in the card body, not twice in the plate", async
 });
 
 test("the tile leaves taxonomy to the single view", async () => {
-  const category = createCategory(database, { name: "Blouse" }, 1);
-  const collection = createCollection(database, { name: "Summer", year: 2026 }, 2);
+  const category = createStoredCategory(database, { name: "Knitwear" }, 1);
+  const collection = createStoredCollection(database, { name: "Summer", year: 2026 }, 2);
 
-  createDesign(
+  createStoredDesign(
     database,
     { name: "Wool coat", categoryId: category.id, collectionId: collection.id },
     500,
@@ -124,15 +125,42 @@ test("the tile leaves taxonomy to the single view", async () => {
 
   await renderCard(libraryDesign("Wool coat"));
 
-  expect(screen.queryByText("Blouse · Summer (2026)")).toBeNull();
-  expect(screen.queryByText("Blouse")).toBeNull();
+  expect(screen.queryByText("Knitwear · Summer (2026)")).toBeNull();
+  expect(screen.queryByText("Knitwear")).toBeNull();
   expect(screen.queryByText("Summer (2026)")).toBeNull();
 });
 
 test("the tile keeps Status in its pill", async () => {
-  createDesign(database, { name: "Early concept" }, 500);
+  createStoredDesign(database, { name: "Early concept" }, 500);
 
   await renderCard(libraryDesign("Early concept"));
 
   expect(screen.getByText("Concept")).toBeTruthy();
+});
+
+test("a rejected Design wears the standard card's Rejected pill and no reason", async () => {
+  const design = createStoredDesign(database, { name: "Rejected coat" }, 500);
+
+  changeStatus(
+    database,
+    design.id,
+    { status: "rejected", reason: "The fabric cost too much", potentialImprovements: null },
+    600,
+  );
+
+  const rejected: LibraryDesign = {
+    id: design.id,
+    name: design.name,
+    category: null,
+    collection: null,
+    status: "rejected",
+    updatedAt: 600,
+    cover: null,
+  };
+
+  await renderCard(rejected);
+
+  expect(screen.getByText("Rejected coat")).toBeTruthy();
+  expect(screen.getByText("Rejected")).toBeTruthy();
+  expect(screen.queryByText("The fabric cost too much")).toBeNull();
 });

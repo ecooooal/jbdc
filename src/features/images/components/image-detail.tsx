@@ -11,16 +11,16 @@ import { Text } from "@/shared/components/ui/text";
 import { cn } from "@/shared/lib/utils";
 import { imageKindLabel, type Image as StoredImage, type ImageNote } from "../lib/images";
 import { useImageUri } from "../lib/image-store-context";
-import type { ImageDetailEvent } from "../lib/image-detail-reducer";
+import type { ImageDetailGesture } from "../lib/image-detail-reducer";
 import { NotesList } from "./notes-list";
 
 /**
- * The image detail, full-screen on the black photography surface, with the two
+ * The image detail, full-screen on the photography ground, with the two
  * things the owner does here: one pill per kind reclassifies it, and Remove
  * hides behind its one question before the image and its notes go. The notes
  * list is the same read-only list as the notes sheet, with the same two-step
- * delete; its presses go to the gallery reducer, which owns the one arming
- * rule. The image detail is the whole screen, so the pager's swipe and the rail
+ * delete; its presses go to this detail's own reducer, which arms one row at a
+ * time. The image detail is the whole screen, so the pager's swipe and the rail
  * wait behind it. The image keeps a bounded area and everything beneath it
  * scrolls, so a long note never pushes the controls out of reach; the one
  * question grows the end of the page and the view follows it. A removal that
@@ -33,20 +33,32 @@ export function ImageDetail({
   confirmingRemoval,
   removeFailed,
   send,
-  onNoteDeletePress,
 }: {
   image: StoredImage;
   notes: readonly ImageNote[];
   armedNoteId: string | null;
   confirmingRemoval: boolean;
   removeFailed: boolean;
-  send: (event: ImageDetailEvent) => void;
-  onNoteDeletePress: (noteId: string) => void;
+  send: (gesture: ImageDetailGesture) => void;
 }) {
   const uri = useImageUri(image);
   const label = imageKindLabel(image.kind);
   const scroll = useRef<ScrollViewInstance>(null);
   const reduced = useReducedMotion();
+
+  // A close also arrives as the unmount itself — the gallery leaving with the
+  // detail open, or the detail dropping with it — and the visit still owes its
+  // net reclassification. The refs keep the last committed send and Image, so
+  // the cleanup reports what the owner last saw rather than the first render.
+  const latest = useRef({ send, image });
+
+  useEffect(() => {
+    latest.current = { send, image };
+  });
+
+  useEffect(() => {
+    return () => latest.current.send({ type: "detail-closed", image: latest.current.image });
+  }, []);
 
   // The question grows the end of the page, so the view follows it to keep the
   // whole block and its answer on screen. Reduced motion arrives on the spot
@@ -56,7 +68,11 @@ export function ImageDetail({
   }, [confirmingRemoval, reduced]);
 
   return (
-    <Modal visible animationType="fade" onRequestClose={() => send({ type: "detail-closed" })}>
+    <Modal
+      visible
+      animationType="fade"
+      onRequestClose={() => send({ type: "detail-closed", image })}
+    >
       <View
         className="flex-1 bg-photography"
         accessibilityLabel="Image detail"
@@ -71,7 +87,7 @@ export function ImageDetail({
               className="active:bg-photography-ink/10"
               hitSlop={4}
               accessibilityLabel="Close image detail"
-              onPress={() => send({ type: "detail-closed" })}
+              onPress={() => send({ type: "detail-closed", image })}
             >
               <Icon as={X} className="size-5 text-photography-ink" />
             </Button>
@@ -133,13 +149,13 @@ export function ImageDetail({
             </View>
 
             <View className="gap-3">
-              <Text className="font-serif text-lg font-semibold leading-tight text-photography-ink">
+              <Text variant="titleSm" className="text-photography-ink">
                 {notes.length > 0 ? `Notes (${notes.length})` : "Notes"}
               </Text>
               <NotesList
                 notes={notes}
                 armedNoteId={armedNoteId}
-                onDeletePress={onNoteDeletePress}
+                onDeletePress={(noteId) => send({ type: "image-note-delete-pressed", noteId })}
                 overPhotography
               />
             </View>

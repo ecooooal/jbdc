@@ -17,9 +17,7 @@ function settledPage(offsetX: number, pageWidth: number, count: number): number 
  * opening on the first and stopping at both ends. A gesture decides nothing
  * until it ends; the position chip follows the page the scroll view settles on.
  * The pages are laid out in the chosen grouping's order, so a swipe walks
- * exactly what the grids show. The screen supplies each page, so
- * the Library and the rejected view share the pager and differ only in the
- * panel beneath the Cover.
+ * exactly what the grids show.
  */
 export function SingleView<T extends LibraryDesign>({
   designs,

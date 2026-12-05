@@ -1,12 +1,8 @@
-import { createDesign, getDesign } from "@/features/designs";
+import { getDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { coverOf, writeImages } from "@/features/images";
 import { listDesignEvents } from "@/features/history";
-import {
-  listDesignImages,
-  type ImageAttachResult,
-  type ImageReclassifyResult,
-  type ImageRemoveResult,
-} from "../lib/records";
+import { listDesignImages, type ImageAttachResult, type ImageRemoveResult } from "../lib/records";
 import {
   createWoolCoat,
   database,
@@ -57,31 +53,6 @@ describe("attaching images", () => {
     });
   });
 
-  test("the same file attached twice is stored once", async () => {
-    const designId = createWoolCoat();
-    const sourcePath = sourceFile("sketch.jpg", "the same bytes");
-
-    await writeImages(
-      database,
-      store,
-      designId,
-      { kind: "attach", images: [{ sourcePath, kind: "sketch" }] },
-      1000,
-    );
-    await writeImages(
-      database,
-      store,
-      designId,
-      { kind: "attach", images: [{ sourcePath, kind: "final" }] },
-      2000,
-    );
-
-    const [first, second] = listDesignImages(database, designId);
-
-    expect(first.contentHash).toBe(second.contentHash);
-    expect(storedFiles()).toHaveLength(1);
-  });
-
   test("a design with no images has no Cover", async () => {
     const designId = createWoolCoat();
 
@@ -89,114 +60,11 @@ describe("attaching images", () => {
   });
 });
 
-describe("reclassifying an image", () => {
-  test("changes the Cover with no other act", async () => {
-    const designId = createWoolCoat();
-
-    await writeImages(
-      database,
-      store,
-      designId,
-      {
-        kind: "attach",
-        images: [{ sourcePath: sourceFile("sketch.jpg", "sketch"), kind: "sketch" }],
-      },
-      1000,
-    );
-
-    const [image] = listDesignImages(database, designId);
-
-    expect(coverOf(listDesignImages(database, designId))).toMatchObject({ kind: "sketch" });
-
-    await writeImages(
-      database,
-      store,
-      designId,
-      { kind: "reclassify", imageId: image.id, to: "final" },
-      2000,
-    );
-
-    expect(coverOf(listDesignImages(database, designId))).toMatchObject({
-      id: image.id,
-      kind: "final",
-    });
-  });
-
-  test("records one image_change event carrying what it was and what it became", async () => {
-    const designId = createWoolCoat();
-
-    await writeImages(
-      database,
-      store,
-      designId,
-      {
-        kind: "attach",
-        images: [{ sourcePath: sourceFile("sketch.jpg", "sketch"), kind: "sketch" }],
-      },
-      1000,
-    );
-
-    const [image] = listDesignImages(database, designId);
-
-    await writeImages(
-      database,
-      store,
-      designId,
-      { kind: "reclassify", imageId: image.id, to: "prototype" },
-      2000,
-    );
-
-    const events = listDesignEvents(database, designId);
-    const reclassified = events.filter((event) => event.kind === "image_change");
-
-    expect(reclassified).toHaveLength(2);
-    expect(reclassified[0]).toMatchObject({
-      diff: {
-        images: {
-          reclassified: [{ from: { kind: "sketch" }, to: { kind: "prototype" } }],
-        },
-      },
-    });
-  });
-
-  test("to the kind it already has stores nothing and records nothing", async () => {
-    const designId = createWoolCoat();
-
-    await writeImages(
-      database,
-      store,
-      designId,
-      {
-        kind: "attach",
-        images: [{ sourcePath: sourceFile("sketch.jpg", "sketch"), kind: "sketch" }],
-      },
-      1000,
-    );
-
-    const [image] = listDesignImages(database, designId);
-
-    const result: ImageReclassifyResult = await writeImages(
-      database,
-      store,
-      designId,
-      { kind: "reclassify", imageId: image.id, to: "sketch" },
-      2000,
-    );
-
-    expect(result).toEqual({
-      kind: "stored",
-      images: [image],
-      event: null,
-    });
-    expect(listDesignEvents(database, designId)).toHaveLength(1);
-    expect(getDesign(database, designId)?.updatedAt).toBe(1000);
-  });
-});
-
 describe("removing an image", () => {
   test("garbage-collects the stored file when its last reference goes", async () => {
     const designId = createWoolCoat();
-    const sourcePath = sourceFile("final.jpg", "the same bytes");
+    const firstSource = sourceFile("final.jpg", "final bytes");
+    const secondSource = sourceFile("sketch.jpg", "sketch bytes");
 
     await writeImages(
       database,
@@ -205,8 +73,8 @@ describe("removing an image", () => {
       {
         kind: "attach",
         images: [
-          { sourcePath, kind: "final" },
-          { sourcePath, kind: "sketch" },
+          { sourcePath: firstSource, kind: "final" },
+          { sourcePath: secondSource, kind: "sketch" },
         ],
       },
       1000,
@@ -229,47 +97,53 @@ describe("removing an image", () => {
     ]);
   });
 
-  test("counts references by bytes and extension, so a sibling extension survives", async () => {
-    const designId = createWoolCoat();
+  test("counts references by bytes and extension, so a sibling extension's file survives", async () => {
+    const firstDesign = createWoolCoat();
+    const secondDesign = createStoredDesign(database, { name: "Silk slip" }, 500).id;
     const jpeg = sourceFile("a.jpg", "the same bytes");
     const png = sourceFile("a.png", "the same bytes");
 
     await writeImages(
       database,
       store,
-      designId,
-      {
-        kind: "attach",
-        images: [
-          { sourcePath: jpeg, kind: "final" },
-          { sourcePath: png, kind: "sketch" },
-        ],
-      },
+      firstDesign,
+      { kind: "attach", images: [{ sourcePath: jpeg, kind: "final" }] },
       1000,
     );
+    await writeImages(
+      database,
+      store,
+      secondDesign,
+      { kind: "attach", images: [{ sourcePath: png, kind: "sketch" }] },
+      1100,
+    );
 
-    const images = listDesignImages(database, designId);
-    const jpegImage = images.find((image) => image.extension === "jpg");
-    const pngImage = images.find((image) => image.extension === "png");
+    const [jpegImage] = listDesignImages(database, firstDesign);
+    const [pngImage] = listDesignImages(database, secondDesign);
 
-    expect(jpegImage?.contentHash).toBe(pngImage?.contentHash);
+    expect(jpegImage.contentHash).toBe(pngImage.contentHash);
     expect(storedFiles().sort()).toEqual([
-      `${pngImage?.contentHash}.jpg`,
-      `${pngImage?.contentHash}.png`,
+      `${jpegImage.contentHash}.jpg`,
+      `${jpegImage.contentHash}.png`,
     ]);
 
-    await writeImages(database, store, designId, { kind: "remove", imageId: jpegImage!.id }, 2000);
+    await writeImages(
+      database,
+      store,
+      firstDesign,
+      { kind: "remove", imageId: jpegImage.id },
+      2000,
+    );
 
-    expect(storedFiles()).toEqual([`${pngImage!.contentHash}.png`]);
-
-    await writeImages(database, store, designId, { kind: "remove", imageId: pngImage!.id }, 3000);
-
-    expect(storedFiles()).toEqual([]);
+    // The release matches the whole key, so the file a sibling extension still
+    // references survives even though the bytes are the same.
+    expect(storedFiles()).toEqual([`${pngImage.contentHash}.png`]);
+    expect(listDesignImages(database, secondDesign)).toHaveLength(1);
   });
 
   test("keeps a file another design still references", async () => {
     const firstDesign = createWoolCoat();
-    const secondDesign = createDesign(database, { name: "Silk slip" }, 500).id;
+    const secondDesign = createStoredDesign(database, { name: "Silk slip" }, 500).id;
     const sourcePath = sourceFile("shared.jpg", "shared bytes");
 
     await writeImages(
@@ -297,7 +171,7 @@ describe("removing an image", () => {
 });
 
 describe("the moved updatedAt", () => {
-  test("every structural write moves it in the same transaction", async () => {
+  test("an attach and a removal each move it in the same transaction", async () => {
     const designId = createWoolCoat(500);
 
     await writeImages(
@@ -314,17 +188,8 @@ describe("the moved updatedAt", () => {
 
     const [image] = listDesignImages(database, designId);
 
-    await writeImages(
-      database,
-      store,
-      designId,
-      { kind: "reclassify", imageId: image.id, to: "final" },
-      2000,
-    );
+    await writeImages(database, store, designId, { kind: "remove", imageId: image.id }, 2000);
     expect(getDesign(database, designId)?.updatedAt).toBe(2000);
-
-    await writeImages(database, store, designId, { kind: "remove", imageId: image.id }, 3000);
-    expect(getDesign(database, designId)?.updatedAt).toBe(3000);
   });
 });
 
@@ -493,20 +358,6 @@ describe("refused writes", () => {
     expect(storedFiles()).toHaveLength(1);
   });
 
-  test("reclassifying an image the design does not have answers image-missing", async () => {
-    const designId = createWoolCoat();
-
-    expect(
-      await writeImages(
-        database,
-        store,
-        designId,
-        { kind: "reclassify", imageId: "ghost", to: "final" },
-        1000,
-      ),
-    ).toEqual({ kind: "image-missing", imageId: "ghost" });
-  });
-
   test("removing an image the design does not have answers image-missing", async () => {
     const designId = createWoolCoat();
 
@@ -517,7 +368,7 @@ describe("refused writes", () => {
 
   test("an image is reached only through the design it belongs to", async () => {
     const firstDesign = createWoolCoat();
-    const secondDesign = createDesign(database, { name: "Silk slip" }, 500).id;
+    const secondDesign = createStoredDesign(database, { name: "Silk slip" }, 500).id;
 
     await writeImages(
       database,

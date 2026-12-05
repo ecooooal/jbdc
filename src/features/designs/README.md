@@ -11,9 +11,11 @@ uses recorded on it, and the screens that show and edit it. Public entries are
 | Which fields are editable, in what order, and their labels | `lib/fields.ts` |
 | The two tab sections Edit and Detail show | `lib/sections.ts` |
 | The Specification and Creative direction field lists | `lib/specification-fields.ts`, `lib/creative-direction-fields.ts` |
-| Reading and writing a Design, and its Material uses | `lib/records.ts` |
+| Reading and writing a Design | `lib/records.ts` |
+| One Design's Material uses, ordered, with Material names resolved | `lib/material-uses.ts` |
+| What a Design is findable by: the stored search text, the names it resolves, and the Library's match condition | `lib/search-text.ts` |
 | A Status move, the one Event a rejection records, and a later decision | `lib/status-writes.ts` |
-| Whether a write changes anything, and whether a visit records an Event | `lib/records.ts` (`isUnchanged`), `history/lib/events.ts` (`recordEdit`) |
+| What an edit changed, which drafts a flush owes, and whether a visit records an Event | `lib/design-change.ts` |
 | Role labels, name limits, whitespace-to-null, the one Status label rule | `lib/material-use-role.ts`, `lib/limits.ts`, `lib/optional-text.ts`, `lib/status.ts` |
 
 ## One reducer per surface
@@ -38,17 +40,17 @@ what happened. The visit holds the open panel's draft and the stored use a
 refusal restores, handles its facts directly, and declares the fields and uses
 it changed in one `write-design` effect — not a choice among record functions.
 `lib/use-edit-visit.ts` hands those changes to `writeDesign` in `lib/records.ts`,
-the one write path: it reads the row and its uses once, decides once whether
-anything changed, and stores the row, its uses, the rebuilt `search_text`, and
-the moved `updatedAt` in one transaction. The write answers once — `stored` with
-one outcome per declared change, `refused` with the field it refused, or
-`design-missing` — and the visit settles on that one answer. Each change's
-outcome folds back into the visit's record of what it stored, so a refused write
-leaves the panel's choices on screen and never reaches that record. At close the
-visit hands History the row and its uses as it found them and as the writes left
-them; History's diff decides whether that is worth an Event. The write decides
-for itself whether it needs a statement at all, by a private predicate kept
-aligned with that diff, so it imports no part of History.
+the one write path: it reads the row and its uses once for the change decision,
+then stores the row, its uses, the `search_text` that `designSearchText`
+rebuilds from resolved names, and the moved `updatedAt` in one transaction. The
+write answers once — `stored` with one outcome per declared change, `refused`
+with the field it refused, or `design-missing` — and the visit settles on that
+one answer. Each change's outcome folds back into the visit's record of what it
+stored, so a refused write leaves the panel's choices on screen and never
+reaches that record. At close the visit hands History the row and its uses as it
+found them and as the writes left them; History asks `designChange` whether that
+is worth an Event. The write asks the same function whether it needs a statement
+at all, so it imports no part of History.
 
 ## Screens and pieces
 

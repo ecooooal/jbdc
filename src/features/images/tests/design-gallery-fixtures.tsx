@@ -15,12 +15,13 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import type { ImageKind } from "@/features/database";
 import { DatabaseProvider } from "@/features/database/react";
 import { createSyncSubscribe, createTempDatabase } from "@/features/database/testing";
-import { createDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { writeImages } from "@/features/images";
 import { DesignGallery, ImagePickerProvider, ImageStoreProvider } from "@/features/images/react";
 import { createTempImageStore } from "@/features/images/testing";
 import type { ImagePicker } from "../lib/image-picker";
 import type { ImageStore } from "../lib/image-store";
+import { writeImageNotes } from "../lib/note-records";
 import { listDesignImages } from "../lib/records";
 
 /** The sync subscribe the provider uses; a test notifies it after a write. */
@@ -52,7 +53,7 @@ export function setupDesignGalleryFixtures(): void {
 
 /** A Design the gallery shows. */
 export function galleryDesign(name: string) {
-  return createDesign(database, { name });
+  return createStoredDesign(database, { name });
 }
 
 /** One stored image, its file copied by the real store. */
@@ -77,11 +78,11 @@ export function sourceFile(name: string, bytes: string): string {
   return path;
 }
 
-/** One note on the Design's first image, as the write path stores it. */
+/** One note on the Design's first image, as the note write stores it. */
 export async function addNote(designId: string, text: string, now: number) {
   const [image] = listDesignImages(database, designId);
 
-  await writeImages(database, store, designId, { kind: "add-note", imageId: image.id, text }, now);
+  await writeImageNotes(database, designId, { kind: "add-note", imageId: image.id, text }, now);
 }
 
 /** The gallery inside the providers a rendered surface reads through. */

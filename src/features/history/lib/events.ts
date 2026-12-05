@@ -1,9 +1,7 @@
 import { desc, eq, sql } from "drizzle-orm";
 import type {
   Database,
-  DatabaseHandle,
   DesignEventKind,
-  DesignStatus,
   ImageKind,
   LiveReadDeclaration,
 } from "@/features/database";
@@ -14,27 +12,19 @@ import {
   designEvents,
   images,
 } from "@/features/database";
+import { appendDesignEvent } from "@/features/database/events";
 import { readTaxonomyNames, type TaxonomyNames } from "@/features/taxonomy";
 import {
-  DESIGN_EDITABLE_FIELDS,
+  designChange,
+  type DesignChange,
   type DesignEditableField,
+  type DesignFieldChange,
   type DesignFields,
   type MaterialUse,
   type MaterialUsesPair,
+  type StatusMove,
 } from "@/features/designs";
 import type { HistoryLine } from "./lines";
-
-/** What one field was before an edit and what it became. Null means empty. */
-export type DesignFieldChange = {
-  from: string | null;
-  to: string | null;
-};
-
-/** One Status move, recorded under the diff's `status` key. */
-export type StatusMove = {
-  from: DesignStatus;
-  to: DesignStatus;
-};
 
 /** One Material use a visit added, removed, or corrected, as History reads it back. */
 export type RecordedMaterialUse = Omit<MaterialUse, "designId" | "createdAt">;
@@ -137,24 +127,9 @@ type DesignEventRow = Omit<DesignEvent, "diff"> & {
 };
 
 /**
- * The diff for one visit: the fields whose values differ, each carrying
- * its old and new value, or null when the visit changed nothing. Pure, so
- * coalescing is tested without a screen or a database (ADR-0004).
+ * A stored use, without what History never stores. The comparison answers
+ * whole uses; the stored diff keeps only these fields.
  */
-export function diffDesignFields(before: DesignFields, after: DesignFields): DesignEditDiff | null {
-  const diff: DesignEditDiff = {};
-
-  for (const field of DESIGN_EDITABLE_FIELDS) {
-    const from = before[field];
-    const to = after[field];
-
-    if (from !== to) diff[field] = { from, to };
-  }
-
-  return Object.keys(diff).length === 0 ? null : diff;
-}
-
-/** A stored use, without what History never stores. */
 function materialUseChangeOf(materialUse: MaterialUse): RecordedMaterialUse {
   return {
     id: materialUse.id,
@@ -165,53 +140,19 @@ function materialUseChangeOf(materialUse: MaterialUse): RecordedMaterialUse {
   };
 }
 
-/**
- * What one visit did to a Design's Material uses: the uses it added, the uses
- * it removed, and the uses it corrected. A use is identified by its id, so a
- * correction is compared by Material, colour, and role rather than by name.
- * Null when the uses are unchanged. Pure, so the three kinds are tested without
- * a screen or a database (ADR-0004).
- */
-export function diffMaterialUses(
-  before: readonly MaterialUse[],
-  after: readonly MaterialUse[],
-): MaterialUsesDiff | null {
-  const beforeById = new Map(before.map((materialUse) => [materialUse.id, materialUse]));
-  const afterById = new Map(after.map((materialUse) => [materialUse.id, materialUse]));
-  const added: RecordedMaterialUse[] = [];
-  const removed: RecordedMaterialUse[] = [];
-  const changed: MaterialUseCorrection[] = [];
-
-  for (const [id, materialUse] of afterById) {
-    const previous = beforeById.get(id);
-
-    if (!previous) {
-      added.push(materialUseChangeOf(materialUse));
-      continue;
-    }
-
-    if (
-      previous.materialId !== materialUse.materialId ||
-      previous.colour !== materialUse.colour ||
-      previous.role !== materialUse.role
-    ) {
-      changed.push({
-        from: materialUseChangeOf(previous),
-        to: materialUseChangeOf(materialUse),
-      });
-    }
-  }
-
-  for (const [id, materialUse] of beforeById) {
-    if (!afterById.has(id)) removed.push(materialUseChangeOf(materialUse));
-  }
-
-  if (added.length + removed.length + changed.length === 0) return null;
-
+/** The uses a design change reported, as the stored `materials` key reads them. */
+function recordedMaterialChanges(
+  materials: NonNullable<DesignChange["materials"]>,
+): MaterialUsesDiff {
   return {
-    ...(added.length > 0 && { added }),
-    ...(removed.length > 0 && { removed }),
-    ...(changed.length > 0 && { changed }),
+    ...(materials.added && { added: materials.added.map(materialUseChangeOf) }),
+    ...(materials.removed && { removed: materials.removed.map(materialUseChangeOf) }),
+    ...(materials.changed && {
+      changed: materials.changed.map(({ from, to }) => ({
+        from: materialUseChangeOf(from),
+        to: materialUseChangeOf(to),
+      })),
+    }),
   };
 }
 
@@ -315,11 +256,14 @@ export function designHistoryRead(designId: string): LiveReadDeclaration<DesignH
   });
 }
 
+/** The pair a visit that does not track uses hands the comparison. */
+const EMPTY_USES: MaterialUsesPair = { before: [], after: [] };
+
 /**
- * Records one visit: diffs the fields before and after, diffs the
- * Material uses it was handed, then appends a single Event when anything
- * changed. A visit that changed nothing writes nothing and returns null.
- * Written once, never updated: a later visit appends another Event.
+ * Records one visit: asks the Design's one comparison what changed, then
+ * appends a single Event when anything did. A visit that changed nothing writes
+ * nothing and returns null. Written once, never updated: a later visit appends
+ * another Event.
  */
 export function recordEdit(
   database: Database,
@@ -327,14 +271,13 @@ export function recordEdit(
   visit: Visit,
   now: number = Date.now(),
 ): DesignEvent | null {
-  const diff: DesignEditDiff = diffDesignFields(visit.before, visit.after) ?? {};
-  const materials = visit.materialUses
-    ? diffMaterialUses(visit.materialUses.before, visit.materialUses.after)
-    : null;
+  const change = designChange(visit.before, visit.after, visit.materialUses ?? EMPTY_USES);
 
-  if (materials) diff.materials = materials;
+  if (!change) return null;
 
-  if (Object.keys(diff).length === 0) return null;
+  const diff: DesignEditDiff = { ...change.fields };
+
+  if (change.materials) diff.materials = recordedMaterialChanges(change.materials);
 
   const event: DesignEvent = {
     id: database.newId(),
@@ -346,10 +289,7 @@ export function recordEdit(
     createdAt: now,
   };
 
-  database.db
-    .insert(designEvents)
-    .values({ ...event, diff: JSON.stringify(diff) })
-    .run();
+  appendDesignEvent(database, event);
 
   return event;
 }
@@ -392,13 +332,14 @@ function recordedImageChanges(changes: ImageChangeRows): ImageChangeDiff {
  * reclassification — as a single `image_change` Event. The images module hands
  * the whole Image rows the action touched and the identity it took from the
  * Database port; History projects its own record of each, so a field it keeps
- * changes only here. This writer owns the row, the kind, and the diff encoding,
- * and nothing else appends an image Event. It writes through `db` so the images
- * module can pass its transaction's handle, keeping the Event beside the rows
- * it describes. An empty change writes nothing and returns null.
+ * changes only here. This writer owns the kind and the diff's projection, and
+ * nothing else appends an image Event; the database's append owns the row and
+ * its JSON encoding. It writes through the port so the images module can pass
+ * its transaction's port, keeping the Event beside the rows it describes. An
+ * empty change writes nothing and returns null.
  */
 export function recordImageChange(
-  db: DatabaseHandle,
+  database: Database,
   {
     id,
     designId,
@@ -418,9 +359,7 @@ export function recordImageChange(
     createdAt,
   };
 
-  db.insert(designEvents)
-    .values({ ...event, diff: JSON.stringify(event.diff) })
-    .run();
+  appendDesignEvent(database, event);
 
   return event;
 }
@@ -430,4 +369,13 @@ export function listDesignEvents(database: Database, designId: string): DesignEv
   return designEventsQuery(database, designId)
     .all()
     .map((row) => toDesignEvent(row));
+}
+
+/**
+ * Forgets one Design's part of the catalog: every Event History recorded for
+ * it. A caller runs it inside its own transaction; an id History holds no
+ * Events for is forgotten already, so it deletes nothing and never refuses.
+ */
+export function forgetDesign(database: Database, designId: string): void {
+  database.db.delete(designEvents).where(eq(designEvents.designId, designId)).run();
 }

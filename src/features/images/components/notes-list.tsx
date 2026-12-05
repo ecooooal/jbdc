@@ -1,5 +1,6 @@
 import { View } from "react-native";
 import { DeleteButton } from "@/shared/components/delete-button";
+import { EmptyLine } from "@/shared/components/empty-state";
 import { Text } from "@/shared/components/ui/text";
 import { cn } from "@/shared/lib/utils";
 import type { ImageNote } from "../lib/images";
@@ -9,10 +10,10 @@ import { formatNoteDate } from "../lib/note-date";
  * One image's notes as a read-only list: oldest first, each with its text and
  * created date. The shared delete control follows the two-step delete, so its
  * first press only arms the row — the trash becomes "Delete" — and the second
- * dispatches the removal. The rule lives in the gallery reducer; this list only
- * renders the armed id it is given. The notes sheet and the image detail share
- * it, and `overPhotography` gives the image detail's black surface white ink
- * and white hairlines instead of the paper palette.
+ * dispatches the removal. The rule lives in the surface's reducer; this list
+ * only renders the armed id it is given. The notes sheet and the image detail share
+ * it, and `overPhotography` gives the image detail's photography ground white
+ * ink and white hairlines instead of the paper palette.
  */
 export function NotesList({
   notes,
@@ -23,14 +24,14 @@ export function NotesList({
   notes: readonly ImageNote[];
   armedNoteId: string | null;
   onDeletePress: (noteId: string) => void;
-  /** True when the list sits on the image detail's black photography surface. */
+  /** True when the list sits on the image detail's photography ground. */
   overPhotography?: boolean;
 }) {
   if (notes.length === 0) {
     return (
-      <Text variant="muted" className={cn(overPhotography && "text-photography-ink/60")}>
+      <EmptyLine row={false} className={cn(overPhotography && "text-photography-ink/60")}>
         No notes on this image.
-      </Text>
+      </EmptyLine>
     );
   }
 
@@ -49,8 +50,8 @@ export function NotesList({
             )}
           >
             <Text
-              variant="muted"
-              className={cn("font-mono text-xs", overPhotography && "text-photography-ink/60")}
+              variant="monoSm"
+              className={cn("text-muted-foreground", overPhotography && "text-photography-ink/60")}
             >
               {formatNoteDate(note.createdAt)}
             </Text>

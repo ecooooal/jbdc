@@ -1,12 +1,16 @@
 import type { DesignEventKind } from "@/features/database";
-import { designFieldLabel, designStatusLabel, type DesignEditableField } from "@/features/designs";
+import {
+  designFieldLabel,
+  designStatusLabel,
+  type DesignEditableField,
+  type StatusMove,
+} from "@/features/designs";
 import { taxonomyLabel, type TaxonomyNames } from "@/features/taxonomy";
 import {
   materialUseLines,
   type DesignEditDiff,
   type DesignEvent,
   type RecordedImage,
-  type StatusMove,
 } from "./events";
 import type { HistoryLine } from "./lines";
 import {

@@ -19,7 +19,7 @@ colors:
   green-foreground: "#FFFFFF"
   destructive: "#B94B45"
   destructive-foreground: "#FFFFFF"
-  photography: "#000000"
+  photography: "#242424"
   photography-ink: "#FFFFFF"
   destructive-on-photography: "#E27770"
   overlay: "rgba(0, 0, 0, 0.60)"
@@ -53,7 +53,7 @@ typography:
     fontFamily: "Cormorant Garamond, Georgia, serif"
     fontSize: "24px"
     fontWeight: 600
-    lineHeight: 1.25
+    lineHeight: 1.17
     letterSpacing: "-0.025em"
   subtitle:
     fontFamily: "Cormorant Garamond, Georgia, serif"
@@ -75,27 +75,27 @@ typography:
     fontFamily: "DM Sans, -apple-system, Roboto, sans-serif"
     fontSize: "14px"
     fontWeight: 400
-    lineHeight: 1.4
+    lineHeight: 1.43
   label:
     fontFamily: "DM Sans, -apple-system, Roboto, sans-serif"
     fontSize: "14px"
     fontWeight: 500
-    lineHeight: 1.4
+    lineHeight: 1.43
   label-sm:
     fontFamily: "DM Sans, -apple-system, Roboto, sans-serif"
     fontSize: "12px"
     fontWeight: 500
-    lineHeight: 1.2
+    lineHeight: 1.33
   mono:
     fontFamily: "DM Mono, SFMono-Regular, monospace"
     fontSize: "14px"
     fontWeight: 400
-    lineHeight: 1.4
+    lineHeight: 1.43
   mono-sm:
     fontFamily: "DM Mono, SFMono-Regular, monospace"
     fontSize: "12px"
     fontWeight: 400
-    lineHeight: 1.2
+    lineHeight: 1.33
 rounded:
   sm: "6px"
   md: "8px"
@@ -188,6 +188,59 @@ components:
     typography: "{typography.label-sm}"
     rounded: "{rounded.full}"
     padding: "2px 8px"
+  choice-row:
+    textColor: "{colors.foreground}"
+    typography: "{typography.label}"
+    height: "44px"
+    padding: "12px 16px"
+  choice-row-selected:
+    backgroundColor: "{colors.selection}"
+    textColor: "{colors.selection-foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.xl}"
+    height: "44px"
+    padding: "12px 16px"
+  filter-status-concept:
+    backgroundColor: "{colors.surface-secondary}"
+    textColor: "{colors.foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.full}"
+    height: "44px"
+    padding: "0 12px"
+  filter-status-in-development:
+    backgroundColor: "{colors.green}"
+    textColor: "{colors.green-foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.full}"
+    height: "44px"
+    padding: "0 12px"
+  filter-status-approved:
+    backgroundColor: "{colors.wood}"
+    textColor: "{colors.wood-foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.full}"
+    height: "44px"
+    padding: "0 12px"
+  filter-status-produced:
+    backgroundColor: "{colors.selection}"
+    textColor: "{colors.selection-foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.full}"
+    height: "44px"
+    padding: "0 12px"
+  filter-status-rejected:
+    backgroundColor: "{colors.destructive}"
+    textColor: "{colors.destructive-foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.full}"
+    height: "44px"
+    padding: "0 12px"
+  list-group:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.xl}"
+  section-heading:
+    textColor: "{colors.foreground-secondary}"
+    typography: "{typography.label-sm}"
   section-index:
     textColor: "{colors.foreground}"
     typography: "{typography.body}"
@@ -253,9 +306,9 @@ components:
 
 JBDC is one designer's private catalog of her own clothing designs, and the interface reads as her bound studio notebook: warm paper surfaces, a wood-toned accent for the things that matter, serif titles like specimen labels. The photography is the artwork; the chrome is the furniture around it. The feel is warm, unhurried, precise — a working archive, not a showcase.
 
-The system is quiet archival. Depth comes from paper tonal steps and hairline borders, never from shadow play; press feedback is a tonal shift, not a bounce; motion is a short fade that honors the system Reduce Motion setting, with one small zoom-fade into a design's Detail. Color is spent on meaning only: Sanded Wood carries the marks that say chosen — the selected thumb, the Detail section rule, the radio and checkbox — and its deeper Deep Wood fills the labelled primary action, the chosen row, and the pill of finished work; Muslin Sage marks work in progress and focus; and Rejection Red marks what did not proceed. Everything else is paper and ink.
+The system is quiet archival. Depth comes from paper tonal steps and hairline borders, never from shadow play; press feedback is a tonal shift, not a bounce; motion is a short fade that honors the system Reduce Motion setting, with one small zoom-fade into a design's Detail. Color is spent on meaning only: Sanded Wood carries the marks that say chosen — the selected thumb, the Detail section rule, the radio and checkbox — and the filter's Approved pill is the one label it fills, under ink; its deeper Deep Wood fills the labelled primary action, the chosen row, and the pill of finished work; Muslin Sage marks work in progress and focus; and Rejection Red marks what did not proceed. Everything else is paper and ink.
 
-Photography has its own surfaces: the design pager's 3:4 black plate, the full-screen black image detail, and Kraft mounts where a cover is missing. The pager fits the whole image inside its stage. The paper world never floats over a photograph; the only thing allowed to blur is the single view's details panel, and it blurs only the cover beneath it. Chrome over a photograph is a translucent-black pill with white ink.
+Photography has its own surfaces: the design pager's 3:4 near-black plate, the full-screen near-black image detail, and Kraft mounts where a cover is missing. The pager fits the whole image inside its stage. The paper world never floats over a photograph; the only thing allowed to blur is the single view's details panel, and it blurs only the cover beneath it. Chrome over a photograph is a translucent-black pill with white ink.
 
 The palette is live in `src/global.css`; Cormorant Garamond 600, DM Sans 400/500/700, and DM Mono 400 are bundled at the root. `docs/design-token.md` records the core paper and accent values.
 
@@ -264,17 +317,20 @@ The palette is live in `src/global.css`; Cormorant Garamond 600, DM Sans 400/500
 - Paper tonal hierarchy — Warm Paper page, Unbleached Paper cards, Kraft Layer mounts — instead of shadows; the Design detail alone inverts the mat, Unbleached Paper underfoot and Warm Paper for its cards
 - Cormorant Garamond titles over DM Sans body; DM Mono for dates, ids, measurements, constants
 - Two accents with fixed meanings: Sanded Wood for the marks that carry selection, its deeper Deep Wood for selected fills, the finished-work pill, and labelled primary actions; Muslin Sage for in-development and focus; red is rejection and destruction only
+- The atelier's term marks — scissors for Category, layers for Collection, a spool for Material, a ruler for Specification, a drafting compass for Creative direction — sit in Faded Thread beside the name they belong to, never instead of it
 - Hairline Thread Line borders everywhere; dashed frames are the signature for empty attach points and missing covers
+- One bounded list and one index line make every section read alike: a Thread Line box with its rows divided by hairlines, and a muted label that runs a rule to the edge with an optional mono count
+- The Library's filter turns its five Statuses into icon-led colored pills — the four that move a Design on in a 2×2, Rejected on its own line under a leader rule
 - Photography leads on fixed stages: a 3:4 inset journey pager that fits the whole image, 4:5 Library covers, 3:4 journey thumbs
-- Fades ≤ 200ms, honoring Reduce Motion; nothing bounces or loops
+- Presses answer in 120ms, state changes in 150ms, and every arrival and exit stays under 200ms, honoring Reduce Motion; nothing bounces or loops
 
 ## Colors
 
-A warm, low-saturation paper palette whose only saturated voices are two accents with fixed meanings, plus a black photography surface with its own white-ink chrome.
+A warm, low-saturation paper palette whose only saturated voices are two accents with fixed meanings, plus a near-black photography ground with its own white-ink chrome.
 
 ### Primary
 
-- **Sanded Wood** (`wood`, #B38A64 light / #D1B18A dark): the single primary accent. Marks rather than labels: the selected thumb's mark, the Detail section rule, the radio and checkbox marks, and every selection mark that is not a fill. It never carries a label — text goes on Deep Wood. Rare by design — well under 10% of any screen.
+- **Sanded Wood** (`wood`, #B38A64 light / #D1B18A dark): the single primary accent. Marks rather than labels: the selected thumb's mark, the Detail section rule, the radio and checkbox marks, and every selection mark that is not a fill. The filter's Approved pill is its one filled label — the 14px label and the pill's ink sit on the mid-tone at a readable contrast, and the choice is deliberate because the five Statuses must stay distinguishable at a glance. Every other labelled fill is Deep Wood. Rare by design — well under 10% of any screen.
 - **Deep Wood** (`selection`, #8A6642 both schemes): Sanded Wood one shade deeper, the fill under selected text in light and dark alike: the selected stage tab, Edit's selected section tab, the Approved and Produced status badge, the chosen row in a choice or status sheet, the Library's FAB, and every labelled primary action. It exists because a mid-tone wood cannot carry either its own ink or a light ink at 12px, which is what a button's or a badge's label is; the deeper fill takes Unbleached Paper text at 4.8:1. It is not a second accent, and it never appears as a half-tone or a gradient.
 
 ### Secondary
@@ -294,9 +350,9 @@ A warm, low-saturation paper palette whose only saturated voices are two accents
 - **Ink Thread** (`foreground`, #292724 / #F0EEE9): primary text — the ink of the ledger.
 - **Faded Thread** (`foreground-secondary`, #6E6A63 / #B5B0A7): secondary text — labels, meta lines, counts, quiet descriptions, placeholders.
 - **Thread Line** (`border`, #E8E5DF / #444444): hairline borders, row dividers, and input strokes.
-- **Photography Black** (`photography`, #000000): the full-screen image detail and the ground of the pager plate. It exists only on the photography surface.
-- **Photography Ink** (`photography-ink`, #FFFFFF): white text and glyphs on the black surface.
-- **Photography Red** (`destructive-on-photography`, #E27770): Rejection Red on Photography Black. The black ground takes the lifted red — the light scheme's #B94B45 reaches only 4.2:1 there, under the readable floor — so armed deletes, failed removals, and other destruction on the black surface stay legible in both schemes.
+- **Photography Ground** (`photography`, #242424): the near-black ground under the full-screen image detail and the pager plate. It exists only on the photography surface.
+- **Photography Ink** (`photography-ink`, #FFFFFF): white text and glyphs on the photography ground.
+- **Photography Red** (`destructive-on-photography`, #E27770): Rejection Red on Photography Ground. The near-black ground takes the lifted red — the light scheme's #B94B45 reaches only 3.1:1 there, under the readable floor — so armed deletes, failed removals, and other destruction on the photography ground stay legible in both schemes.
 - **Photography Overlay** (`overlay`, rgba(0, 0, 0, 0.60)): the translucent pill behind stage, position, note, and notes-count chrome over an image, and the scrim behind a floating sheet.
 - **Overlay Ink** (`overlay-foreground`, #FFFFFF): text and glyphs on a photography overlay pill.
 
@@ -321,7 +377,7 @@ The code's shadcn-style slot names resolve to this palette:
 | `destructive` | Rejection Red |
 | `destructive-foreground` | White (light) / ink (dark) on Rejection Red |
 | `border`, `input` | Thread Line |
-| `photography` | Photography Black |
+| `photography` | Photography Ground |
 | `photography-ink` | Photography Ink |
 | `destructive-on-photography` | Photography Red |
 | `overlay` | Photography Overlay |
@@ -329,7 +385,7 @@ The code's shadcn-style slot names resolve to this palette:
 
 ### Named Rules
 
-**The Ink-and-Paper Rule.** Color is state, not decoration. Wood = the marks that carry selection and the finished-work status, plus the primary action; Sage = in-progress, active, and focus; Red = rejection and destruction. No third accent hue ever enters the system; everything else is paper and ink.
+**The Ink-and-Paper Rule.** Color is state, not decoration. Sanded Wood = the marks that carry selection, and the filter's Approved pill; Deep Wood = every other labelled fill — the primary action, the chosen row, the finished-work pill; Sage = in-progress, active, and focus; Red = rejection and destruction. Wood answers what the Owner chose and Sage answers what the work is doing, which is why a Detail can carry both at once and why the two are never swapped. No third accent hue ever enters the system; everything else is paper and ink.
 
 **The Overlay Exception.** Over photography, persistent chrome is a translucent-black pill (`rgba(0,0,0,0.6)`) with white text; muted text runs at 60% white, hairlines at 15%, fills at 10%, and unselected strokes at 40%. A menu or sheet the Owner deliberately opens may be paper; chrome that merely sits on the image may not. The same overlay tone is the scrim behind a sheet, and a dialog dims the page on 50% black; those scrims are the only black over paper.
 
@@ -346,15 +402,17 @@ The code's shadcn-style slot names resolve to this palette:
 ### Hierarchy
 
 - **Display** (Cormorant, 600, 30px, 1.25, −0.025em): the Design's name on the single-view empty plate — the page's content when there is no cover.
-- **Title** (Cormorant, 600, 24px, 1.25, −0.025em): the History and New design screen titles, a Design's name on Detail and in the single view's panel, and a Library tile's name, which tightens to 28px leading to sit closer to its Status pill.
+- **Title** (Cormorant, 600, 24px, 28px leading, −0.025em): the History and New design screen titles, a Design's name on Detail and in the single view's panel, and a Library tile's name, which keeps the tight 28px lead to sit closer to its Status pill.
 - **Subtitle** (Cormorant, 600, 20px, 1.25, −0.025em): the Detail and Edit headers, empty-state headings, and other second-order titles.
 - **Title-small** (Cormorant, 600, 18px, 1.25): sheet and dialog titles.
 - **Body** (DM Sans, 400, 16px, 1.5): descriptions, recorded values, notes, prose.
-- **Body-small** (DM Sans, 400, 14px, 1.4): meta lines, secondary copy, muted values.
-- **Label** (DM Sans, 500, 14px, 1.4): field labels, button text, stage names, materials.
-- **Label-small** (DM Sans, 500, 12px, 1.2): badges, counts, stage tabs, micro-labels.
-- **Mono** (DM Mono, 400, 14px, 1.4): dates, ids, measurements, constants — anything read as data rather than prose.
-- **Mono-small** (DM Mono, 400, 12px, 1.2): note dates and other micro-data.
+- **Body-small** (DM Sans, 400, 14px, 20px leading): meta lines, secondary copy, muted values.
+- **Label** (DM Sans, 500, 14px, 20px leading): field labels, button text, stage names, materials.
+- **Label-small** (DM Sans, 500, 12px, 16px leading): badges, counts, stage tabs, micro-labels.
+- **Mono** (DM Mono, 400, 14px, 20px leading): dates, ids, measurements, constants — anything read as data rather than prose.
+- **Mono-small** (DM Mono, 400, 12px, 16px leading): note dates and other micro-data.
+
+The roles are code, not convention: `display`, `title`, `subtitle`, `titleSm`, `body`, `bodySm`, `label`, `labelSm`, `mono`, and `monoSm` are the `Text` variants, and the four serif roles set their own heading role for assistive technology.
 
 ### Named Rules
 
@@ -362,13 +420,21 @@ The code's shadcn-style slot names resolve to this palette:
 
 ## Layout
 
-Portrait, phone-first, native stack navigation with OS headers hidden — every screen owns its header. The Library opens on its control band and no screen title: one outlined View button names the current view at the leading edge, with the paired Search and Filter actions and the settings gear on the same row; the gear opens the Density and Dark mode switches. The View button opens the menu that carries both arrangement choices — Group by and the Rejected designs view. Detail names the Design's Collection over its Category, with the actions menu opposite; Edit and History carry a ghost back chevron and their names in the serif voice. Content lives inside safe-area insets on every screen, with a 24px side margin, 24px section rhythm, 16px list rhythm, and 48px of breathing room at the end of every scroll.
+Portrait, phone-first, native stack navigation with OS headers hidden — every screen owns its header. The Library opens on its control band and no screen title: one outlined Group button names the current grouping at the leading edge — a small muted "Group" label above `Design` or `Collection` — with the enabled Search and Filter actions and the settings gear on the same row; the gear opens the Density and Dark mode switches. The Group button opens the menu that carries the Group by radio. Detail names the Design's Collection over its Category, with the actions menu opposite; Edit and History carry a ghost back chevron and their names in the serif voice. Content lives inside safe-area insets on every screen, with a 24px side margin, 24px section rhythm, 16px list rhythm, and 48px of breathing room at the end of every scroll.
 
 The Library grid is density-driven, not breakpoint-driven: the Owner chooses the Library's density from the settings menu (persisted) — the single view at 1, or two designs per row — and the card width derives from the current viewport, so rotation reflows card width without ever breaking the column count. There are no Library breakpoints; density is a user decision, not a width decision. Four-up is not offered: a tile that narrow cannot hold the Design's name and Status pill at the type floor.
 
-Grouping is the Owner's second arrangement decision, made inside the View menu: the Library shows one flat stream, or sections under their Collection labels with a 12px gap between tiles and a 24px gap between sections. The same menu holds the Rejected designs view, which swaps the body for rejected Designs and their latest reasons; the control bands stay put, so the switch never moves the page. The single view walks the same ordered list, holding the top-right corner with its position pill while the panel holds the bottom. The floating action button keeps its corner at every density and is absent on the rejected view; the single view's panel leaves that corner clear, and the grid reserves 68px (56px button + 12px gap) below its last row.
+Grouping is the Owner's second arrangement decision, made inside the Group menu: the Library shows one flat stream, or sections under their Collection labels with a 12px gap between tiles and a 24px gap between sections. The single view walks the same ordered list, holding the top-right corner with its position pill while the panel holds the bottom. The floating action button keeps its corner at every density and on every filtered result; the single view's panel leaves that corner clear, and the grid reserves 68px (56px button + 12px gap) below its last row.
 
-Forms are plain Warm Paper: each field sits under its own label in the muted voice and is stroked with Thread Line, with no card wrapper to fill. Where records share a list, one hairline box groups them — Edit's section rows, the Material uses table, and History's entry cards — and a missing value reads `Not set` rather than vanishing. The Design detail alone stands on Unbleached Paper and puts its stage cards back on Warm Paper. The create form and Edit open as full screens, and each form ends in 48px of breathing room above the keyboard. The create form reads Category and collection as that same outlined block and opens the same taxonomy sheet from it, so a list reads identically whether a Design is being created or edited. It closes on a ghost Cancel and a primary Create design at the foot of the form, the primary disabled until the name is present.
+Forms are plain Warm Paper: each field sits under its own label in the muted voice and is stroked with Thread Line, with no card wrapper to fill. Where records share a list, one bounded box groups them — Edit's section rows, the Material uses table, the Taxonomy screen's two lists, the filters, and History's entry cards — and a missing value reads `Not set` rather than vanishing. The Taxonomy screen heads each of its two lists with that term's mark beside the serif name, so Category and Collection are told apart before a row is read; each row keeps its label, its mono count, and its trailing trash. The Design detail alone stands on Unbleached Paper and puts its stage cards back on Warm Paper. The create form and Edit open as full screens, and each form ends in 48px of breathing room above the keyboard. The create form reads Category and collection as that same outlined block and opens the same taxonomy sheet from it, so a list reads identically whether a Design is being created or edited. It closes on a ghost Cancel and a primary Create design at the foot of the form; the primary stays enabled, and a refused name shows the write's sentence above the form while the form stays open.
+
+Every section names itself the same way: a muted label in Label-small, a Thread Line rule running to the edge, and — when the section can be counted — a mono count at the far end. The Library's Collection headers, the filter's facets, and Detail's Materials block share this one index line, so a section looks like a section wherever it appears. The line is not a card header; it sits directly on the page or above its bounded list, with one small step (8–12px) between the line and what it names.
+
+The filter sheet is the one surface that gives its lists their own heights: its title and its Done row are pinned, and between them the two facet boxes take the room their rows need, sharing what is left rather than drawing a framed void. On a short, wide window the five Statuses sit in a leading column beside the two lists; on a normal portrait phone they stack above them. A long facet scrolls inside its own box, and a count on its index line says how much sits below the edge.
+
+### Named Rules
+
+**The Index Line Rule.** Every section names itself the same way: a muted label, a Thread Line rule to the edge, and a mono count when the section can be counted. The Library's Collection headers, the filter's facets, and Detail's Materials block are one component, not three habits.
 
 ## Elevation & Depth
 
@@ -387,30 +453,41 @@ Quiet archival: depth is read from tone, not shadow. The three paper steps (Warm
 
 ## Shapes
 
-Soft specimen-jar geometry: corners ascend with size — 6px on small details, 8px on buttons and inputs, 10px on compact thumbs, tabs, and segmented controls, 14px on cards, sections, dialogs, and menus, 16px on all four corners of a floating paper sheet. Status is always a full pill (9999px). The dashed frame is the system's plate signature: an empty stage, an add-image card, a missing cover, the pager with no image, and every bottom sheet's inset frame draw it — a plate that holds nothing is a hole drawn as a hole, never decorated over. The frames that state an absence — a missing cover, an empty pager, a sheet's plate, a loading gallery — use Faded Thread (4.5:1 on Kraft) rather than the Thread Line hairline so the state is readable; the add card and a missing thumb, which invite a press rather than report a state, use the quieter Thread Line.
+Soft specimen-jar geometry: corners ascend with size — 6px on small details, 8px on buttons and inputs, 10px on compact thumbs, tabs, and segmented controls, 14px on cards, sections, dialogs, menus, and bounded lists, 16px on all four corners of a floating paper sheet. Status is always a full pill (9999px). A bounded list is one Thread Line box, square outside and rounded inside, with its rows divided by a top hairline — the first row carries none — so a row's wash and its chosen fill take the box's corners instead of painting past the plate. The dashed frame is the system's plate signature: an empty stage, an add-image card, a missing cover, the pager with no image, and every bottom sheet's inset frame draw it — a plate that holds nothing is a hole drawn as a hole, never decorated over. The frames that state an absence — a missing cover, an empty pager, a sheet's plate, a loading gallery — use Faded Thread (4.5:1 on Kraft) rather than the Thread Line hairline so the state is readable; the add card and a missing thumb, which invite a press rather than report a state, use the quieter Thread Line.
 
-Photography keeps a fixed stage: 4:5 for Library covers on tiles, 3:4 for the inset pager plate and for journey thumbs, and the image detail fits the whole image inside a bounded stage. On the pager the stage is fixed and the image is fitted whole inside it — a 3:4 image fills the plate, while a taller or wider reference keeps every edge on photography black. The layout never stretches to the image.
+Photography keeps a fixed stage: 4:5 for Library covers on tiles, 3:4 for the inset pager plate and for journey thumbs, and the image detail fits the whole image inside a bounded stage. On the pager the stage is fixed and the image is fitted whole inside it — a 3:4 image fills the plate, while a taller or wider reference keeps every edge on the photography ground. The layout never stretches to the image.
 
 ### Named Rules
 
 **The Pill Rule.** Pills are for state and selection — badges, counters, toggles. Rectangles are for containers and controls. A pill never carries a sentence; a rectangle never carries a status.
 
+**The Bounded List Rule.** A list of records or choices is one Thread Line box, square outside and rounded inside. Its rows divide with a top hairline and the first row carries none, so a list can start and end flush with the plate while any row's press wash or chosen fill still stops at the box's corner. A list that isn't bounded by that box isn't a list; it is prose.
+
 ## Motion & Micro-interaction
 
-Motion is quiet and decelerating: overlays fade in over 200ms and out over 150ms (Reanimated, honoring the system Reduce Motion setting); the stage row opens and closes on the shared 200ms linear layout transition; a sheet settles in 200ms; the stage tabs' Deep Wood fill travels to its tab in 180ms on a strong ease-out; press feedback is an instant tonal shift (a button darkens to 90%) or, on a Library card, a 0.98 dip with a 5% ink wash held for 120ms before the route opens — the delete control alone adds a 0.97 dip in 120ms to its tonal wash, so destruction answers in the hand. Edit's editable rows take the Kraft press wash alone on the system press state: a tonal shift on press-in, released on press-out, with no dip, no scale, and no held timer. The journey counter's stage word cross-fades with a 6px downward settle when the pager crosses into another stage. The delete control's first press replaces the trash with the confirm word in a 160ms cross-fade, the button's own width settling around it inside the quiet budget; reduced motion resolves the swap on the spot and keeps the tonal wash. Switching a section cross-fades the incoming section in 200ms and settles the switcher's mark in 150ms — Detail's wood rule, Edit's Deep Wood fill — so the change reads twice over without a slide. Nothing bounces, nothing loops, nothing moves for decoration. Every route keeps the platform's default screen transition; the Library's Detail arrival is the one override: the screen fades while its content settles from a 0.96 zoom, in 200ms, on that route only.
+Motion is quiet and decelerating, and it runs on four beats. The press beat is 120ms: a button darkens to 90% on the system press state, and every control that dips (0.98) does so while its wash arrives. The state beat is 150ms: a chosen fill, check, and ink crossing turn together, and a control that mounts already chosen does not play its fill at all. The selection beat is 180ms: the journey rail's Deep Wood fill travels to its tab on one strong ease-out. The quiet beat is 200ms and caps every arrival and exit; an exit releases in 90ms so the outgoing content leaves before the incoming content settles.
+
+Overlays fade in over 200ms and out over 150ms; the stage row opens and closes on the shared 200ms linear layout transition; a sheet settles in 200ms; and switching a section cross-fades the incoming section in 200ms while the switcher's mark settles in 150ms — Detail's wood rule, Edit's Deep Wood fill. The journey counter's stage word cross-fades with a 6px downward settle when the pager crosses into another stage.
+
+The Library's tile is the one control that holds its press: a 0.98 dip with a Kraft wash at half strength, held 120ms before the Detail route opens. The single view over a photograph swaps that wash for a 5% ink veil, because Kraft would blot the image; its coverless plate takes the Kraft wash like any paper control. Edit's editable rows take the tonal wash alone — no dip, no scale, no held timer — because a full-width row that scaled would read as the screen squishing. A sheet's choice rows add the 0.98 dip to their wash, and the card closes on press-out. The delete control adds the same 0.98 dip to its tonal wash, and its first press replaces the trash with the confirm word in a 160ms cross-fade while the button's width settles around it.
+
+The world has one ease-out, `cubic-bezier(0.23, 1, 0.32, 1)` — the strong end of the curve, so a control answers at the press rather than easing in after it. Nothing bounces, nothing loops, nothing moves for decoration. Every route keeps the platform's default screen transition; the Library's Detail arrival is the one override: the screen fades while its content settles from a 0.96 zoom, in 200ms, on that route only. Reduced motion keeps every tonal and opacity change, drops the dips and the travel, and resolves the rest on the spot.
 
 ### Named Rules
 
 **The Quiet Turn Rule.** Motion never announces — it only arrives and leaves, in 200ms or less. Every animation honors the system Reduce Motion setting with a crossfade or an instant cut.
 
+**The Press Beat Rule.** Every press answers on press-in, inside 120ms: a 0.98 dip with a Kraft wash. A full-width row takes the wash alone, and over photography the wash is a 5% ink veil. Reduced motion keeps the wash and drops the dip.
+
 ## Voice & Content Strategy
 
 - **Tone of voice:** Frank, first-person, precise — the Owner's own voice, as recorded in PRODUCT.md. No exclamation marks, no marketing warmth, no filler.
-- **Capitalization:** Sentence case everywhere — titles, buttons, labels — except the Status vocabulary, whose Title Case labels (Concept, In Development, Approved, Produced, Rejected, Archived) are fixed by `GLOSSARY.md`.
+- **Capitalization:** Sentence case everywhere — titles, buttons, labels — except the Status vocabulary, whose Title Case labels (Concept, In Development, Approved, Produced, Rejected) are fixed by `GLOSSARY.md`.
 - **Terminology:** `GLOSSARY.md` is canonical and binding (Design, Specification, Creative Direction, History, Status, Material use, Library, Owner, Image note). A term not in it is not a term; its avoid-lists apply (never "photo" for an Image, never "user" for the Owner).
 - **Button and action labels:** Verb phrases naming the outcome — "Create a design", "Add images to Prototype", "Save note". Never "OK", "Submit", or "Done" alone.
-- **Empty, loading, and error states:** One quiet line plus one action — "The library is empty" / "Designs you add will appear here."; the rejected view answers with "Nothing has been rejected" / "Designs you reject will appear here." and "View the library", and carries no Add action; a missing value reads "Not set"; History with no entries reads "Nothing has changed yet." Errors are plain and name what failed, in Rejection Red: "The images could not be added." / "The image could not be removed."
-- **Destruction:** Notes and Material uses delete in two steps: the first press replaces the trash with the confirm word — "Delete" or "Remove" — as a Rejection Red button, and the second press deletes. An image asks its one question — "Remove this image and its notes?" — with Keep and Remove. A Status move that ends a Design is one red "Reject design" action, not the two-step row.
+- **Empty, loading, and error states:** One quiet line plus one action. An empty catalog reads "The library is empty" / "Designs you add will appear here." with "Create a design". A filter that matches nothing reads "No designs match" / "Try a different search or filter." with the one action that clears what is active — "Clear search" when only the query is set, "Clear filters" when only facets are, and "Clear filters and search" when both are. The default filter over a catalog of only rejected Designs reads "No active designs" / "Rejected designs are hidden." with "Show all statuses", which selects all five. The empty Trash reads "Trash is empty" / "Designs you remove will appear here." with "View the library". A facet with nothing to offer reads one quiet line — "No collections yet." / "No materials yet." — and an empty list row reads "No materials added" or "No notes on this image." A missing value reads "Not set"; History with no entries reads "Nothing has changed yet."
+- **Attach results:** One line under the stage tabs, in the muted voice, never a toast. "That image is already on this design." or "{n} of those images are already on this design." counts a skipped duplicate; "Camera access is off. Allow it in Settings." says the permission was refused; "The images could not be added." says the write failed. A skipped duplicate is a count, not a failure. The one error that stays on screen is the image detail's "The image could not be removed.", in Photography Red beside Remove.
+- **Destruction:** Notes and Material uses delete in two steps: the first press replaces the trash with the confirm word — "Delete" or "Remove" — as a Rejection Red button, and the second press deletes. An image asks its one question — "Remove this image and its notes?" — with Keep and Remove. A taxonomy delete and a permanent Trash delete share one confirm sheet: the title in the serif voice — "Delete category?", "Delete permanently?" — the sentence that says what the action destroys, a ghost Keep, and one red confirm named after its object. A Status move that ends a Design is one red "Reject design" action, not the two-step row.
 - **Decisions:** the dated detail block reads `Latest decision · Nov 28, 2026`, then `Rejected · {reason}` (or `Rejected · no reason recorded`) and `Potential improvements: …`. Its action is "Add a decision"; the sheet saves with "Save decision", disabled while both fields are empty.
 - **Numbers, dates, and units:** Short dates via the system formatter ("Nov 23, 2026"); History entries add hour and minute; note dates use the mono face. Saves are never announced — no toasts, no banners; History is a screen the Owner opens.
 
@@ -422,7 +499,7 @@ The library is uniwind + rn-primitives with shadcn-style slot names; every color
 
 - **Character:** Calm, workmanlike, never loud.
 - **Shape:** Rounded rectangle (8px), 40px tall, 8px internal gap, icon 20px; the small size is 36px tall and the large size 44px.
-- **Primary:** Deep Wood fill with Unbleached Paper text, 16px horizontal padding. Sanded Wood stays for the marks — the selected thumb, the section rule, the radio and checkbox — because a 14px label on its mid-tone sits at the edge of legibility.
+- **Primary:** Deep Wood fill with Unbleached Paper text, 16px horizontal padding. Sanded Wood stays for the marks — the selected thumb, the section rule, the radio and checkbox — because a 14px *light* label on its mid-tone sits at the edge of legibility; the filter's Approved pill is the one filled label it carries, and it uses ink rather than cream.
 - **Press:** Instant tonal shift — primary darkens to 90%. Disabled is 50% opacity.
 - **Outline / Ghost / Icon:** Thread Line border on Warm Paper; ghost and icon variants are transparent until pressed, when they take the Kraft tint. Icon buttons are 40×40. Destructive is Rejection Red with white in light and ink in dark.
 - **Delete:** the one destructive control: a 16px trash glyph in a 40×40 ghost icon button, Faded Thread at rest. On the first press the glyph is replaced by the confirm word — "Delete" or "Remove" — in a Rejection Red destructive button, and that same button deletes on the second press. No delete fires on the first press, and no separate cue pretends to be the button.
@@ -430,26 +507,37 @@ The library is uniwind + rn-primitives with shadcn-style slot names; every color
 ### Status badges
 
 - **Character:** The system's state vocabulary, worn as a pill.
-- **Shape:** Full pill, 2px 8px padding, Label-small type. Concept and Archived wear the 1px Thread Line hairline; the filled variants carry no visible border.
-- **Variants:** Approved and Produced (Deep Wood + Unbleached Paper ink), In Development (Muslin Sage + white in light, ink in dark), Rejected (Rejection Red + white in light, ink in dark), Concept and Archived (no fill of their own + Ink Thread + Thread Line hairline, so they read on whatever paper holds them).
+- **Shape:** Full pill, 2px 8px padding, Label-small type. Concept wears the 1px Thread Line hairline; the filled variants carry no visible border.
+- **Variants:** Approved and Produced (Deep Wood + Unbleached Paper ink), In Development (Muslin Sage + white in light, ink in dark), Rejected (Rejection Red + white in light, ink in dark), Concept (no fill of its own + Ink Thread + Thread Line hairline, so it reads on whatever paper holds it).
+- **Not the filter pills:** The badge states where a Design is and keeps both finished Statuses on Deep Wood. The filter's Status control is a different component: it offers all five as selection pills and gives each its own color, with Approved on Sanded Wood, so the facets read at a glance. Do not collapse the two.
 
 ### Tabs & toggles
 
-- **Library controls:** One outlined View button names the view the screen is on — a small muted "View" label above the current value — and opens the menu that holds both arrangement choices: Group by, a radio between the flat Design stream and Collection sections, and View, the Rejected designs checkbox, whose unchecked row draws its empty box before the first check. A 48×48 outlined gear after the paired Search and Filter opens the settings menu: Density, a switch drawn as one rectangle and two columns in one outlined shell, then Dark mode, the same shell with a sun and a moon. The side showing the current state takes the Kraft fill, each row is a 48dp target with its switch trailing, and toggling either keeps the menu open. Search and Filter share one outlined shell at 50% opacity and carry a "Coming soon" hint for a screen reader until their screens exist.
-- **Section tabs:** Detail sets them as a two-column index across the sheet: the open label in Ink Thread over a 2px Sanded Wood selection rule, the other in Faded Thread over the shared Thread Line hairline. Each half is the tab's whole target, and a press takes the Kraft tint. Edit sets the same two sections on one Kraft trough with the open segment filled solid Deep Wood under Unbleached Paper ink; a press fades that fill in rather than tinting the segment. Both mark the switch by fading their wood rule or their fill in 150ms, and both switch one record in place. At an accessibility text scale of 1.5 or more the halves can no longer hold their labels, so both switchers stack one section per row; no label ever breaks inside a word.
+- **Library controls:** One outlined Group button leads the band: a small muted "Group" label above the current value, `Design` or `Collection`, opening the menu that holds the Group by radio between the flat Design stream and Collection sections. A 48×48 outlined gear after the paired Search and Filter opens the settings menu: Density, a switch drawn as one rectangle and two columns in one outlined shell, then Dark mode, the same shell with a sun and a moon. The side showing the current state takes the Kraft fill, each row is a 48dp target with its switch trailing, and toggling either keeps the menu open. Search and Filter share one outlined shell, each a 48×48 ghost action that opens its sheet; both act at once, with no disabled styling and no "Coming soon" hint.
+- **Section tabs:** Detail sets them as a two-column index across the sheet: the open label in Ink Thread over a 2px Sanded Wood selection rule, the other in Faded Thread over the shared Thread Line hairline. Each half is the tab's whole target, and a press takes the Kraft tint. Each tab leads with its term mark above the label — a ruler for Specification, a drafting compass for Creative direction, in Faded Thread that takes the selected ink. Edit sets the same two sections on one Kraft trough with the open segment filled solid Deep Wood under Unbleached Paper ink; a press fades that fill in rather than tinting the segment, and the same mark sits above the label at the small optical size, crossing to Unbleached Paper ink once the fill arrives. Both mark the switch by fading their wood rule or their fill in 150ms, and both switch one record in place. At an accessibility text scale of 1.5 or more the halves can no longer hold their labels, so both switchers stack one section per row; no label ever breaks inside a word.
+
+### Term marks
+
+The atelier's own tools name the nouns the Owner manages: scissors for Category, stacked layers for Collection, a thread spool for Material, a ruler for Specification, a drafting compass for Creative direction. A mark is 16px, or the 14px small where it must sit inside a compact control — a field's label, Edit's filled segment, a settings row. It is Faded Thread at rest. It always sits beside the name it belongs to — above a section tab, before a form label, before a filter facet's index line, beside a taxonomy heading, before a menu row's label — never alone, never as the only cue, and it carries no accessible text and no press of its own. On a selected surface it takes that surface's ink: Ink Thread on Detail's open section, Unbleached Paper on Edit's filled segment. The two taxonomy marks are the one place a pair rides together, on the settings menu's Categories and collections door, because that route manages both lists. No term mark repeats a Status's glyph.
+
+**The Term-Mark Rule.** A mark names a noun, and the noun is always spelled out beside it. Scissors, layers, spool, ruler, and compass belong to Category, Collection, Material, Specification, and Creative direction — never to a Status, an action, or decoration.
 
 ### Cards
 
 - **Character:** Paper mounts for photography and records.
 - **Corner style:** 14px (10px for thumbs, tabs, and the pager plate).
 - **Background:** Unbleached Paper with a Thread Line hairline and the whisper shadow.
-- **Structure:** Cover-first tiles — a 4:5 image block on top, then the Design's name in the title face and the Status pill at the bottom; the grid leaves taxonomy to the single view.
-- **Rejected tile:** the same cover-first tile, but the latest Decision's reason sits where the Status pill would, in the muted voice and clipped to two lines; the single view carries it whole. Every tile in that view is Rejected, so no Status pill is needed.
-- **Press:** Whole card is the button; pressed cards dip to 0.98 and take a 5% ink wash, held 120ms before Detail opens.
+- **Structure:** Cover-first tiles — a 4:5 image block on top, then the Design's name in the title face and the Status pill at the bottom; the grid leaves taxonomy to the single view. A rejected Design wears the same tile with its Rejected Status pill; the reason lives only on Detail's decision block.
+- **Press:** Whole card is the button; pressed cards dip to 0.98 and take a Kraft wash at half strength, held 120ms before Detail opens. The single view swaps the Kraft for a 5% ink veil over photography.
+
+### Choice rows
+
+The one row a bounded list is built from — a picker's option, the Status sheet's Statuses, the filter's Collections and Materials, and the Taxonomy screen's entries. It is 44dp tall, 16px gutter, 12px between the label and its mark, with the box's top hairline above every row but the first and the box's rounded corners on the first and last. Chosen, it takes the Deep Wood fill under Unbleached Paper ink in 150ms; a single choice changes only its ink and weight, while a multiple choice adds the trailing check and marks itself as a checkbox. A disclosure row carries a chevron instead and takes the Kraft tint while it is open. The row dips to 0.98 under its press wash — Kraft when unchosen, a 10% ink veil when chosen — and keeps its role: a single choice is a button with a selected state, a multiple choice a checkbox with a checked state. The row that names an absence — a picker's clear line — reads in Faded Thread until it is chosen.
 
 ### Inputs / Fields
 
 - **Style:** Thread Line stroke on Warm Paper, 8px radius, 40px tall, DM Sans body type; the placeholder is Faded Thread, at half strength on native and at full strength on web, and the field's own label always carries the name, so a placeholder is never the only label.
+- **Field labels:** A field that picks one of the Owner's lists leads its label with that term's mark, six points before the name — scissors for Category, layers for Collection — because the two pickers look identical in a form and the mark tells them apart before either value is read. Every other field keeps its plain label.
 - **Focus:** On web, the stroke shifts to Sage with a 3px 50% Sage ring; native fields carry no glow.
 - **Disabled:** 50% opacity. Errors sit beneath the field in Rejection Red, 14px.
 - **Read row:** Edit reads every field before it opens. The value sits as text with one trailing 16px pencil in Faded Thread — top-right on the name and description blocks, after the value on a Specification or Creative direction row — and a press takes the Kraft press wash on press-in, released on press-out, with no dip, no scale, and no held timer. A value that wraps keeps its pencil on its first line, and a row that cannot change carries neither pencil nor wash.
@@ -458,26 +546,35 @@ The library is uniwind + rn-primitives with shadcn-style slot names; every color
 
 ### Menus and dialogs
 
-- **Actions menu:** The Detail's kebab opens the History and Edit routes and Change status on Unbleached Paper at 8px radius with the Dialog shadow; each row is an icon and its label, and a press takes the Kraft tint. The Library's View control opens the same menu shell for Group by and the Rejected designs view; its settings gear opens the same shell for Density and Dark mode.
+- **Actions menu:** The Detail's kebab opens the History and Edit routes and Change status on Unbleached Paper at 8px radius with the Dialog shadow; each row is an icon and its label, and a press takes the Kraft tint. The Library's Group control opens the same menu shell for Group by; its settings gear opens the same shell for Density and Dark mode. Below a separator that menu is the one global door: a Categories and collections row carrying the two taxonomy marks side by side, and Trash with its trash glyph, each pushing its route.
 - **Dialogs:** Centered on a 50% black overlay, Warm Paper content at 10px radius, 24px padding, a Thread Line border, the dialog shadow, and a ghost close X top-right; fading in 200ms, out 150ms.
+- **Confirm sheet:** The one destructive question the app asks: a title in the serif voice, the sentence that says what confirming destroys, a ghost Keep, and one Rejection Red confirm in the footer. It wears the same plate as every sheet, and Keep, a drag, the scrim, or Android's Back all report the same cancel fact, so a question never writes by accident. Its confirm can carry a longer accessible name when the visible word is ambiguous — "Delete permanently" reads "Delete this design permanently" to a screen reader.
 
 ### History
 
 - **Event cards:** One History entry: Thread Line hairline box (14px radius, 16px/12px padding) with the timestamp in Faded Thread, then the recorded sections as label + lines. Read-only by construction; a correction is a new card.
 
+### The Material uses table
+
+Detail reads `Material / Colour / Role` as three micro-labelled columns on the page, one hairline between uses, each Material name in the medium weight. Its index line leads with the spool mark, the same way every list of a named term does, on Edit and Detail alike. The Role column leads with the role's mark: a Main use in Deep Wood, a Secondary use in Muslin Sage, an Other use in Faded Thread — the same lift to Sanded Wood in dark, because Deep Wood reaches only 2.55:1 against the dark paper. The label stays beside the mark, so the table never asks the Owner to read a colour. Edit keeps the plain label: a form names what it is asking for and marks nothing.
+
 ### The journey rail (signature)
 
-One rounded tab row on the detail's Unbleached Paper ground: four equal tabs, all four always visible, each carrying its stage label over a picture glyph and its image count, so an empty stage reads 0 where work is missing. The row is Warm Paper inside a Thread Line hairline at the 14px radius, and the thin divider between two tabs shows only where no fill touches it. The selected tab takes the Deep Wood fill with Unbleached Paper ink and the 10px radius in both schemes — the one fill in the system that carries light text, because a 12px label never sits on Sanded Wood's mid-tone — and the rest stay Warm Paper with the count in Faded Thread. The fill travels to its tab in 180ms on a strong ease-out and the selected label takes the cream ink with it; a press dips the tab's content 4% in 110ms and moves no fill. The active stage's row sits beneath the tabs as one horizontal line of 3:4 thumbs (10px radius; the selected one carries a 2px Sanded Wood border) ending in the dashed add-card. Pressing another stage starts its row at its oldest image; pressing the selected stage closes the row.
+One rounded tab row on the detail's Unbleached Paper ground: four equal tabs, all four always visible, each carrying its stage label over a picture glyph and its image count, so an empty stage reads 0 where work is missing. The row is Warm Paper inside a Thread Line hairline at the 14px radius, and the thin divider between two tabs shows only where no fill touches it. The row spends no colour on which stages hold work: the count already says how many images a stage has, and a second fill for it only stripes the row. The selected tab takes the 10px radius in both schemes and the one fill that says where the Owner is: Deep Wood with Unbleached Paper ink in light, lifted to Sanded Wood under ink in dark, because Deep Wood reaches only 2.55:1 against the dark paper. The fill travels to its tab in 180ms on a strong ease-out and the selected label takes the fill's ink with it; a press dips the tab's content 4% in 120ms and moves no fill. The active stage's row sits beneath the tabs as one horizontal line of 3:4 thumbs (10px radius; the selected one carries a 2px Sanded Wood border) ending in the dashed add-card. Pressing another stage starts its row at its oldest image; pressing the selected stage closes the row. When the last attach leaves a notice, one line sits 8px under the tabs in the muted voice — a refused camera, a failed write, or a count of picked files the Design already held. A skipped duplicate is a count, not a failure, and the block otherwise stays as it was.
 
 ### The gallery pager (signature)
 
-The Detail's visual home, on the detail's Unbleached Paper ground: a 3:4 plate inset to the page's gutters, carrying a Thread Line hairline and a 10px radius, walking every image in order and bounded at both ends. The stage is photography black when it holds an image, and the image is fitted whole on it — a 3:4 photograph fills the stage, while a screenshot, receipt or whiteboard keeps its edges on black. The journey counter sits top-left as a translucent-black pill with a 15% white hairline — the stage name in 12px semibold white, then `· 7 / 19`; the stage word cross-fades as a swipe crosses into another stage. The notes button sits at the bottom right as a matching pill with a notebook glyph and the count; it opens the notes sheet. The stage block beneath the pager is the thumbnail navigation: the active stage's row lists its images oldest first and ends in the dashed add-card. With no image selected, the stage becomes a Kraft mount with the dashed frame: `No photography yet` when the journey is empty, `No {Stage} images yet` when the chosen stage is; a journey with no images shows neither counter nor notes button.
+The Detail's visual home, on the detail's Unbleached Paper ground: a 3:4 plate inset to the page's gutters, carrying a Thread Line hairline and a 10px radius, walking every image in order and bounded at both ends. The stage is the photography ground when it holds an image, and the image is fitted whole on it — a 3:4 photograph fills the stage, while a screenshot, receipt or whiteboard keeps its edges on the ground. The journey counter sits top-left as a translucent-black pill with a 15% white hairline — the stage name in 12px semibold white, then `· 7 / 19`; the stage word cross-fades as a swipe crosses into another stage. The notes button sits at the bottom right as a matching pill with a notebook glyph and the count; it opens the notes sheet. The stage block beneath the pager is the thumbnail navigation: the active stage's row lists its images oldest first and ends in the dashed add-card. With no image selected, the stage becomes a Kraft mount with the dashed frame: `No photography yet` when the journey is empty, `No {Stage} images yet` when the chosen stage is; a journey with no images shows neither counter nor notes button.
+
+### The attach sheet (signature)
+
+The plus card's one question: two equal tiles side by side — Take photo and Choose from library — each a whole target with a 32px glyph in Faded Thread over its name, on a plate of its own inside the shared sheet. Neither tile is a choice that stays chosen, so neither takes the Deep Wood fill; a press dips the tile in Kraft instead. The title names the stage the card sat on — "Add images to Prototype" — and the camera and library that follow are the system's own screens and keep the platform's look. Only this one question is drawn here.
 
 ### Paper sheets (signature)
 
 The current image's notes open in one bottom sheet: a floating Unbleached Paper card, inset 12px from the screen's sides, under its status bar, and above its bottom safe area, its content detent following the card's measured height, with no paper card floating above the page. All four corners take the sheet's 16px radius, so the card reads as a plate laid over the screen rather than a panel joined to its edge. Every sheet is a plate: an inset dashed frame in Faded Thread, 8px inside the card's edge, and a 24px body gutter on every side, so the frame stands 16px clear of the content all the way around and reads as the plate's rim rather than a second border beside every field. Fields keep 16px between them; the title and the closing row each stand a 24px section clear of what they bracket. A sheet opened above another steps one tone deeper — Kraft, then the deep Kraft — so the stack gains depth without a shadow; the tone clamps at the deepest step. The card settles in 200ms, inside the Quiet Turn budget, and no sheet draws a drag handle. The header carries `Notes (n)` and a ghost X; Add note expands the inline composer beneath it. The composer's field is Warm Paper on the sheet with a Thread Line stroke, and focus turns the stroke Sage; the caret and selection follow the same Sage. The composer is keyboard-aware, keeps its draft through a refusal, and disables Save while the draft is empty; only the list below scrolls, so the header and composer never leave the screen. Notes read oldest first with the same two-step delete. Note dates are Mono-small in Faded Thread, note text Body in Ink Thread, and an armed note's trash becomes a Rejection Red "Delete" button.
 
-The same wrapper carries Edit's four sheets and the choice sheets they open, the create form's taxonomy and new-entry sheets, and the status and decision sheets; none of them draws a drag handle. Each opens with its title in the serif voice and one ghost X, labelled after its sheet — "Close category and collection", "Close add material", "Close material", "Close new material", "Close new category", "Close new collection", "Close status", "Close decision". The taxonomy sheet holds Category and Collection as two select-shelled fields, the same on the create form and in Edit; a field opens its own choice sheet above it — one tone deeper, the options in one Thread Line box, the chosen row filled solid Deep Wood under Unbleached Paper ink and the row that clears the choice in Faded Thread until it is chosen — and a choice writes at once; the picker closes back to the taxonomy sheet below, which stays open. On the create form, each field carries a ghost "New category" or "New collection" action beneath it, and a new-entry sheet stacks above the taxonomy sheet as one focused name field whose Return submits, plus the Collection's optional year; Add to list completes it, and Cancel or the header's X returns to the taxonomy sheet's fields untouched; a completed create selects the new entry there. A choice sheet pins its title and X above a list that scrolls alone, so a long list never carries the way out off the top, and the title counts what the field offers, so a list clipped at the plate edge still says how much sits below it. Closing that sheet, or any sheet, takes the keyboard with it — even when the page beneath still holds the field that opened it. Add material sets Material, which opens the same choice sheet, over a ghost "New material" action, then Colour and Role — the three roles drawn as one radio row each inside a Thread Line box, the mark trailing where the choice lists carry their selected fill — and closes on a footer of ghost Cancel and primary "Add to design". Edit material writes those three fields as they change and is left by its header's X or its footer's Done, which flushes the typed colour; the Material use's two-step trash sits at the footer's leading edge, Faded Thread at rest and becoming the Rejection Red "Remove" button once armed. New material stacks above Add material as one focused name field whose Return submits; Add to list completes it, and Cancel or the header's X returns to the Add sheet's Material, Colour, and Role untouched. Opening a choice sheet dismisses the keyboard first, so a picker never slides up under keys the Colour field already raised. Every sheet's fields stay above the keyboard.
+The same wrapper carries Edit's four sheets and the choice sheets they open, the create form's taxonomy and new-entry sheets, the status and decision sheets, the Library's search, filter, and attach sheets, and every confirm sheet; none of them draws a drag handle. Each opens with its title in the serif voice and one ghost X, labelled after its sheet — "Close category and collection", "Close add material", "Close material", "Close new material", "Close new category", "Close new collection", "Close status", "Close decision". The taxonomy sheet holds Category and Collection as two select-shelled fields, the same on the create form and in Edit; a field opens its own choice sheet above it — one tone deeper, the options in one Thread Line box, the chosen row filled solid Deep Wood under Unbleached Paper ink and the row that clears the choice in Faded Thread until it is chosen — and a choice writes at once; the picker closes back to the taxonomy sheet below, which stays open. On the create form, each field carries a ghost "New category" or "New collection" action beneath it, and a new-entry sheet stacks above the taxonomy sheet as one focused name field whose Return submits, plus the Collection's optional year; Add to list completes it, and Cancel or the header's X returns to the taxonomy sheet's fields untouched; a completed create selects the new entry there. A choice sheet pins its title and X above a list that scrolls alone, so a long list never carries the way out off the top, and the title counts what the field offers, so a list clipped at the plate edge still says how much sits below it. The filter sheet takes that arrangement further: its body sets the card's ceiling, its title and Done row stay pinned, and the two facet lists share the room left between them, each scrolling inside its own box while the sheet itself never scrolls. Closing that sheet, or any sheet, takes the keyboard with it — even when the page beneath still holds the field that opened it. Add material sets Material, which opens the same choice sheet, over a ghost "New material" action, then Colour and Role — the three roles drawn as one radio row each inside a Thread Line box, the mark trailing where the choice lists carry their selected fill — and closes on a footer of ghost Cancel and primary "Add to design". Edit material writes those three fields as they change and is left by its header's X or its footer's Done, which flushes the typed colour; the Material use's two-step trash sits at the footer's leading edge, Faded Thread at rest and becoming the Rejection Red "Remove" button once armed. New material stacks above Add material as one focused name field whose Return submits; Add to list completes it, and Cancel or the header's X returns to the Add sheet's Material, Colour, and Role untouched. Opening a choice sheet dismisses the keyboard first, so a picker never slides up under keys the Colour field already raised. Every sheet's fields stay above the keyboard.
 
 ### Status and decision sheets (signature)
 
@@ -489,15 +586,27 @@ The decision block — present when a Design has a latest decision or is Rejecte
 
 ### The image detail (signature)
 
-A full-screen black photography surface with white ink. The stage label sits top-left at 12px semibold 70% white, with a ghost close control opposite. The image is fit whole inside a bounded half-screen stage, inset to the screen's 24px margin, and a file that cannot be read keeps the dashed frame there with one line saying so — never a glyph. Classification is one pill per kind: the selected pill is white with black text; the rest are 40% white strokes that fill to 10% white when pressed. Notes read on the black surface with 60% white dates and 15% white hairlines. Remove waits as red text at the end of the page, under its hairline; it asks its one question in a 14px white/10 block, and a failed removal says so beside the control. Rejection Red lifts to Photography Red on this surface, because the light scheme's red does not reach the readable floor on black. No paper surface enters this screen.
+A full-screen near-black photography ground with white ink. The stage label sits top-left at 12px semibold 70% white, with a ghost close control opposite. The image is fit whole inside a bounded half-screen stage, inset to the screen's 24px margin, and a file that cannot be read keeps the dashed frame there with one line saying so — never a glyph. Classification is one pill per kind: the selected pill is white with near-black text; the rest are 40% white strokes that fill to 10% white when pressed. Notes read on the photography ground with 60% white dates and 15% white hairlines. Remove waits as red text at the end of the page, under its hairline; it asks its one question in a 14px white/10 block, and a failed removal says so beside the control. Rejection Red lifts to Photography Red on this surface, because the light scheme's red does not reach the readable floor on the ground. No paper surface enters this screen.
 
 ### The Library's floating action
 
-One 56px Deep Wood circle with a 24px plus glyph in the corner at every density, opening the create screen in one press. Add belongs to the active Library alone, so the rejected view carries no FAB. It keeps its corner as the density changes, and the single view's panel leaves that corner clear.
+One 56px Deep Wood circle with a 24px plus glyph in the corner at every density, opening the create screen in one press. It is present on every filtered result, empty states included, so adding is always one press. It keeps its corner as the density changes, and the single view's panel leaves that corner clear.
 
 ### The single view (signature)
 
-The Library at density 1: one full-page Design at a time, on a bounded horizontal pager that opens on the first and stops at both ends. The Cover fills the page edge to edge. Over photography a details panel frosts only the image beneath it — a 60% Warm Paper layer at blur intensity 50 — carrying the Design's name in the title voice, then its Status pill beside the one taxonomy line in the mono face; the record row stops short of the FAB's corner, and the panel's bottom padding clears the home indicator. The rejected view's panel drops the Status pill — every Design here is Rejected — and puts the latest Decision's date and the taxonomy line in the record row, with the reason whole beneath; with no FAB over that view, the reason keeps the panel's full width. A Design with no Cover keeps the same page with the named plate: the dashed frame is inset on Kraft and ends above a plain paper caption with a Thread Line above it, so the plate's frame is never clipped. The position counter holds the top-right as a pill reading `3 / 12` — translucent black with white ink over photography, Kraft with Ink Thread over the plate — and it is chrome, not a control.
+The Library at density 1: one full-page Design at a time, on a bounded horizontal pager that opens on the first and stops at both ends. The Cover fills the page edge to edge. Over photography a details panel frosts only the image beneath it — a 60% Warm Paper layer at blur intensity 50 — carrying the Design's name in the title voice, then its Status pill beside the one taxonomy line in the mono face; the record row stops short of the FAB's corner, and the panel's bottom padding clears the home indicator. The pager walks the filtered result in the grouping's order, and its counter counts that result. A Design with no Cover keeps the same page with the named plate: the dashed frame is inset on Kraft and ends above a plain paper caption with a Thread Line above it, so the plate's frame is never clipped. The position counter holds the top-right as a pill reading `3 / 12` — translucent black with white ink over photography, Kraft with Ink Thread over the plate — and it is chrome, not a control.
+
+### The Library's search and filters (signature)
+
+The active filter reads back directly under the control band as one wrapping row of pills, each a full capsule on Warm Paper inside a Thread Line hairline: `Search · crep`, `Status · Rejected`, `Status · 3`, `Collection · Spring (2027)`, or `Material · 2`. One value is named and several are counted. The body of a pill opens the sheet that owns it — the query's opens Search, a facet's opens Filter — and its trailing X resets only that facet. The default four Statuses show no pill, so the row exists only while something is narrowed, and the row wraps rather than clipping at the largest text scale.
+
+The search sheet is one focused field over one Search action: it opens holding the submitted query, Return or Search submits the trimmed text and closes the card, an empty submit clears the query, and a dismiss leaves the query unchanged.
+
+The filter sheet is the Library's decision surface. Its title and its Done row are pinned; between them sit the five Statuses as icon-led pills and two bounded lists. The four Statuses that move a Design on sit in a 2×2 index — Concept on Kraft, In Development on Muslin Sage, Approved on Sanded Wood, Produced on Deep Wood — and Rejected takes its own line below a leader rule, so the Separate Exit Rule reads at a glance. Every pill is a 44dp target carrying its Status's 16px icon and its 14px label; a chosen pill takes its own fill while its ink and glyph cross to that fill's ink. Collection and Material follow as two lists, each under its index line — the term's mark, then the name, then the mono count — with its rows drawn by the shared choice row: a chosen row takes the Deep Wood fill and a trailing check. A facet with nothing to offer reads one quiet line — "No collections yet." / "No materials yet." — rather than an empty box. A choice applies live behind the card; the card's own rows never scroll, only each facet list does. Clear filters stands at the footer's leading edge, disabled while every facet sits at its default, and resets the three facets while keeping the query; Done closes. On a short, wide window the Status pills sit in a leading column beside the two lists; at an accessibility text scale of 1.5 or more they stack one per row, so no label ever breaks inside a word.
+
+### Empty states
+
+Two shapes, one voice. A page with nothing in it centres one quiet title in the subtitle face, the sentence that explains the absence beneath it, and the one primary action that fills it — the empty Library and the empty Trash read as the same kind of place, not as an error. Inside a list, an absence is one muted line that takes the row's gutter, with a Thread Line beneath it when another row follows — "No materials added", "No categories yet." The last row of an editable list is a muted plus and the words that add one, on the same row rhythm and press wash as the rows above. No illustration, no glyph beyond that plus, and no dashed frame where a sentence is enough.
 
 ### Empty covers
 
@@ -508,12 +617,15 @@ One dashed frame for every missing Cover, drawn on a Kraft Layer mount and inset
 ### Do:
 
 - **Do** resolve every color through the slot table in Colors — wood is `primary`, sage is `secondary`, Kraft is `muted`/`accent`.
-- **Do** separate with Thread Line hairlines and group with one hairline box or a Kraft mount; let tone carry the hierarchy.
+- **Do** separate with Thread Line hairlines and group with one bounded box — square outside, rounded inside, rows divided by a top hairline — or a Kraft mount; let tone carry the hierarchy.
+- **Do** name every section on one index line: a muted Label-small, a Thread Line rule to the edge, and a mono count when the section can be counted.
+- **Do** lead a list that names one of the Owner's terms with that term's mark, and keep the name beside it — the mark is a second cue, never the only one.
 - **Do** give every editable row one trailing pencil in Faded Thread and the Kraft press wash; Status carries neither.
+- **Do** read the Library's active filter back as one wrapping row of pills under the control band — one value named, several counted; the default four Statuses show none.
 - **Do** mark every empty attach point with the dashed frame — an empty stage, a missing cover, an add action — and use Faded Thread when the frame must be read against Kraft.
 - **Do** keep Cormorant for titles only, DM Sans for information, DM Mono for dates, ids, and measurements.
 - **Do** put persistent chrome over photography in translucent-black pills with white ink, and keep persistent paper chrome off the photograph.
-- **Do** use fades of 200ms or less that honor the system Reduce Motion setting.
+- **Do** answer a press on press-in in 120ms — the 0.98 dip under its Kraft wash — and keep every arrival and exit inside 200ms.
 - **Do** lay out inside safe-area insets and end every scroll in 48px of breathing room.
 - **Do** write empty and error states plainly, in sentence case, with one action — and name terminology from `GLOSSARY.md`.
 
@@ -522,8 +634,11 @@ One dashed frame for every missing Cover, drawn on a Kraft Layer mount and inset
 - **Don't** introduce any accent hue beyond wood, sage, and red.
 - **Don't** lift a card with a shadow heavier than the 5% whisper; no glass, no gradients, no blur backdrops — the single view's details panel may blur only the photography beneath it.
 - **Don't** set a status in anything but a pill — never a rectangle, a banner, or a colored row.
+- **Don't** mark a single choice with a check; the Deep Wood fill and the ink crossing are its mark. The check belongs to multiple choice.
+- **Don't** use a term mark alone, as a substitute for the name, or for anything that is not one of the Owner's five nouns; it never stands in for a Status's glyph.
+- **Don't** turn the filter's Statuses into a list; they are five named pills, and the ending Status takes its own line below the four that move a Design on.
 - **Don't** fill an empty stage with illustration or icon decoration; the dashed frame is the empty state.
 - **Don't** place persistent paper chrome on a photograph; use the translucent-black pill. Only a menu or sheet the Owner opens may be paper over an image.
 - **Don't** announce a save with a toast or a banner; History is a screen the Owner opens.
 - **Don't** animate an entrance longer than 200ms, or with a spring that bounces.
-- **Don't** add a second pure white or a black fill to the paper world; Warm Paper is its one white. Black is photography's ground and the scrim behind a sheet or dialog, never a paper surface.
+- **Don't** add a second pure white or a near-black fill to the paper world; Warm Paper is its one white. The near-black ground belongs to photography, and the scrim behind a sheet or dialog is the only black over paper.

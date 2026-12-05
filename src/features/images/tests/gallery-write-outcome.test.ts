@@ -2,20 +2,20 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createTempDatabase } from "@/features/database/testing";
-import { createDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { writeImages } from "@/features/images";
 import { createTempImageStore } from "@/features/images/testing";
 import { writeOutcome, type GalleryEvent, type GalleryWriteAttempt } from "../lib/gallery-reducer";
 import type { ImagePickResult } from "../lib/image-picker";
 import type { ImageStore } from "../lib/image-store";
-import type {
-  ImageAddNoteChange,
-  ImageAddNoteResult,
-  ImageAttachChange,
-  ImageAttachResult,
-  ImageRemoveNoteChange,
-  ImageRemoveNoteResult,
-} from "../lib/records";
+import {
+  writeImageNotes,
+  type ImageAddNoteChange,
+  type ImageAddNoteResult,
+  type ImageRemoveNoteChange,
+  type ImageRemoveNoteResult,
+} from "../lib/note-records";
+import type { ImageAttachChange, ImageAttachResult } from "../lib/records";
 
 const NOW = 1_700_000_000_000;
 const NOTE_TEXT = "The collar sits high.";
@@ -43,14 +43,23 @@ function sourceFile(name: string, contents: string): string {
   return path;
 }
 
-/** The one event a failed attach owes: the rail says the images did not land. */
-const FAILED: GalleryEvent = { type: "attach-failed" };
+/** The one event the camera's refused permission owes: the rail says it is off. */
+const CAMERA_DENIED: GalleryEvent = {
+  type: "attach-noticed",
+  notice: { kind: "camera-denied" },
+};
+
+/** The one event every other missed attach owes: the rail says the images did not land. */
+const COULD_NOT_ADD: GalleryEvent = {
+  type: "attach-noticed",
+  notice: { kind: "could-not-add" },
+};
 
 beforeEach(async () => {
   ({ database, dispose } = createTempDatabase());
   sourceDirectory = mkdtempSync(join(tmpdir(), "jbdc-outcome-sources-"));
   ({ store, dispose: disposeStore } = createTempImageStore());
-  designId = createDesign(database, { name: "Silk slip" }, NOW).id;
+  designId = createStoredDesign(database, { name: "Silk slip" }, NOW).id;
 
   const attached = await writeImages(
     database,
@@ -66,9 +75,8 @@ beforeEach(async () => {
   if (attached.kind !== "stored") throw new Error("The fixture image did not land.");
   imageId = attached.images[0].id;
 
-  const noted = await writeImages(
+  const noted = await writeImageNotes(
     database,
-    null,
     designId,
     { kind: "add-note", imageId, text: NOTE_TEXT },
     NOW,
@@ -141,7 +149,7 @@ async function addNoteWritten(
   change: ImageAddNoteChange,
   { design = designId, expected }: AddNoteWrittenOptions,
 ): Promise<AttemptExpectation> {
-  const result: ImageAddNoteResult = await writeImages(database, null, design, change, NOW);
+  const result: ImageAddNoteResult = await writeImageNotes(database, design, change, NOW);
 
   return { attempt: { type: "add-note", change, ending: result }, expected };
 }
@@ -157,7 +165,7 @@ async function removeNoteWritten(
   change: ImageRemoveNoteChange,
   { design = designId, expected }: RemoveNoteWrittenOptions,
 ): Promise<AttemptExpectation> {
-  const result: ImageRemoveNoteResult = await writeImages(database, null, design, change, NOW);
+  const result: ImageRemoveNoteResult = await writeImageNotes(database, design, change, NOW);
 
   return { attempt: { type: "remove-note", change, ending: result }, expected };
 }
@@ -168,24 +176,24 @@ async function removeNoteWritten(
  * ending it can reach, against a real temp database and image store; only the
  * picker's two answers are hand-built, because no write produces them. The
  * stored images and the Event ride the live read, so only the notes' own landing
- * and the attach's failure have anything to say.
+ * and the attach's notice have anything to say.
  */
 const ROWS: readonly {
   name: string;
   attempt: () => Promise<AttemptExpectation>;
   events: () => GalleryEvent[];
 }[] = [
-  // Attach: a cancel and a stored write say nothing; the other four say the
-  // images did not land.
+  // Attach: a cancel says nothing and a stored write says only what it
+  // skipped; the other four say the images did not land.
   {
     name: "a cancelled pick owes nothing",
     attempt: async () => attachPicked({ kind: "cancelled" }, "cancelled"),
     events: () => [],
   },
   {
-    name: "a denied pick owes one failed attach",
+    name: "a denied pick owes one attach notice naming the camera",
     attempt: async () => attachPicked({ kind: "denied" }, "denied"),
-    events: () => [FAILED],
+    events: () => [CAMERA_DENIED],
   },
   {
     name: "a stored attach owes nothing: the live read carries the landing",
@@ -200,12 +208,66 @@ const ROWS: readonly {
     events: () => [],
   },
   {
-    name: "a refused attach owes one failed attach",
-    attempt: () => attachWritten({ kind: "attach", images: [] }, { expected: "refused" }),
-    events: () => [FAILED],
+    name: "a stored attach that skipped one file says it is already there",
+    attempt: () =>
+      attachWritten(
+        {
+          kind: "attach",
+          images: [{ sourcePath: sourceFile("repeat.jpg", "sketch bytes"), kind: "final" }],
+        },
+        { expected: "stored" },
+      ),
+    events: () => [{ type: "attach-noticed", notice: { kind: "already-added", count: 1 } }],
   },
   {
-    name: "an attach whose Design row vanished owes one failed attach",
+    name: "a stored attach that skipped several files carries their count",
+    attempt: async () => {
+      await writeImages(
+        database,
+        store,
+        designId,
+        {
+          kind: "attach",
+          images: [{ sourcePath: sourceFile("second.jpg", "second bytes"), kind: "sketch" }],
+        },
+        NOW,
+      );
+
+      return attachWritten(
+        {
+          kind: "attach",
+          images: [
+            { sourcePath: sourceFile("repeat-one.jpg", "sketch bytes"), kind: "final" },
+            { sourcePath: sourceFile("repeat-two.jpg", "second bytes"), kind: "final" },
+          ],
+        },
+        { expected: "stored" },
+      );
+    },
+    events: () => [{ type: "attach-noticed", notice: { kind: "already-added", count: 2 } }],
+  },
+  {
+    name: "a partial attach still says how many files it skipped",
+    attempt: () =>
+      attachWritten(
+        {
+          kind: "attach",
+          images: [
+            { sourcePath: sourceFile("repeat.jpg", "sketch bytes"), kind: "inspiration" },
+            { sourcePath: sourceFile("fresh.jpg", "fresh bytes"), kind: "final" },
+          ],
+        },
+        { expected: "stored" },
+      ),
+    events: () => [{ type: "attach-noticed", notice: { kind: "already-added", count: 1 } }],
+  },
+  {
+    name: "a refused attach owes one attach notice",
+    attempt: () => attachWritten({ kind: "attach", images: [] }, { expected: "refused" }),
+    events: () => [COULD_NOT_ADD],
+  },
+  {
+    name: "an attach whose Design row vanished owes one attach notice",
     attempt: () =>
       attachWritten(
         {
@@ -214,10 +276,10 @@ const ROWS: readonly {
         },
         { design: MISSING_ID, expected: "design-missing" },
       ),
-    events: () => [FAILED],
+    events: () => [COULD_NOT_ADD],
   },
   {
-    name: "an attach whose copy failed owes one failed attach",
+    name: "an attach whose copy failed owes one attach notice",
     attempt: () =>
       attachWritten(
         {
@@ -228,10 +290,10 @@ const ROWS: readonly {
         },
         { imageStore: failingStore(), expected: "store-failed" },
       ),
-    events: () => [FAILED],
+    events: () => [COULD_NOT_ADD],
   },
   {
-    name: "an attach with no store owes one failed attach",
+    name: "an attach with no store owes one attach notice",
     attempt: () =>
       attachWritten(
         {
@@ -240,7 +302,7 @@ const ROWS: readonly {
         },
         { imageStore: null, expected: "store-failed" },
       ),
-    events: () => [FAILED],
+    events: () => [COULD_NOT_ADD],
   },
 
   // Add-note: only the stored note is an event; every other ending leaves the

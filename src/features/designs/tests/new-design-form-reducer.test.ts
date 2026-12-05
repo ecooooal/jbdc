@@ -1,6 +1,4 @@
 import {
-  canCreateDesign,
-  collectionYearFromInput,
   createInitialNewDesignFormState,
   newDesignFormReducer,
   type NewDesignFormEvent,
@@ -8,7 +6,9 @@ import {
 } from "../lib/new-design-form-reducer";
 
 const DRESS = "category-dress";
+const DRESS_LABEL = "Dresses";
 const SPRING = "collection-spring";
+const SPRING_LABEL = "Spring 2027 (2027)";
 
 function send(state: NewDesignFormState, ...events: NewDesignFormEvent[]): NewDesignFormState {
   return events.reduce(newDesignFormReducer, state);
@@ -20,6 +20,8 @@ describe("new design form reducer", () => {
       name: "",
       categoryId: null,
       collectionId: null,
+      categoryLabel: null,
+      collectionLabel: null,
       taxonomyOpen: false,
       inline: { open: false, name: "", error: null },
       inlineKind: null,
@@ -31,7 +33,7 @@ describe("new design form reducer", () => {
   test("the taxonomy sheet opens and closes without touching the selections", () => {
     const chosen = send(
       createInitialNewDesignFormState(),
-      { type: "category-chosen", categoryId: DRESS },
+      { type: "category-chosen", categoryId: DRESS, label: DRESS_LABEL },
       { type: "taxonomy-opened" },
     );
 
@@ -76,23 +78,20 @@ describe("new design form reducer", () => {
     expect(closed.inline.open).toBe(false);
   });
 
-  test("a non-blank name is enough to create the design", () => {
-    const empty = createInitialNewDesignFormState();
-
-    expect(canCreateDesign(empty)).toBe(false);
-
-    const named = send(empty, { type: "name-changed", name: "  Silk slip dress " });
+  test("the name draft keeps exactly what the owner typed", () => {
+    const named = send(createInitialNewDesignFormState(), {
+      type: "name-changed",
+      name: "  Silk slip dress ",
+    });
 
     expect(named.name).toBe("  Silk slip dress ");
-    expect(canCreateDesign(named)).toBe(true);
-    expect(canCreateDesign(send(empty, { type: "name-changed", name: " \n\t " }))).toBe(false);
   });
 
   test("choosing a category and a collection keeps each independent", () => {
     const chosen = send(
       createInitialNewDesignFormState(),
-      { type: "category-chosen", categoryId: DRESS },
-      { type: "collection-chosen", collectionId: SPRING },
+      { type: "category-chosen", categoryId: DRESS, label: DRESS_LABEL },
+      { type: "collection-chosen", collectionId: SPRING, label: SPRING_LABEL },
     );
 
     expect(chosen.categoryId).toBe(DRESS);
@@ -100,12 +99,70 @@ describe("new design form reducer", () => {
 
     const cleared = send(
       chosen,
-      { type: "category-chosen", categoryId: null },
-      { type: "collection-chosen", collectionId: null },
+      { type: "category-chosen", categoryId: null, label: null },
+      { type: "collection-chosen", collectionId: null, label: null },
     );
 
     expect(cleared.categoryId).toBeNull();
     expect(cleared.collectionId).toBeNull();
+  });
+
+  test("choosing a row remembers the label the picker gave beside its id", () => {
+    const chosen = send(
+      createInitialNewDesignFormState(),
+      { type: "category-chosen", categoryId: DRESS, label: DRESS_LABEL },
+      { type: "collection-chosen", collectionId: SPRING, label: SPRING_LABEL },
+    );
+
+    expect(chosen.categoryId).toBe(DRESS);
+    expect(chosen.categoryLabel).toBe(DRESS_LABEL);
+    expect(chosen.collectionId).toBe(SPRING);
+    expect(chosen.collectionLabel).toBe(SPRING_LABEL);
+  });
+
+  test("clearing a choice clears its label", () => {
+    const chosen = send(
+      createInitialNewDesignFormState(),
+      { type: "category-chosen", categoryId: DRESS, label: DRESS_LABEL },
+      { type: "collection-chosen", collectionId: SPRING, label: SPRING_LABEL },
+    );
+
+    const cleared = send(
+      chosen,
+      { type: "category-chosen", categoryId: null, label: null },
+      { type: "collection-chosen", collectionId: null, label: null },
+    );
+
+    expect(cleared.categoryLabel).toBeNull();
+    expect(cleared.collectionLabel).toBeNull();
+  });
+
+  test("an inline-created selection clears the label of the side it replaces", () => {
+    const chosen = send(
+      createInitialNewDesignFormState(),
+      { type: "category-chosen", categoryId: DRESS, label: DRESS_LABEL },
+      { type: "collection-chosen", collectionId: SPRING, label: SPRING_LABEL },
+    );
+
+    const category = send(
+      chosen,
+      { type: "inline-opened", kind: "category" },
+      { type: "inline-fact", fact: { type: "created", id: "category-knitwear" } },
+    );
+
+    expect(category.categoryId).toBe("category-knitwear");
+    expect(category.categoryLabel).toBeNull();
+    expect(category.collectionLabel).toBe(SPRING_LABEL);
+
+    const collection = send(
+      chosen,
+      { type: "inline-opened", kind: "collection" },
+      { type: "inline-fact", fact: { type: "created", id: "collection-resort" } },
+    );
+
+    expect(collection.collectionId).toBe("collection-resort");
+    expect(collection.collectionLabel).toBeNull();
+    expect(collection.categoryLabel).toBe(DRESS_LABEL);
   });
 
   test("opening the other new-entry sheet replaces its draft and remembers which list", () => {
@@ -176,7 +233,7 @@ describe("new design form reducer", () => {
     const resort = "collection-resort";
     const state = send(
       createInitialNewDesignFormState(),
-      { type: "category-chosen", categoryId: DRESS },
+      { type: "category-chosen", categoryId: DRESS, label: DRESS_LABEL },
       { type: "inline-opened", kind: "collection" },
       { type: "inline-fact", fact: { type: "name-changed", name: "Resort" } },
       { type: "inline-fact", fact: { type: "created", id: resort } },
@@ -191,7 +248,7 @@ describe("new design form reducer", () => {
   test("closing the new-entry sheet drops its draft and keeps the chosen taxonomy", () => {
     const state = send(
       createInitialNewDesignFormState(),
-      { type: "category-chosen", categoryId: DRESS },
+      { type: "category-chosen", categoryId: DRESS, label: DRESS_LABEL },
       { type: "inline-opened", kind: "category" },
       { type: "inline-fact", fact: { type: "name-changed", name: "Knitwear" } },
       { type: "inline-fact", fact: { type: "closed" } },
@@ -213,15 +270,5 @@ describe("new design form reducer", () => {
     const typed = send(refused, { type: "name-changed", name: "Wool coat" });
 
     expect(typed.error).toBeNull();
-  });
-
-  test("the year field is optional but never silently becomes zero", () => {
-    expect(collectionYearFromInput("")).toBeNull();
-    expect(collectionYearFromInput("   ")).toBeNull();
-    expect(collectionYearFromInput(" 2027 ")).toBe(2027);
-    expect(collectionYearFromInput("abc")).toBeNaN();
-    expect(collectionYearFromInput("2027.5")).toBeNaN();
-    expect(collectionYearFromInput("0x7ef")).toBeNaN();
-    expect(collectionYearFromInput("2027e0")).toBeNaN();
   });
 });

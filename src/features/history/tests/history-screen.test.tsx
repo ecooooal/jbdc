@@ -2,7 +2,8 @@ import { render, screen, within } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { DatabaseProvider } from "@/features/database/react";
 import { createSyncSubscribe, createTempDatabase } from "@/features/database/testing";
-import { createDesign, type DesignFields } from "@/features/designs";
+import { type DesignFields } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { recordEdit, recordImageChange } from "@/features/history";
 import { HistoryScreen } from "@/features/history/react";
 
@@ -62,7 +63,7 @@ async function renderHistory(designId: string) {
 }
 
 test("renders a field-edit Event as a card with its sections and timestamp", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, 10);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
   recordEdit(
     database,
@@ -83,11 +84,11 @@ test("renders a field-edit Event as a card with its sections and timestamp", asy
 });
 
 test("renders an image Event as a card with its Images section and summary line", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, 10);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
   // Seed through the module's own writer — the same call the images write path
   // makes inside its transaction — not through the full image-store stack.
-  recordImageChange(database.db, {
+  recordImageChange(database, {
     id: "event-image",
     designId: design.id,
     changes: {
@@ -113,7 +114,7 @@ test("renders an image Event as a card with its Images section and summary line"
 });
 
 test("a design with no Events says so plainly", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, 10);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
   await renderHistory(design.id);
 
@@ -121,7 +122,7 @@ test("a design with no Events says so plainly", async () => {
 });
 
 test("the subtitle names every recorded change rather than visits", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, 10);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
   await renderHistory(design.id);
 

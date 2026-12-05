@@ -82,6 +82,26 @@ const RETIRED = [
     replacement: "Close image detail",
   },
   {
+    phrase: "attach failure",
+    replacement: "the attach notice",
+  },
+  {
+    phrase: "failed attach",
+    replacement: "the attach notice",
+  },
+  {
+    phrase: "attachFailure",
+    replacement: "attachNotice",
+  },
+  {
+    phrase: "attach-failed",
+    replacement: "attach-noticed",
+  },
+  {
+    phrase: "failureMessage",
+    replacement: "noticeMessage",
+  },
+  {
     phrase: "onPhotography",
     replacement: "overPhotography",
   },
@@ -124,6 +144,26 @@ const RETIRED = [
   {
     phrase: "RejectionDraft",
     replacement: "DecisionDraft",
+  },
+  {
+    phrase: "UpdateDesignInput",
+    replacement: "DesignPatch",
+  },
+  {
+    phrase: "designAfterPatch",
+    replacement: "fieldsAfterPatch",
+  },
+  {
+    phrase: "unwrittenFields",
+    replacement: "unwrittenDesignFields",
+  },
+  {
+    phrase: "kept aligned",
+    replacement: "asks designChange",
+  },
+  {
+    phrase: "releaseIfUnreferenced",
+    replacement: "releaseImageFiles",
   },
 ];
 

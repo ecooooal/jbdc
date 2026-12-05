@@ -1,8 +1,7 @@
 import { act, screen, userEvent, within } from "@testing-library/react-native";
 import { Keyboard } from "react-native";
-import { getDesign } from "@/features/designs";
-import { createMaterial } from "@/features/materials";
-import { createCategory } from "@/features/taxonomy";
+import { createStoredMaterial } from "@/features/materials/testing";
+import { createStoredCategory } from "@/features/taxonomy/testing";
 import {
   addMaterialUse,
   database,
@@ -82,7 +81,7 @@ describe("the row grammar", () => {
 
   test("every Material use row trails one pencil", async () => {
     const design = newDesign();
-    const wool = createMaterial(database, { name: "Wool" });
+    const wool = createStoredMaterial(database, { name: "Wool" });
 
     addMaterialUse(design.id, { materialId: wool.id, colour: "Charcoal", role: "main" });
 
@@ -148,8 +147,8 @@ describe("the read rows", () => {
 });
 
 describe("the taxonomy sheet", () => {
-  test("a Category choice is stored while the sheet stays open", async () => {
-    const category = createCategory(database, { name: "Bridal" });
+  test("a Category choice keeps the taxonomy sheet open", async () => {
+    createStoredCategory(database, { name: "Bridal" });
     const design = newDesign();
 
     await renderEdit(design.id);
@@ -166,7 +165,6 @@ describe("the taxonomy sheet", () => {
     await userEvent.press(screen.getByRole("button", { name: "Bridal" }));
     dismissKeyboard.mockRestore();
 
-    expect(getDesign(database, design.id)).toMatchObject({ categoryId: category.id });
     expect(screen.getByLabelText("Category")).toBeTruthy();
     expect(screen.getByLabelText("Collection")).toBeTruthy();
   });

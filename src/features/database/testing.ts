@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LiveReadSubscribe } from "./lib/live-read";
-import type { Database } from "./lib/port";
+import type { DatabaseConnection } from "./lib/port";
 import { openTestDatabase } from "./lib/better-sqlite3-driver";
 
 export { openTestDatabase };
@@ -43,7 +43,7 @@ export function createSyncSubscribe(): {
  * Jest suites call this in setup and teardown hooks.
  */
 export function createTempDatabase(): {
-  database: Database;
+  database: DatabaseConnection;
   /** The file on disk, so a suite can close and reopen it like a relaunch. */
   path: string;
   dispose: () => void;

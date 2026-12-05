@@ -5,10 +5,10 @@ description: Orchestrate JBDC tickets through ticket-implementer and ticket-repa
 You are the orchestrator for JBDC tickets: $ARGUMENTS
 
 You never implement a ticket yourself. You dispatch `ticket-implementer` (one ticket's steps) and
-`ticket-repairer` (one repair brief) subagents, review their diffs, and merge.
+`ticket-repairer` (one repair brief) subagents, check their scope, and merge.
 Work from a session whose agent allows shell without prompts (the default `plan` agent does), on the
 strongest chat model available. The division of labour: the orchestrator supplies the judgement —
-frontier checks, review aggregation, repair briefs, verdicts — while the ticket agents run a
+frontier checks, scope skims, verdicts — while the ticket agents run a
 cheap model of your choosing and only execute steps.
 
 Tool note: `shell`, `read`, `write`, `edit`, and `subagent` are top-level tools — call them directly.
@@ -49,10 +49,20 @@ For each ticket number in $ARGUMENTS:
 
 ```
 gh issue view <n> --json number,title,state,body,labels,blockedBy \
-  --jq '{title, state, labels: [.labels[].name], open_blockers: [.blockedBy.nodes[] | select(.state=="OPEN") | .number], has_steps: (.body | contains("## Steps")), body}'
+  --jq '{title, state, labels: [.labels[].name], open_blockers: [.blockedBy.nodes[] | select(.state=="OPEN") | .number], has_steps: (.body | test("(?m)^## Steps[ \\t]*$")), body}'
 ```
 
 The body rides along in the same response: it feeds the step count (§4.1) and the path estimate (§2b), so read it from here instead of fetching the ticket again.
+
+When the body carries `## Parent`, fetch the parent's `## Implementation Decisions` with one
+`gh issue view <parent> --json body` and read each acceptance criterion against them. A criterion that
+contradicts a merged decision is a frontier stop: name the criterion and the decision, and ask before
+cutting the worktree. Keep the decisions for §4.2's review prompt.
+
+A ticket with no `## Parent` inherits the `## Decisions` of the ticket it is blocked by, when that
+blocker is itself a ticket (`## Steps` present) rather than a spec: read that section and hold it
+beside the criteria the same way. A child published without the link is common; the blocking edge is
+the record that survives.
 
 Skip, and report, any ticket that is closed, lacks `ready-for-agent`, has an open blocker, or lacks `## Steps`.
 A blocker whose work is already in the slice counts as satisfied while its issue is open: check
@@ -97,6 +107,10 @@ Estimate the candidate's paths from its `## Steps`, its acceptance criteria, and
 A ticket does not run while another in-flight ticket can touch the same file. Count these as the same file: the same
 path, the same feature package under `src/features`, or a reducer and the test file that drives it.
 
+A docs path is the exception: hold only when both tickets edit the same heading or section of it. Two tickets that
+each add their own entry to `docs/CODE-VOCABULARY.md` dispatch in parallel; merge the later branch after the earlier
+one, and report a doc conflict at merge rather than holding both at the gate.
+
 If they collide: do not dispatch. Do not cut its worktree. Do not post its Base. Hold it, and say so at once, in one
 line: `Held #<n>: overlaps #<m> on <path>. Queued behind #<m>.` Dispatch it only after `<m>` merges.
 
@@ -107,6 +121,13 @@ If the overlap appears after both are already writing:
 - keep the one closer to green and cancel the other — the user stops that session, because no tool here kills a running
   subagent;
 - never merge both and reconcile later.
+
+Probe each candidate against the base before cutting anything. For every `## Steps` item, check that the code and
+the tests it names are absent at base: `git -C /home/echo/workspace/jbdc log -S'<symbol>' --oneline <slice>`, plus a
+grep for the test names the step cites. A ticket whose named behaviour and tests already exist at base is
+**satisfied at base**: report it with the commits that delivered it, cut no worktree, dispatch nothing, and let the
+user close it. A dispatch exists to land commits, so never send one to manufacture a commit for work already in
+the slice.
 
 ## 3. Dispatch
 
@@ -123,79 +144,65 @@ Do not paste skills into the prompt.
 
 ## 4. Review each report
 
-1. `git -C /home/echo/workspace/wt/<n> log --oneline <base>..HEAD` — on the first review, before any repair, commit count must equal the ticket's `## Steps` count, one commit per step, typed `implement (#<n>): behaviour`. A mismatch is a repair finding before any review runs. After a repair the branch carries steps + one `review` commit; do not reapply the count to a delta review.
-2. Load the `code-review` skill and run it here, against the worktree: fixed point `<base>`, diff command `git -C /home/echo/workspace/wt/<n> diff <base>...HEAD`, commit list from the same worktree, spec the ticket itself (`gh issue view <n>`). You own its step 4: start the two axis subagents yourself. The harness permits one level of subagent, so they run at level one from here; a subagent that loaded this skill would need level two, and the harness refuses it. Its Standards axis covers the `CODING_STANDARDS.md` judgement calls; its Spec axis covers each acceptance criterion and flags anything outside the ticket's scope. Give the Standards axis the ticket body too, and say that the body is spec: wording it mandates — a doc citation, a commit subject — is not a standards breach.
-3. Aggregate the two reports, read the diff yourself, and rule. The reports inform the verdict, they are not it: anything outside the ticket's scope in the diff is a finding, not a bonus.
-4. Record which model dispatched the ticket: repair reuses it, and the report names it.
+1. `git -C /home/echo/workspace/wt/<n> log --oneline <base>..HEAD` — on the first review, compare the final commit list to the implementer's declared steps plus the exception commits it declared (a rename, generated files, steering, a broken baseline). Each step has one `implement (#<n>): behaviour` commit; each exception travels alone and was named in the first response. A missing step, an undeclared commit, or a step collapsed into another holds the ticket: send it back with the declared list; the repairer cannot add step commits. The one exception is a step whose code is forced by the previous step's signature change: it lands in that commit when the implementer named it in the first response, and its driving test still lands in its own step. After a repair the branch carries the same list plus one `review` commit; do not reapply the check to a delta review.
+2. Load the `code-review` skill and run it here, against the worktree: fixed point `<base>`, diff command `git -C /home/echo/workspace/wt/<n> diff <base>...HEAD`, commit list from the same worktree, spec the ticket itself (`gh issue view <n>`), plus the parent's `## Implementation Decisions` when the ticket carries a `## Parent`. Pass the model this ticket was dispatched with; the repair reuses it. You own its step 4: start the two axis subagents yourself. The harness permits one level of subagent, so they run at level one from here; a subagent that loaded this skill would need level two, and the harness refuses it. Its Standards axis covers the `CODING_STANDARDS.md` judgement calls; its Spec axis covers each acceptance criterion and flags anything outside the ticket's scope. Give the Standards axis the ticket body too, and say that the body is spec: wording it mandates — a doc citation, a commit subject, a field name — is not a standards breach, while a `## Decisions` bullet that asserts behaviour is a claim the review tests against the code and the docs it cites. Give the Spec axis `CODING_STANDARDS.md` and `DESIGN.md` to resolve conflicts only: a criterion a repo doc forbids or overrides is a **Conflict**, not a miss — name the criterion, the doc, and the winner. Repo docs win on imports; `DESIGN.md` wins on visual decisions.
+3. Skim the diff for scope; do not line-read it. `git diff --stat <base>...HEAD`, `git diff --name-only <base>...HEAD`, and the step subjects. Confirm the file set matches the ticket's package and screens; anything outside the ticket is a finding, not a bonus. The axes read the lines.
+4. Record which model dispatched the ticket: the repair reuses it, and the report names it.
 
 Verdict: merge, repair, or `device-pending`.
 
 A ticket whose app-verifiable criteria the implementer did not run is `device-pending`. `pnpm check` green settles
-the repo criteria, not the app ones. A device-pending ticket may merge for the chain, but §8 must name every unrun
-criterion; never report it as done.
+the repo criteria, not the app ones. A repo-verifiable criterion without named evidence is a repair finding;
+`device-pending` covers app criteria only. A device-pending ticket may merge for the chain, but §8 must name every
+unrun criterion; never report it as done.
 
 ## 5. Merge
 
 ```
 test "$(git -C /home/echo/workspace/jbdc rev-parse --abbrev-ref HEAD)" = "<slice>"   # §0's branch, not a constant
 git -C /home/echo/workspace/jbdc merge --ff-only ticket/<n>-<slug>   # else --no-ff, resolve here
-cd /home/echo/workspace/jbdc && pnpm check
+git -C /home/echo/workspace/wt/<n> checkout --detach "$(git -C /home/echo/workspace/jbdc rev-parse HEAD)"
+(cd /home/echo/workspace/wt/<n> && pnpm check)
 git -C /home/echo/workspace/jbdc worktree remove /home/echo/workspace/wt/<n>
 ```
+
+An `--no-ff` merge keeps git's default `Merge …` subject, or names one (`Merge #<n>: <what>`). Never
+pass a lowercase `-m`: the commit-msg hook exempts only subjects starting `Merge `, and a rejected
+merge is left staged.
 
 Before the merge, read the implementer's app-criteria lines. A `device-pending` merge is allowed only with those
 criteria named in §8; the user runs the build before closing the ticket.
 If the merge conflicts, send the ticket back with the conflict paths; do not resolve it inside the subagent.
-If `pnpm check` fails on the merged tree, the ticket is not green — revert the merge, report, move on.
+The gate runs in the ticket worktree, at the merge commit, because the integration checkout is also the user's
+working copy: their uncommitted edits redden a tree the merge did not touch. The worktree already has its install,
+so the gate costs nothing extra.
+If `pnpm check` fails on the merged tree, separate cause before verdict. A failure confined to files outside the
+ticket's diff is a dirty checkout or a broken baseline — confirm it at the merge commit in a scratch worktree,
+report it, and do not revert. A failure inside the ticket's diff means the ticket is not green — revert the merge,
+report, move on.
 
-## 6. Repair
+## 6. Repair belongs to review
 
-At most one repair round per ticket, one fresh `ticket-repairer` on the same branch and the same model
-the ticket was dispatched with (§4). The repairer reads the brief as **raw Markdown** through `gh`, so write it
-to be scanned as text: a heading per section, one row per finding, no run-on paragraph.
+Load `code-review`; its `dispatch-repair` step runs in this session. When the aggregate has `Fix` items, you write
+and post the brief, then dispatch one `ticket-repairer` on the same branch and model; the skill owns the brief's
+format and the one-round rule, and you own the judgement that produced the rows. `code-review` §6 then re-reviews
+the delta. A clean review posts a `Reviewed at <sha> — no Fix items` comment and returns.
 
-Write the brief to `/tmp/opencode/repair-<n>.md`, fill the `Reviewed at` line from
-`git -C /home/echo/workspace/wt/<n> rev-parse HEAD` — paste the command's output, never a SHA typed from memory —
-and post it with `gh issue comment <n> --body-file /tmp/opencode/repair-<n>.md`. Never put a brief in `--body`;
-apostrophes and backticks break the shell string.
+After the repair returns, read the delta in full:
 
-````
-## Repair brief — #<n>
+```
+git -C /home/echo/workspace/wt/<n> diff <reviewed-head>..HEAD
+```
 
-Reviewed at `<head>` · base `<sha>` · model `<model>`
+Judge three things: the hunks match the brief's `Fix` rows, nothing outside them moved, and the shape is the one
+the brief named. This is the only independent look at the repair, because the reviewer commissioned it.
 
-### Fix
-
-| # | Item | Source |
-| --- | --- | --- |
-| 1 | <what to do, and the shape the code should take> | Standards `<file:line>` |
-| 2 | <...> | Spec AC <n> |
-
-### Not fixing
-
-| Item | Disposition | Reason |
-| --- | --- | --- |
-| <item> | Skip | Cosmetic; not re-reviewed. |
-| <item> | Reject | <why the finding is wrong>. |
-| <item> | Split | Real, out of scope → new ticket. |
-
-### Rules
-
-- Fix items only, in order. Anything else: report it, do not change it.
-- One `review (#<n>)` commit for the ticket; prose rides in it.
-- Report back: the SHA range, and any item you could not complete.
-````
-
-Six fix items maximum; keep table cells to one sentence and no `|` inside them. Each `Fix` row names the **shape**
-the code should take, not only the file it lives in: a row that says "read `view.stage`" comes back as
-`view.stage ?? state.kind`. Name the value whose fallback is dead, so the repairer deletes it instead of
-keeping it as a guard.
-
-Then re-review the delta the same way — load `code-review` §6 here, start only the axis that reported a hard
-violation, against `git diff <reviewed-head>..ticket/<n>-<slug>`. Cosmetic findings need no second review; the
-repairer checks those itself. The delta review judges the brief's `Fix` items and any new hard breach those items
-introduced. A finding outside the brief is recorded in §8 as a residual; it does not reopen repair. A still-broken
-`Fix` item marks the ticket stalled — report it; do not dispatch a second repair.
+Escalate to a full read only when the repair touches a file outside the brief, the delta review contradicts the
+repairer's report, or the ticket is `device-pending`. A still-broken `Fix` item marks the ticket stalled: report
+it; a plain still-broken item earns no further brief. A finding outside the brief is a residual in §8; it does not
+reopen repair, with one exception: a **regression** — a documented violation the delta review attributes to the
+repair's own hunks — holds the merge and earns one second repair scoped to that violation. When the regression needs
+a design decision rather than a repair, hold the branch and report.
 
 ## 7. Stalls
 
@@ -205,28 +212,37 @@ unknown model ID or a provider that is not connected: correct the `model` in thi
 same base, and do not count an attempt. Any other subagent that returns without a SHA range
 or with no commits gets one retry continuing from its last green commit (same worktree, same base). A second failure
 marks the ticket stalled: leave the branch, report, move on. Never attempt a third time, never "just fix it yourself".
+The exception is a no-commit return that names its steps as already at base: that is a **satisfied-at-base** report,
+not a failed attempt. Verify it against the base (`git log -S`, the tests it cites), report it, and do not retry — a
+retry can only duplicate commits.
 
 ## 8. Report
 
-Per ticket: verdict, base sha, SHA range, commit list, model as recorded, AC status, findings, merge result.
-If you rewrote a ticket branch's history, name the pre-rewrite head, the reason, and the tree check in that
-ticket's row.
+Per ticket: verdict, base sha, SHA range, commit list, model as recorded, brief link, repo ACs met/total, app ACs
+unrun, findings, merge result. If the branch's history was rewritten, name the pre-rewrite head, the reason, and
+the tree check in that ticket's row.
 
 Read the models back once, across the whole wave:
 
 ```
 sqlite3 -column ~/.local/share/opencode/opencode.db \
-  "select substr(title,1,34) as session, model->>'$.variant' as variant,
+  "select substr(title,1,34) as session, agent, model->>'$.variant' as variant,
           tokens_reasoning as reasoning, tokens_output as output
      from session_v2
-    where model->>'$.providerID'='opencode-go'
-      and (title like 'Implement ticket%' or title like 'Repair ticket%')
+    where agent in ('ticket-implementer','ticket-repairer')
+      and time_created > strftime('%s','now','-1 day')
     order by time_created desc limit 20;"
 ```
 
 A requested `#max` answers as `variant = max` with reasoning tokens above zero. A null variant means the
-dispatch dropped the switch, whatever the tool call accepted.
+dispatch dropped the switch, whatever the tool call accepted. The subagent's title is its dispatch
+`description` (§3's prompt fixes that as `Implement #<n>`), so a title filter for `Implement ticket%` matches
+nothing; select on `agent` instead. Review-axis sessions inherit this session's model, so their variant reads
+`high` rather than `max`.
 
 Held tickets, each with the blocking ticket and the path: `#<n> held behind #<m> (path)`.
 Then: integration branch name and tip, `pnpm check` result, tickets stalled or skipped with reasons, and the open question list.
-Never push, never close tickets, never tick AC boxes, never edit issue bodies or labels — the user does that.
+Never push, never close tickets, never edit labels, never edit a body beyond a tick — the user does that. Tick the
+repo criteria only when the user asks, with `node scripts/tick-issue.mjs <plan.json>`: one exact needle per
+criterion, and it aborts before writing when a needle misses or is ambiguous. Never tick an app criterion, and
+never tick `## Done when`.

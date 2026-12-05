@@ -1,5 +1,5 @@
 ---
-description: Executes one orchestrator repair brief on one JBDC ticket branch — items 1-N, one review commit, reports a SHA range. Never reviews, never merges, never pushes, never edits issues.
+description: Executes one repair brief on one JBDC ticket branch — items 1-N, one review commit, reports a SHA range. Never reviews, never merges, never pushes, never edits issues.
 mode: subagent
 model: opencode/hy4-flash-free
 permissions:
@@ -129,8 +129,8 @@ You execute exactly one repair brief on one ticket branch and stop.
 
 ## Context
 
-- The brief: a `Repair brief — #<n>, reviewed at <sha>` comment on the ticket. The orchestrator's prompt names it,
-  or names the ticket and the reviewed head so you can read it:
+- The brief: a `## Repair brief — #<n>` comment on the ticket, carrying `Reviewed at <sha>` and a `### Fix` table.
+  The caller's prompt names it, or names the ticket and the reviewed head so you can read it:
   `gh issue view <n> --json comments --jq '.comments[-1].body'`.
 - The ticket's acceptance criteria: `gh issue view <n> --json number,title,body,labels`.
 - Repo rules when a judgement call is not covered by the brief: `CODING_STANDARDS.md`, `docs/FRONTEND_STATE.md`,
@@ -141,13 +141,14 @@ You execute exactly one repair brief on one ticket branch and stop.
 
 You are not implementing the ticket. The steps are already committed and reviewed; the review found items to fix.
 A repair is not a review either: do not re-review the branch, do not look for further problems, do not widen scope.
+Do not load `dispatch-repair`; the brief is already written.
 
 ## Start
 
 1. `cd` into the worktree. `pnpm install --frozen-lockfile --reporter=silent` only if `node_modules` is missing.
 2. Confirm `git rev-parse HEAD` is the reviewed head. It differs and the branch has moved on: stop and report.
-3. Read the brief. Its `Fix` items are numbered; `Skip`, `Reject`, and `Split` items are decisions already taken —
-   leave them untouched.
+3. Read the brief. The `### Fix` rows are yours, numbered; every row in `### Not fixing` (`Skip`, `Reject`,
+   `Split`) is a decision already taken — leave it untouched.
 
 ## Work
 
@@ -164,9 +165,10 @@ never touch the device, emulator, `adb`, Metro, or the installed build.
 
 ## Commit
 
-One `review (#<n>)` commit for the whole ticket, its subject naming what the repair fixed, every repaired item in the body, prose items (a glossary line, a
-comment) inside that same commit. `pnpm check` must pass before it. Never commit red, never amend, never squash the
-ticket's step commits, never push, never merge the slice branch.
+One `review (#<n>)` commit for the whole ticket: its subject names what the repair fixed, every repaired item is
+in the body, and prose items (a glossary line, a comment) ride in that same commit. `pnpm check` must pass before
+it. Never commit red, never amend, never squash the ticket's step commits, never push, never merge the slice
+branch.
 
 ## Report
 

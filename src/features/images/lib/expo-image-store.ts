@@ -17,7 +17,7 @@ function pathOf(file: ImageFile): File {
  * The app adapter for the Image store port: files live in the catalog's image
  * directory, keyed by the SHA-256 of their bytes. Mechanical, like the database
  * adapters — it hashes, copies and deletes, and the rules it serves stay in the
- * write path. The same bytes answer the same key, so they are stored once.
+ * image writes. The same bytes answer the same key, so they are stored once.
  */
 export function createExpoImageStore(): ImageStore {
   return {

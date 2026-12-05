@@ -1,12 +1,17 @@
 import type { ImageKind } from "@/features/database";
-import type { ImagePickResult } from "./image-picker";
+import {
+  armedDeleteReducer,
+  clearArmedDelete,
+  type ArmedDeleteState,
+} from "./armed-delete-reducer";
+import type { ImagePickResult, ImageSource } from "./image-picker";
 import type {
   ImageAddNoteChange,
   ImageAddNoteResult,
-  ImageAttachResult,
   ImageRemoveNoteChange,
   ImageRemoveNoteResult,
-} from "./records";
+} from "./note-records";
+import type { ImageAttachResult } from "./records";
 
 /**
  * One image as the journey reads it: what it is and the stage it belongs to.
@@ -38,10 +43,31 @@ export type ImageNoteComposer = {
 };
 
 /**
+ * The plus card's sheet: the stage it was opened from, waiting for the owner to
+ * choose where the files come from. The stage rides on the sheet, so the write
+ * lands on the stage the card sat on even if a live read moves the gallery
+ * meanwhile.
+ */
+export type AttachSheetState = {
+  kind: ImageKind;
+};
+
+/**
+ * The one line the stage block reads after an attach: the camera's permission
+ * was refused, which is worth saying exactly; the write did not take, which is
+ * the one line about the images; or some picked files were already on the
+ * Design, which is a count rather than a failure. A cancel says nothing, so it
+ * never becomes a notice.
+ */
+export type AttachNotice =
+  { kind: "camera-denied" } | { kind: "could-not-add" } | { kind: "already-added"; count: number };
+
+/**
  * The gallery's decisions: which stage the stage block shows, whether its row
- * is open, which image the pager shows, whether the last attach failed, whether
- * the notes sheet is open, the inline note composer, and the armed delete row.
- * The selections are ids; the live list derives the rows.
+ * is open, which image the pager shows, the notice the last attach left,
+ * whether the source sheet is open, whether the notes sheet is open, the inline
+ * note composer, and the armed delete row. The selections are ids; the live
+ * list derives the rows.
  */
 export type GalleryState = {
   /** The Design this gallery shows; every effect names it. */
@@ -61,30 +87,34 @@ export type GalleryState = {
    */
   stageRowOpen: boolean;
   /**
-   * The last attach did not land. The stage is exactly as it was, so the block
-   * says the images could not be added rather than a failed write reading as a
-   * cancel; a new attach press or a stage press clears it.
+   * The notice the last attach left, or null when it left no notice or none was
+   * tried. The stage is exactly as it was, so the block says what happened
+   * rather than a failed write reading as a cancel; a new attach press or a
+   * stage press clears it.
    */
-  attachFailed: boolean;
+  attachNotice: AttachNotice | null;
+  /** The plus card's source sheet: its stage while it is open; null when closed. */
+  attachSheet: AttachSheetState | null;
   /** Whether the current image's notes sheet is open. */
   notesSheetOpen: boolean;
   /** The expanded inline note composer for the current image; null when collapsed. */
   imageNoteComposer: ImageNoteComposer | null;
-  /** The note row whose first delete press armed it; null when none is armed. */
-  armedNoteId: string | null;
+  /** The armed-delete slice: the notes sheet's note whose first delete press armed it, or null. */
+  armedNoteId: ArmedDeleteState;
 };
 
 /**
  * The writes the gallery asks for, as data for its thin runner. A note is
  * declared where the state that names it lives: the composer holds its image
  * and words, and a note row holds its id. The Design and the change ride the
- * effect, so the runner calls the write path without building anything itself.
- * The plus press declares a pick-and-attach instead of a change: the files are
- * unknown until the picker answers, so the effect names the Design and the
- * stage, and the runner builds the attach from what the picker returned.
+ * effect, so the runner calls its write without building anything itself.
+ * A source choice declares a pick-and-attach instead of a change: the files are
+ * unknown until the picker answers, so the effect names the Design, the stage,
+ * and the source, and the runner builds the attach from what the picker
+ * returned.
  */
 export type GalleryEffect =
-  | { type: "attach-images"; designId: string; kind: ImageKind }
+  | { type: "attach-images"; designId: string; kind: ImageKind; source: ImageSource }
   | { type: "add-image-note"; designId: string; change: ImageAddNoteChange }
   | { type: "remove-image-note"; designId: string; change: ImageRemoveNoteChange };
 
@@ -112,27 +142,28 @@ export type GalleryGesture =
 export type GalleryEvent =
   | Exclude<GalleryFact, GalleryGesture>
   | { type: "images-read"; stages: readonly GalleryStage[]; cover: string | null }
-  | { type: "attach-failed" }
+  | { type: "attach-noticed"; notice: AttachNotice }
   | { type: "image-note-added"; imageId: string }
   | (GalleryGesture & { stages: readonly GalleryStage[] });
 
 /**
  * Every fact a component can send the gallery. A gesture names what the owner
  * did; the door attaches the live journey the reducer needs. The facts only the
- * runner reports — a read, a failed attach, a stored note — are absent, so a
+ * runner reports — a read, the attach notice, a stored note — are absent, so a
  * component cannot forge one.
  */
 export type GalleryFact =
   | GalleryGesture
   | { type: "attach-pressed"; kind: ImageKind }
+  | { type: "attach-source-pressed"; source: ImageSource }
+  | { type: "attach-sheet-closed" }
   | { type: "image-note-composer-opened" }
   | { type: "image-note-composer-closed" }
   | { type: "image-note-draft-changed"; draft: string }
   | { type: "image-note-save-pressed" }
   | { type: "image-note-delete-pressed"; noteId: string }
   | { type: "notes-button-pressed" }
-  | { type: "notes-sheet-closed" }
-  | { type: "image-detail-closed" };
+  | { type: "notes-sheet-closed" };
 
 /** The picker's answer that picked no file: a change of mind, or a refused permission. */
 type PickEnding = Extract<ImagePickResult, { kind: "cancelled" } | { kind: "denied" }>;
@@ -159,10 +190,10 @@ type GalleryRemoveNoteAttempt = {
 
 /**
  * One gallery write attempt: the change the gallery declared where its fold
- * reads it, and the ending it observed. Each write's ending is the write path's
- * own answer for that change kind, plus the picker's answer for an attach,
- * because the write path narrows the rest at its interface and answers a failed
- * store instead of throwing. The fold is therefore total and has no branch for
+ * reads it, and the ending it observed. Each write's ending is that write's own
+ * answer for its change kind, plus the picker's answer for an attach, because
+ * the write narrows the rest at its interface and answers a failed store
+ * instead of throwing. The fold is therefore total and has no branch for
  * an ending its write cannot produce, and needs no guard to tell the writes
  * apart.
  */
@@ -170,21 +201,26 @@ export type GalleryWriteAttempt =
   GalleryAttachAttempt | GalleryAddNoteAttempt | GalleryRemoveNoteAttempt;
 
 /**
- * What an attach owes: a cancel and a stored write say nothing — the live read
- * carries the landing, and a change of mind is not a failure — while a denial,
- * a refusal, a vanished Design row, and a store that could not take the file
- * all say the images did not land.
+ * What an attach owes: a cancel says nothing — the live read carries the
+ * landing, and a change of mind is not a notice — while a denied permission
+ * says the camera is off and every other miss says the images did not land. A
+ * stored attach that skipped files says how many the Design already had; with
+ * no skips the live read is the only news.
  */
 function attachOutcome({ ending }: GalleryAttachAttempt): GalleryEvent[] {
   switch (ending.kind) {
     case "cancelled":
-    case "stored":
       return [];
+    case "stored":
+      return ending.skipped > 0
+        ? [{ type: "attach-noticed", notice: { kind: "already-added", count: ending.skipped } }]
+        : [];
     case "denied":
+      return [{ type: "attach-noticed", notice: { kind: "camera-denied" } }];
     case "refused":
     case "design-missing":
     case "store-failed":
-      return [{ type: "attach-failed" }];
+      return [{ type: "attach-noticed", notice: { kind: "could-not-add" } }];
   }
 }
 
@@ -248,7 +284,8 @@ export function createInitialGalleryState(designId: string): GalleryState {
     imageId: null,
     awaitingKind: null,
     stageRowOpen: true,
-    attachFailed: false,
+    attachNotice: null,
+    attachSheet: null,
     notesSheetOpen: false,
     imageNoteComposer: null,
     armedNoteId: null,
@@ -431,7 +468,7 @@ function selected(state: GalleryState, kind: ImageKind, imageId: string | null):
     imageId,
     notesSheetOpen: false,
     imageNoteComposer: null,
-    armedNoteId: null,
+    armedNoteId: clearArmedDelete(state.armedNoteId),
   };
 }
 
@@ -506,16 +543,20 @@ export function galleryAfterRead(
  * order, within a stage and then across the next filled one, stopping at either
  * end, and leaves the row open or closed as it was. A pager
  * settle selects the image it landed on, by the same rule as a thumb press. An
- * attach that failed is a flag the stage block reads until the owner tries
- * again or presses a stage, and it never moves the selection. The notes button
- * opens the current image's notes sheet; Add note expands the inline composer,
- * which collapses once its note lands while the sheet stays open, and is
- * dropped when the sheet closes or the owner moves on. A delete press only
- * arms its row, and a second press on the same row declares exactly one
- * removal; closing the sheet or the image detail disarms it, so a return visit
- * never deletes on its first press. The result carries the writes the event
- * declares: the plus press declares its pick, the notes' own presses declare
- * their writes, and every other event declares none.
+ * attach's notice is what the stage block reads until the owner tries again or
+ * presses a stage, and it never moves the selection. The plus press
+ * opens the source sheet on the stage the card sat on; a source row closes it
+ * and declares the pick for that stage, so the files land where the card was
+ * even if a read moved the gallery meanwhile, and closing the sheet declares
+ * nothing. The notes button opens the current image's notes sheet; Add note
+ * expands the inline composer, which collapses once its note lands while the
+ * sheet stays open, and is dropped when the sheet closes or the owner moves on.
+ * A delete press is the armed-delete slice's: its first press arms one row, and
+ * a second press on that row declares one removal. Closing the sheet disarms it
+ * through the slice, so a return visit never deletes on its first press. The
+ * result carries the writes
+ * the event declares: a source choice declares its pick, the notes' own presses
+ * declare their writes, and every other event declares none.
  */
 export function galleryReducer(state: GalleryState, event: GalleryEvent): GalleryResult {
   switch (event.type) {
@@ -527,7 +568,7 @@ export function galleryReducer(state: GalleryState, event: GalleryEvent): Galler
       // toggles the row and leaves the selection alone; pressing another stage
       // selects its oldest image and opens the row.
       if (galleryView(event.stages, state).stage?.kind === event.kind) {
-        return only({ ...state, stageRowOpen: !state.stageRowOpen, attachFailed: false });
+        return only({ ...state, stageRowOpen: !state.stageRowOpen, attachNotice: null });
       }
 
       const stage = event.stages.find((candidate) => candidate.kind === event.kind);
@@ -537,7 +578,7 @@ export function galleryReducer(state: GalleryState, event: GalleryEvent): Galler
         ...selected(state, event.kind, first?.id ?? null),
         awaitingKind: first ? null : event.kind,
         stageRowOpen: true,
-        attachFailed: false,
+        attachNotice: null,
       });
     }
 
@@ -554,15 +595,35 @@ export function galleryReducer(state: GalleryState, event: GalleryEvent): Galler
     }
 
     case "attach-pressed":
-      // The plus card names the stage it sits on, so the write and the rail
+      // The plus card names the stage it sits on, so the sheet and the write
       // cannot drift apart and the stage is derived once.
-      return {
-        state: { ...state, attachFailed: false },
-        effects: [{ type: "attach-images", designId: state.designId, kind: event.kind }],
-      };
+      return only({ ...state, attachNotice: null, attachSheet: { kind: event.kind } });
 
-    case "attach-failed":
-      return only({ ...state, attachFailed: true });
+    case "attach-source-pressed": {
+      // The choice is made against the stage the sheet opened on. With no
+      // sheet open there is nothing to attach for, so the press says nothing.
+      const sheet = state.attachSheet;
+
+      if (!sheet) return only(state);
+
+      return {
+        state: { ...state, attachSheet: null },
+        effects: [
+          {
+            type: "attach-images",
+            designId: state.designId,
+            kind: sheet.kind,
+            source: event.source,
+          },
+        ],
+      };
+    }
+
+    case "attach-sheet-closed":
+      return only(state.attachSheet ? { ...state, attachSheet: null } : state);
+
+    case "attach-noticed":
+      return only({ ...state, attachNotice: event.notice });
 
     case "image-note-composer-opened":
       // A note needs the image it explains; with none selected there is nothing
@@ -607,24 +668,30 @@ export function galleryReducer(state: GalleryState, event: GalleryEvent): Galler
           }
         : only(state);
 
-    case "image-note-delete-pressed":
-      // The first press only arms its row; a second press on the same row
-      // declares exactly one removal and disarms it. The live read drops the row
-      // once the write lands, and arming another id replaces this one.
-      if (state.armedNoteId !== event.noteId) {
-        return only({ ...state, armedNoteId: event.noteId });
-      }
+    case "image-note-delete-pressed": {
+      // The armed-delete slice owns the press rule: its first press arms the
+      // row, and a second press on that row answers the id it confirms. The
+      // live read drops the row once that removal lands.
+      const press = armedDeleteReducer(state.armedNoteId, {
+        type: "delete-pressed",
+        noteId: event.noteId,
+      });
+      const next = { ...state, armedNoteId: press.state };
+      const confirmed = press.confirmedNoteId;
 
-      return {
-        state: { ...state, armedNoteId: null },
-        effects: [
-          {
-            type: "remove-image-note",
-            designId: state.designId,
-            change: { kind: "remove-note", noteId: event.noteId },
-          },
-        ],
-      };
+      return confirmed === null
+        ? only(next)
+        : {
+            state: next,
+            effects: [
+              {
+                type: "remove-image-note",
+                designId: state.designId,
+                change: { kind: "remove-note", noteId: confirmed },
+              },
+            ],
+          };
+    }
 
     case "image-note-added": {
       // The note landed on the image the composer was opened for. A read that
@@ -643,13 +710,13 @@ export function galleryReducer(state: GalleryState, event: GalleryEvent): Galler
 
     case "notes-sheet-closed":
       // Every close — the control, a drag, the scrim, or Back — sends this one
-      // fact. It drops the draft and the arming, so a return visit starts
-      // collapsed and never deletes on its first press.
-      return only({ ...state, notesSheetOpen: false, imageNoteComposer: null, armedNoteId: null });
-
-    case "image-detail-closed":
-      // One row is armed at a time, and closing the detail ends the arming: a
-      // return visit must never delete on its first press.
-      return only({ ...state, armedNoteId: null });
+      // fact. It drops the draft and the arming through the slice, so a return
+      // visit starts collapsed and never deletes on its first press.
+      return only({
+        ...state,
+        notesSheetOpen: false,
+        imageNoteComposer: null,
+        armedNoteId: clearArmedDelete(state.armedNoteId),
+      });
   }
 }

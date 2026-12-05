@@ -91,8 +91,9 @@ export function useLiveRead<Row extends object>(
 
 /**
  * Opens the catalog database once for the app and closes it on unmount.
- * Every screen reads the handle through `useDatabase` and subscribes through
- * `useLiveRead`.
+ * Every screen reads the narrow `Database` through `useDatabase` and
+ * subscribes through `useLiveRead`; the provider keeps the one connection's
+ * close beside it.
  *
  * A rendered test supplies its own `database` and a synchronous `subscribe`;
  * an injected database belongs to the caller and is not closed here.
@@ -107,17 +108,24 @@ export function DatabaseProvider({
       return {
         database: providedDatabase,
         subscribe: providedSubscribe ?? NO_SUBSCRIBE,
+        close: null,
       };
     }
 
-    return openAppDatabaseWithLiveReads();
+    const opened = openAppDatabaseWithLiveReads();
+
+    return {
+      database: opened.database,
+      subscribe: opened.subscribe,
+      close: opened.database.close,
+    };
   });
 
   useEffect(() => {
-    if (providedDatabase) return;
+    if (!connection.close) return;
 
-    return () => connection.database.close();
-  }, [connection, providedDatabase]);
+    return connection.close;
+  }, [connection]);
 
   return (
     <SubscribeContext.Provider value={connection.subscribe}>

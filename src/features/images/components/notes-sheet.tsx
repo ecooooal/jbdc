@@ -8,7 +8,7 @@ import { Icon } from "@/shared/components/ui/icon";
 import { Text } from "@/shared/components/ui/text";
 import { Textarea } from "@/shared/components/ui/textarea";
 import type { GalleryFact, ImageNoteComposer } from "../lib/gallery-reducer";
-import { IMAGE_NOTE_MAX_LENGTH } from "../lib/image-notes";
+import { IMAGE_NOTE_NAME_POLICY } from "../lib/image-notes";
 import type { ImageNote } from "../lib/images";
 import { NotesList } from "./notes-list";
 
@@ -85,7 +85,7 @@ export function NotesSheet({
                 accessibilityLabel="New note"
                 placeholder="What did you decide here, and why?"
                 numberOfLines={3}
-                maxLength={IMAGE_NOTE_MAX_LENGTH}
+                maxLength={IMAGE_NOTE_NAME_POLICY.cap}
                 value={composer.draft}
                 onChangeText={(draft) => send({ type: "image-note-draft-changed", draft })}
                 autoFocus

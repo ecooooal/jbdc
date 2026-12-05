@@ -1,13 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { DESIGN_STATUSES } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
-import {
-  changeStatus,
-  createDesign,
-  designStatusLabel,
-  getDesign,
-  recordDecision,
-} from "@/features/designs";
+import { changeStatus, designStatusLabel, getDesign, recordDecision } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { listDesignEvents } from "@/features/history";
 
 let database: ReturnType<typeof createTempDatabase>["database"];
@@ -23,7 +18,7 @@ afterEach(() => {
 
 describe("the designs Status write", () => {
   test("a rejection writes one decision Event carrying the Status move", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
     const result = changeStatus(
       database,
@@ -47,7 +42,7 @@ describe("the designs Status write", () => {
   });
 
   test("a rejection with both why fields blank still writes one Event", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
     changeStatus(
       database,
@@ -67,7 +62,7 @@ describe("the designs Status write", () => {
   });
 
   test("stores the reason and the potential improvements on the rejection", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
     changeStatus(
       database,
@@ -89,7 +84,7 @@ describe("the designs Status write", () => {
   });
 
   test("a non-rejected move writes status_change with no reason", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
     changeStatus(database, design.id, { status: "approved" }, 20);
 
@@ -109,7 +104,7 @@ describe("the designs Status write", () => {
 
   test("accepts every one of the six Statuses", () => {
     for (const status of DESIGN_STATUSES) {
-      const design = createDesign(database, { name: `A ${status} design` }, 10);
+      const design = createStoredDesign(database, { name: `A ${status} design` }, 10);
       const change =
         status === "rejected" ? { status, reason: null, potentialImprovements: null } : { status };
 
@@ -120,7 +115,7 @@ describe("the designs Status write", () => {
   });
 
   test("a move to the Status the Design already has writes nothing", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
     expect(changeStatus(database, design.id, { status: "concept" }, 20)).toEqual({
       kind: "stored",
@@ -131,7 +126,7 @@ describe("the designs Status write", () => {
   });
 
   test("a rejection moves the Design's updatedAt with its Event", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
     changeStatus(
       database,
@@ -147,7 +142,7 @@ describe("the designs Status write", () => {
   });
 
   test("a revival writes status_change and leaves the rejection Event readable", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
     changeStatus(
       database,
@@ -184,14 +179,21 @@ describe("the designs Status write", () => {
 });
 
 describe("the Status label rule", () => {
-  test("is exported from the designs entry and names each Status", () => {
+  test("names the five Statuses and offers no Archived", () => {
+    expect(DESIGN_STATUSES).toEqual([
+      "concept",
+      "in_development",
+      "approved",
+      "produced",
+      "rejected",
+    ]);
+    expect(DESIGN_STATUSES).not.toContain("archived");
     expect(DESIGN_STATUSES.map(designStatusLabel)).toEqual([
       "Concept",
       "In Development",
       "Approved",
       "Produced",
       "Rejected",
-      "Archived",
     ]);
   });
 });
@@ -199,7 +201,7 @@ describe("the Status label rule", () => {
 describe("the designs later-decision write", () => {
   /** A rejected Design, the state in which the owner adds a later decision. */
   function rejectedDesign() {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
     changeStatus(
       database,

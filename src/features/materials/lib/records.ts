@@ -1,9 +1,16 @@
 import { asc, eq, isNull } from "drizzle-orm";
-import type { Database, DatabaseHandle } from "@/features/database";
+import type { Database } from "@/features/database";
 import { declareLiveRead, materials } from "@/features/database";
+import { parseName, type NamePolicy } from "@/shared/lib/name-rule";
 
 /** A name is trimmed and must survive trimming; this is the only cap. */
 export const MATERIAL_NAME_MAX_LENGTH = 120;
+
+/** The Material's name policy: the shared rule's cap and the noun its sentences name. */
+export const MATERIAL_NAME_POLICY: NamePolicy = {
+  cap: MATERIAL_NAME_MAX_LENGTH,
+  noun: "material",
+};
 
 /** A Material as a picker needs it: enough to show and to select. */
 export type Material = {
@@ -15,27 +22,16 @@ export type CreateMaterialInput = {
   name: string;
 };
 
-export class InvalidMaterialNameError extends Error {
-  constructor(readonly reason: "empty" | "too_long" | "duplicate") {
-    super(
-      reason === "empty"
-        ? "A material needs a name."
-        : reason === "too_long"
-          ? `A material name can be at most ${MATERIAL_NAME_MAX_LENGTH} characters.`
-          : "That material is already in the list.",
-    );
-    this.name = "InvalidMaterialNameError";
-  }
-}
+/**
+ * The one answer a Material create gives: the row it stored, or the name rule
+ * that refused it. It never throws for a refusal; a database failure still
+ * throws.
+ */
+export type CreateMaterialResult =
+  { kind: "stored"; material: Material } | { kind: "refused"; field: "name"; message: string };
 
-function normalizeName(raw: string): string {
-  const name = raw.trim();
-
-  if (name.length === 0) throw new InvalidMaterialNameError("empty");
-  if (name.length > MATERIAL_NAME_MAX_LENGTH) throw new InvalidMaterialNameError("too_long");
-
-  return name;
-}
+/** The one sentence a live duplicate carries. */
+const DUPLICATE_NAME_MESSAGE = "That material is already in the list.";
 
 /**
  * The owner's Materials, alphabetical, without any she has removed. The live
@@ -71,37 +67,42 @@ export const materialsRead = declareLiveRead<MaterialsRows>({
  * before a Material was removed keeps its name. The live picker uses
  * `materialsQuery`, which hides those rows.
  */
-export function readMaterialNamesFrom(db: DatabaseHandle): ReadonlyMap<string, string> {
-  const rows = db.select({ id: materials.id, name: materials.name }).from(materials).all();
+export function readMaterialNames(database: Database): ReadonlyMap<string, string> {
+  const rows = database.db.select({ id: materials.id, name: materials.name }).from(materials).all();
 
   return new Map(rows.map((row) => [row.id, row.name]));
 }
 
-/** Reads every Material name once, deleted entries included. */
-export function readMaterialNames(database: Database): ReadonlyMap<string, string> {
-  return readMaterialNamesFrom(database.db);
-}
-
 /**
- * Writes one Material and returns it in the shape a picker selects. The name
- * is trimmed; an empty, over-long, or exact duplicate name (case-sensitive)
- * throws before anything is written. A name that belongs to a Material the
- * owner removed restores that row rather than inserting a second one, so a
- * name is never held twice and an old use keeps pointing at the same Material.
+ * Writes one Material and answers what it did: the row it stored, or the name
+ * rule that refused it. The name is trimmed; an empty, over-long, or exact
+ * duplicate name (case-sensitive) is refused before anything is written. A name
+ * that belongs to a Material the owner removed restores that row rather than
+ * inserting a second one, so a name is never held twice and an old use keeps
+ * pointing at the same Material.
  */
 export function createMaterial(
   database: Database,
   input: CreateMaterialInput,
   now: number = Date.now(),
-): Material {
-  const name = normalizeName(input.name);
+): CreateMaterialResult {
+  const parsed = parseName(input.name, MATERIAL_NAME_POLICY);
+
+  if (parsed.kind === "refused") {
+    return { kind: "refused", field: "name", message: parsed.message };
+  }
+
+  const name = parsed.name;
+
   const rows = database.db
     .select({ id: materials.id, deletedAt: materials.deletedAt })
     .from(materials)
     .where(eq(materials.name, name))
     .all();
 
-  if (rows.some((row) => row.deletedAt === null)) throw new InvalidMaterialNameError("duplicate");
+  if (rows.some((row) => row.deletedAt === null)) {
+    return { kind: "refused", field: "name", message: DUPLICATE_NAME_MESSAGE };
+  }
 
   const removed = rows[0];
 
@@ -112,7 +113,7 @@ export function createMaterial(
       .where(eq(materials.id, removed.id))
       .run();
 
-    return { id: removed.id, name };
+    return { kind: "stored", material: { id: removed.id, name } };
   }
 
   const material: Material = { id: database.newId(), name };
@@ -122,5 +123,5 @@ export function createMaterial(
     .values({ ...material, createdAt: now })
     .run();
 
-  return material;
+  return { kind: "stored", material };
 }

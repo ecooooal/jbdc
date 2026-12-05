@@ -3,9 +3,10 @@ import { eq } from "drizzle-orm";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { categories, materials, type Database } from "@/features/database";
-import { createDesign, writeDesign } from "@/features/designs";
-import { createMaterial } from "@/features/materials";
-import { createCategory, createCollection } from "@/features/taxonomy";
+import { writeDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
+import { createStoredMaterial } from "@/features/materials/testing";
+import { createStoredCategory, createStoredCollection } from "@/features/taxonomy/testing";
 import { database, live, renderDetail, setupDesignDetailFixtures } from "./design-detail-fixtures";
 
 jest.mock("expo-router", () => ({
@@ -50,7 +51,7 @@ function identityRegion() {
 }
 
 test("the header carries one kebab trigger and no text actions", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" });
+  const design = createStoredDesign(database, { name: "Silk slip dress" });
 
   await renderDetail(design.id);
 
@@ -62,7 +63,7 @@ test("the header carries one kebab trigger and no text actions", async () => {
 });
 
 test("the kebab holds History, Edit, and Change status as menu rows", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" });
+  const design = createStoredDesign(database, { name: "Silk slip dress" });
 
   await renderDetail(design.id);
 
@@ -75,7 +76,7 @@ test("the kebab holds History, Edit, and Change status as menu rows", async () =
 });
 
 test("choosing History in the header pushes the History route", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" });
+  const design = createStoredDesign(database, { name: "Silk slip dress" });
 
   await renderDetail(design.id);
 
@@ -88,7 +89,7 @@ test("choosing History in the header pushes the History route", async () => {
 });
 
 test("choosing Edit in the header pushes the Edit route", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" });
+  const design = createStoredDesign(database, { name: "Silk slip dress" });
 
   await renderDetail(design.id);
 
@@ -101,15 +102,15 @@ test("choosing Edit in the header pushes the Edit route", async () => {
 });
 
 test("renaming the Design's Category re-reads the header", async () => {
-  const category = createCategory(database, { name: "Dress" });
-  const design = createDesign(database, {
+  const category = createStoredCategory(database, { name: "Bridal" });
+  const design = createStoredDesign(database, {
     name: "Silk slip dress",
     categoryId: category.id,
   });
 
   await renderDetail(design.id);
 
-  expect(headerRegion().getByText("Dress")).toBeTruthy();
+  expect(headerRegion().getByText("Bridal")).toBeTruthy();
 
   database.db
     .update(categories)
@@ -123,8 +124,8 @@ test("renaming the Design's Category re-reads the header", async () => {
 });
 
 test("renaming a Material re-reads Detail", async () => {
-  const design = createDesign(database, { name: "Wool coat" });
-  const wool = createMaterial(database, { name: "Wool" });
+  const design = createStoredDesign(database, { name: "Wool coat" });
+  const wool = createStoredMaterial(database, { name: "Wool" });
 
   addMaterialUse(database, design.id, {
     materialId: wool.id,
@@ -144,9 +145,9 @@ test("renaming a Material re-reads Detail", async () => {
 });
 
 test("the fixed header carries the back control and the Design's place", async () => {
-  const category = createCategory(database, { name: "Dress" });
-  const collection = createCollection(database, { name: "Spring" });
-  const design = createDesign(
+  const category = createStoredCategory(database, { name: "Knitwear" });
+  const collection = createStoredCollection(database, { name: "Spring" });
+  const design = createStoredDesign(
     database,
     {
       name: "Silk slip dress",
@@ -166,13 +167,13 @@ test("the fixed header carries the back control and the Design's place", async (
 
   expect(headerRegion().getByRole("button", { name: "Back to Library" })).toBeTruthy();
   expect(headerRegion().getByText("Spring")).toBeTruthy();
-  expect(headerRegion().getByText("Dress")).toBeTruthy();
+  expect(headerRegion().getByText("Knitwear")).toBeTruthy();
   expect(headerRegion().queryByText(/Jan\s5,\s2026/)).toBeNull();
   expect(headerRegion().queryByText(/Feb\s12,\s2026/)).toBeNull();
 });
 
 test("the body opens on the identity block: name, Status pill, one date, and description", async () => {
-  const design = createDesign(
+  const design = createStoredDesign(
     database,
     { name: "Silk slip dress", description: "Bias cut, cowl neck." },
     Date.UTC(2026, 0, 5, 12),
@@ -189,7 +190,11 @@ test("the body opens on the identity block: name, Status pill, one date, and des
 });
 
 test("an edited Design shows both record dates once", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, Date.UTC(2026, 0, 5, 12));
+  const design = createStoredDesign(
+    database,
+    { name: "Silk slip dress" },
+    Date.UTC(2026, 0, 5, 12),
+  );
   writeDesign(
     database,
     design.id,
@@ -205,18 +210,18 @@ test("an edited Design shows both record dates once", async () => {
 });
 
 test("a Design with no Collection names it instead of leaving the line blank", async () => {
-  const category = createCategory(database, { name: "Dress" });
-  const design = createDesign(database, { name: "Silk slip dress", categoryId: category.id });
+  const category = createStoredCategory(database, { name: "Knitwear" });
+  const design = createStoredDesign(database, { name: "Silk slip dress", categoryId: category.id });
 
   await renderDetail(design.id);
 
   expect(headerRegion().getByText("No collection")).toBeTruthy();
-  expect(headerRegion().getByText("Dress")).toBeTruthy();
+  expect(headerRegion().getByText("Knitwear")).toBeTruthy();
 });
 
 test("a Design with no Category names it instead of leaving the line blank", async () => {
-  const collection = createCollection(database, { name: "Spring" });
-  const design = createDesign(database, {
+  const collection = createStoredCollection(database, { name: "Spring" });
+  const design = createStoredDesign(database, {
     name: "Silk slip dress",
     collectionId: collection.id,
   });
@@ -228,7 +233,7 @@ test("a Design with no Category names it instead of leaving the line blank", asy
 });
 
 test("a Design with neither Collection nor Category names both", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" });
+  const design = createStoredDesign(database, { name: "Silk slip dress" });
 
   await renderDetail(design.id);
 
@@ -237,9 +242,9 @@ test("a Design with neither Collection nor Category names both", async () => {
 });
 
 test("the body carries no joined Category and Collection line", async () => {
-  const category = createCategory(database, { name: "Dress" });
-  const collection = createCollection(database, { name: "Spring" });
-  const design = createDesign(database, {
+  const category = createStoredCategory(database, { name: "Knitwear" });
+  const collection = createStoredCollection(database, { name: "Spring" });
+  const design = createStoredDesign(database, {
     name: "Silk slip dress",
     categoryId: category.id,
     collectionId: collection.id,
@@ -247,13 +252,13 @@ test("the body carries no joined Category and Collection line", async () => {
 
   await renderDetail(design.id);
 
-  expect(screen.queryByText("Dress · Spring")).toBeNull();
-  expect(identityRegion().queryByText("Dress")).toBeNull();
+  expect(screen.queryByText("Knitwear · Spring")).toBeNull();
+  expect(identityRegion().queryByText("Knitwear")).toBeNull();
   expect(identityRegion().queryByText("Spring")).toBeNull();
 });
 
 test("Detail renders the identity block and the recorded Specification read-only", async () => {
-  const design = createDesign(database, {
+  const design = createStoredDesign(database, {
     name: "Silk slip dress",
     description: "Bias cut, cowl neck.",
     silhouette: "Relaxed A-line",
@@ -273,7 +278,7 @@ test("Detail renders the identity block and the recorded Specification read-only
 });
 
 test("Detail keeps every Specification row, marking unrecorded ones", async () => {
-  const design = createDesign(database, { name: "Silk slip dress", neckline: "Boat neck" });
+  const design = createStoredDesign(database, { name: "Silk slip dress", neckline: "Boat neck" });
 
   await renderDetail(design.id);
 
@@ -296,7 +301,7 @@ test("Detail keeps every Specification row, marking unrecorded ones", async () =
 });
 
 test("Detail renders recorded Creative direction rows and keeps the rest", async () => {
-  const design = createDesign(database, {
+  const design = createStoredDesign(database, {
     name: "Sunday Afternoon",
     concept: "A slow summer day",
     mood: "Romantic",
@@ -318,7 +323,7 @@ test("Detail renders recorded Creative direction rows and keeps the rest", async
 });
 
 test("switching to a section with nothing recorded keeps both tabs and every row", async () => {
-  const design = createDesign(database, {
+  const design = createStoredDesign(database, {
     name: "Sunday Afternoon",
     silhouette: "Relaxed A-line",
   });
@@ -338,7 +343,7 @@ test("switching to a section with nothing recorded keeps both tabs and every row
 });
 
 test("a design that has recorded nothing still shows both sections in full", async () => {
-  const design = createDesign(database, { name: "Unfinished idea" });
+  const design = createStoredDesign(database, { name: "Unfinished idea" });
 
   await renderDetail(design.id);
 
@@ -352,9 +357,9 @@ test("a design that has recorded nothing still shows both sections in full", asy
 });
 
 test("Detail renders recorded Material uses read-only", async () => {
-  const design = createDesign(database, { name: "Wool coat", silhouette: "Straight" });
-  const wool = createMaterial(database, { name: "Wool" });
-  const lining = createMaterial(database, { name: "Cupro lining" });
+  const design = createStoredDesign(database, { name: "Wool coat", silhouette: "Straight" });
+  const wool = createStoredMaterial(database, { name: "Wool" });
+  const lining = createStoredMaterial(database, { name: "Cupro lining" });
 
   addMaterialUse(database, design.id, {
     materialId: lining.id,
@@ -374,8 +379,8 @@ test("Detail renders recorded Material uses read-only", async () => {
 });
 
 test("a design with only Material uses opens on Specification", async () => {
-  const design = createDesign(database, { name: "Wool coat" });
-  const wool = createMaterial(database, { name: "Wool" });
+  const design = createStoredDesign(database, { name: "Wool coat" });
+  const wool = createStoredMaterial(database, { name: "Wool" });
 
   addMaterialUse(database, design.id, { materialId: wool.id, colour: "Charcoal", role: "main" });
 
@@ -387,7 +392,7 @@ test("a design with only Material uses opens on Specification", async () => {
 });
 
 test("Detail composes the gallery from the images module", async () => {
-  const design = createDesign(database, { name: "Early concept" });
+  const design = createStoredDesign(database, { name: "Early concept" });
 
   await renderDetail(design.id);
 

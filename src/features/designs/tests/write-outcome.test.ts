@@ -38,8 +38,11 @@ function attempt(
   return { type: "write-design", designId: DESIGN_ID, changes, now, result };
 }
 
-/** The one event that reports the write, closing every answer but a missing row. */
-const SETTLED = { type: "write-settled", designId: DESIGN_ID } as const;
+/** The one event that reports a stored write, closing every answer but a missing row. */
+const SETTLED_STORED = { type: "write-settled", designId: DESIGN_ID, stored: true } as const;
+
+/** The one event that reports a refused write. */
+const SETTLED_REFUSED = { type: "write-settled", designId: DESIGN_ID, stored: false } as const;
 
 describe("a write outcome", () => {
   test("every stored change becomes its own event, in the order declared, then one settle", () => {
@@ -47,7 +50,10 @@ describe("a write outcome", () => {
       writeOutcome(
         attempt({ fields: { name: "Wool coat" } }, stored([{ kind: "fields", design: STORED }])),
       ),
-    ).toEqual([{ type: "drafts-written", design: STORED, patch: { name: "Wool coat" } }, SETTLED]);
+    ).toEqual([
+      { type: "drafts-written", design: STORED, patch: { name: "Wool coat" } },
+      SETTLED_STORED,
+    ]);
 
     expect(
       writeOutcome(
@@ -90,7 +96,7 @@ describe("a write outcome", () => {
         fact: { type: "use-removed", useId: WOOL_USE.id },
         now: NOW,
       },
-      SETTLED,
+      SETTLED_STORED,
     ]);
   });
 
@@ -104,7 +110,7 @@ describe("a write outcome", () => {
       ),
     ).toEqual([
       { type: "field-refused", field: "name", message: "A design needs a name." },
-      SETTLED,
+      SETTLED_REFUSED,
     ]);
   });
 
@@ -122,7 +128,7 @@ describe("a write outcome", () => {
         fact: { type: "refused", useId: WOOL_USE.id, message: "A material use needs a colour." },
         now: NOW,
       },
-      SETTLED,
+      SETTLED_REFUSED,
     ]);
 
     expect(
@@ -138,7 +144,7 @@ describe("a write outcome", () => {
       ),
     ).toEqual([
       { type: "material-use-add-refused", message: "A material use needs a colour." },
-      SETTLED,
+      SETTLED_REFUSED,
     ]);
   });
 
@@ -161,7 +167,7 @@ describe("a write outcome", () => {
         fact: { type: "refused", useId: WOOL_USE.id, message: "A material use needs a colour." },
         now: NOW,
       },
-      SETTLED,
+      SETTLED_REFUSED,
     ]);
   });
 
@@ -205,7 +211,7 @@ describe("a write outcome", () => {
         fact: { type: "use-missing", useId: "use-gone" },
         now: NOW,
       },
-      SETTLED,
+      SETTLED_STORED,
     ]);
   });
 
@@ -223,7 +229,7 @@ describe("a write outcome", () => {
         fact: { type: "use-removed", useId: WOOL_USE.id },
         now: NOW,
       },
-      SETTLED,
+      SETTLED_STORED,
     ]);
   });
 });

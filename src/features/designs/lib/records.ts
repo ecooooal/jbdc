@@ -1,10 +1,5 @@
 import { and, desc, eq, getTableColumns, isNull, sql } from "drizzle-orm";
-import type {
-  Database,
-  DatabaseHandle,
-  LiveReadDeclaration,
-  MaterialUseRole,
-} from "@/features/database";
+import type { Database, LiveReadDeclaration, MaterialUseRole } from "@/features/database";
 import {
   categories,
   collections,
@@ -12,19 +7,22 @@ import {
   designEvents,
   designMaterials,
   designs,
-  MATERIAL_USE_ROLES,
   materials,
 } from "@/features/database";
-import { readMaterialNamesFrom } from "@/features/materials";
-import { readTaxonomyNamesFrom, taxonomyLabel } from "@/features/taxonomy";
+import { readMaterialNames } from "@/features/materials";
+import { readTaxonomyNames, taxonomyLabel } from "@/features/taxonomy";
+import { parseName } from "@/shared/lib/name-rule";
 import { CREATIVE_DIRECTION_FIELDS } from "./creative-direction-fields";
+import { designChange, fieldsAfterPatch } from "./design-change";
 import { DESIGN_EDITABLE_FIELDS, type DesignEditableField } from "./fields";
-import { DESIGN_NAME_MAX_LENGTH, designNameProblem } from "./limits";
+import { DESIGN_NAME_POLICY } from "./limits";
+import { compareMaterialUses, listMaterialUses, type MaterialUse } from "./material-uses";
 import { normalizeOptionalText } from "./optional-text";
+import { designSearchText } from "./search-text";
 import type { DesignSectionField } from "./sections";
 import { SPECIFICATION_FIELDS } from "./specification-fields";
 
-export { DESIGN_NAME_MAX_LENGTH, designNameProblem } from "./limits";
+export { DESIGN_NAME_MAX_LENGTH, DESIGN_NAME_POLICY } from "./limits";
 
 /**
  * A design as it is stored. Derived from the table, so a new section field is
@@ -40,22 +38,21 @@ export type DesignFields = Pick<Design, DesignEditableField>;
 export type CreateDesignInput = { name: string } & Partial<Omit<DesignFields, "name">>;
 
 /**
- * A partial write: an absent field is left alone, while an explicit null
- * clears an optional one. A Specifications field clears just like description.
- * Status is never editable.
+ * The one answer a create gives: the row it stored, or the name rule that
+ * refused it. It never throws.
  */
-export type UpdateDesignInput = Partial<DesignFields>;
+export type CreateDesignResult =
+  { kind: "stored"; design: Design } | { kind: "refused"; field: "name"; message: string };
 
-/** A Material use with the Material's name resolved, as a table shows it. */
-export type MaterialUse = {
-  id: string;
-  designId: string;
-  materialId: string;
-  materialName: string;
-  colour: string;
-  role: MaterialUseRole;
-  createdAt: number;
-};
+/**
+ * The fields one write changes: an absent field is left alone, while an
+ * explicit null clears an optional one. A Specifications field clears just like
+ * description. Status is never editable.
+ */
+export type DesignPatch = Partial<DesignFields>;
+
+export type { MaterialUse };
+export { listMaterialUses };
 
 /** One new use of a Material on a Design. */
 export type AddMaterialUseInput = {
@@ -79,7 +76,7 @@ export type MaterialUseChange =
  * it never picks among several write functions.
  */
 export type DesignChanges = {
-  fields?: UpdateDesignInput;
+  fields?: DesignPatch;
   uses?: readonly MaterialUseChange[];
 };
 
@@ -142,20 +139,6 @@ export type DesignDetail = Design & {
   latestDecision: LatestDecision | null;
 };
 
-/** The one sentence a refused name carries, shared by create and by the write. */
-function nameProblemMessage(problem: "empty" | "too_long"): string {
-  return problem === "empty"
-    ? "A design needs a name."
-    : `A design name can be at most ${DESIGN_NAME_MAX_LENGTH} characters.`;
-}
-
-export class InvalidDesignNameError extends Error {
-  constructor(readonly reason: "empty" | "too_long") {
-    super(nameProblemMessage(reason));
-    this.name = "InvalidDesignNameError";
-  }
-}
-
 /** The one sentence a refused colour carries. */
 const EMPTY_COLOUR_MESSAGE = "A material use needs a colour.";
 
@@ -185,132 +168,6 @@ function optionalTextValues<Field extends DesignSectionField>(
   return values;
 }
 
-function normalizeName(raw: string): string {
-  const name = raw.trim();
-  const problem = designNameProblem(name);
-
-  if (problem) throw new InvalidDesignNameError(problem);
-
-  return name;
-}
-
-/**
- * Lowercased name, description, Specification, Creative direction, Category,
- * Collection, and every Material use's name and colour, rebuilt on every write.
- * The taxonomy and Material names are read from their tables, so a rename lands
- * in the search text the next time the design is written.
- */
-function buildSearchText(
-  design: DesignFields,
-  category: string | null,
-  collection: string | null,
-  materialUseParts: readonly string[],
-): string {
-  return [
-    design.name,
-    design.description,
-    ...SPECIFICATION_FIELDS.map(({ field }) => design[field]),
-    ...CREATIVE_DIRECTION_FIELDS.map(({ field }) => design[field]),
-    category,
-    collection,
-    ...materialUseParts,
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
-}
-
-/** The names a Design's stored Category and Collection ids resolve to, or null. */
-function designTaxonomyNames(
-  database: Database,
-  categoryId: string | null,
-  collectionId: string | null,
-): { category: string | null; collection: string | null } {
-  return designTaxonomyNamesFrom(database.db, categoryId, collectionId);
-}
-
-function designTaxonomyNamesFrom(
-  db: DatabaseHandle,
-  categoryId: string | null,
-  collectionId: string | null,
-): { category: string | null; collection: string | null } {
-  const names = readTaxonomyNamesFrom(db);
-
-  return {
-    category: categoryId ? (names.categories.get(categoryId) ?? null) : null,
-    collection: collectionId ? (names.collections.get(collectionId)?.name ?? null) : null,
-  };
-}
-
-const MATERIAL_USE_ROLE_ORDER = Object.fromEntries(
-  MATERIAL_USE_ROLES.map((role, index) => [role, index]),
-) as Record<MaterialUseRole, number>;
-
-function compareMaterialUses(left: MaterialUse, right: MaterialUse): number {
-  return (
-    MATERIAL_USE_ROLE_ORDER[left.role] - MATERIAL_USE_ROLE_ORDER[right.role] ||
-    left.materialName.localeCompare(right.materialName) ||
-    left.createdAt - right.createdAt ||
-    left.id.localeCompare(right.id)
-  );
-}
-
-/**
- * One Design's Material uses, ordered by role (main, secondary, other), then
- * Material name. The names come from one Material name read — deleted entries
- * included, so a use written before a Material was removed keeps its name.
- * A write passes the read it already made, so a write reads names once.
- */
-function materialUsesFrom(
-  db: DatabaseHandle,
-  designId: string,
-  names: ReadonlyMap<string, string> = readMaterialNamesFrom(db),
-): MaterialUse[] {
-  const rows = db
-    .select({
-      id: designMaterials.id,
-      designId: designMaterials.designId,
-      materialId: designMaterials.materialId,
-      colour: designMaterials.colour,
-      role: designMaterials.role,
-      createdAt: designMaterials.createdAt,
-    })
-    .from(designMaterials)
-    .where(eq(designMaterials.designId, designId))
-    .all();
-
-  return rows
-    .map((row) => ({
-      ...row,
-      materialName: names.get(row.materialId) ?? row.materialId,
-    }))
-    .sort(compareMaterialUses);
-}
-
-/** Each linked Material's name and colour, ready for `buildSearchText`. */
-function materialUseSearchParts(uses: readonly MaterialUse[]): string[] {
-  return uses.flatMap((use) => [use.materialName, use.colour]);
-}
-
-/**
- * The row an optional-text patch would store. An absent field keeps its current
- * value; an explicit null clears one. Shared by create and by the one write path.
- */
-function designAfterPatch(current: Design, input: UpdateDesignInput): Design {
-  return {
-    ...current,
-    name: input.name === undefined ? current.name : normalizeName(input.name),
-    description:
-      input.description === undefined
-        ? current.description
-        : normalizeOptionalText(input.description),
-    categoryId: input.categoryId === undefined ? current.categoryId : input.categoryId,
-    collectionId: input.collectionId === undefined ? current.collectionId : input.collectionId,
-    ...optionalTextValues(SPECIFICATION_FIELDS, current, input),
-    ...optionalTextValues(CREATIVE_DIRECTION_FIELDS, current, input),
-  };
-}
-
 /** The editable column values a write stores for a Design. */
 function editableValues(design: Design): Partial<Design> {
   return Object.fromEntries(
@@ -326,51 +183,28 @@ function storedColour(raw: string): string | null {
 }
 
 /**
- * Whether a write would store exactly what the row and its uses already hold.
- * History's Diff decides what an Event records; this predicate only decides
- * whether the write needs a statement, so its Material comparison must stay
- * aligned with that Diff: keyed by id, compared on Material, colour, and role,
- * while order, resolved names, and timestamps are ignored.
- */
-function isUnchanged(
-  current: Design,
-  next: Design,
-  beforeUses: readonly MaterialUse[],
-  afterUses: readonly MaterialUse[],
-): boolean {
-  if (DESIGN_EDITABLE_FIELDS.some((field) => current[field] !== next[field])) return false;
-  if (beforeUses.length !== afterUses.length) return false;
-
-  const beforeById = new Map(beforeUses.map((use) => [use.id, use]));
-
-  return afterUses.every((use) => {
-    const previous = beforeById.get(use.id);
-
-    return (
-      previous !== undefined &&
-      previous.materialId === use.materialId &&
-      previous.colour === use.colour &&
-      previous.role === use.role
-    );
-  });
-}
-
-/**
- * Writes one Design and returns it. A name is the only required input; a blank,
- * whitespace-only, or over-long name throws before anything is written. The
- * Category and Collection are optional and arrive as the ids the pickers chose;
- * the Specification and Creative direction fields are optional text.
+ * Writes one Design and answers what it did. A name is the only required input;
+ * a blank, whitespace-only, or over-long name is refused before anything is
+ * written. The Category and Collection are optional and arrive as the ids the
+ * pickers chose; the Specification and Creative direction fields are optional
+ * text.
  */
 export function createDesign(
   database: Database,
   input: CreateDesignInput,
   now: number = Date.now(),
-): Design {
-  const name = normalizeName(input.name);
+): CreateDesignResult {
+  const parsed = parseName(input.name, DESIGN_NAME_POLICY);
+
+  if (parsed.kind === "refused") {
+    return { kind: "refused", field: "name", message: parsed.message };
+  }
+
+  const name = parsed.name;
+
   const description = normalizeOptionalText(input.description);
   const categoryId = input.categoryId ?? null;
   const collectionId = input.collectionId ?? null;
-  const taxonomy = designTaxonomyNames(database, categoryId, collectionId);
   const design: Design = {
     id: database.newId(),
     name,
@@ -389,21 +223,22 @@ export function createDesign(
     .insert(designs)
     .values({
       ...design,
-      searchText: buildSearchText(design, taxonomy.category, taxonomy.collection, []),
+      searchText: designSearchText(database, design),
     })
     .run();
 
-  return design;
+  return { kind: "stored", design };
 }
 
 /**
  * The one write path for a Design and its Material uses. A caller declares the
- * field and use changes; this function reads the row and its uses once, decides
- * once whether anything changed, and stores the row, its uses, the rebuilt
- * `search_text`, and the moved `updatedAt` in one transaction. An observer sees
- * the row and its search text together or not at all. It answers once: what it
- * stored with one outcome per declared change, the rule that refused it, or
- * `design-missing` when the Design row is no longer in the catalog.
+ * field and use changes; this function reads the row and its uses once for the
+ * change decision, then stores the row, its uses, the `search_text` that
+ * `designSearchText` rebuilds from resolved names, and the moved `updatedAt` in
+ * one transaction. An observer sees the row and its search text together or not
+ * at all. It answers once: what it stored with one outcome per declared change,
+ * the rule that refused it, or `design-missing` when the Design row is no
+ * longer in the catalog.
  */
 export function writeDesign(
   database: Database,
@@ -414,23 +249,23 @@ export function writeDesign(
   return database.transaction((tx) => {
     // Read the row first: a refusal is about a row that exists, so a missing
     // Design answers `design-missing` whatever the changes hold.
-    const current = designFrom(tx, designId);
+    const current = getDesign(tx, designId);
     if (!current) return { kind: "design-missing" };
 
     // Validate inside the transaction: a refusal stores nothing, and no row
     // write can land without the search text that belongs with it. A name is
     // judged first, then each use's colour, so a refusal names the one field
     // that stopped the write.
-    const fields: UpdateDesignInput = { ...changes.fields };
+    const fields: DesignPatch = { ...changes.fields };
 
     if (fields.name !== undefined) {
-      const problem = designNameProblem(fields.name);
+      const parsed = parseName(fields.name, DESIGN_NAME_POLICY);
 
-      if (problem) {
-        return { kind: "refused", field: "name", message: nameProblemMessage(problem) };
+      if (parsed.kind === "refused") {
+        return { kind: "refused", field: "name", message: parsed.message };
       }
 
-      fields.name = fields.name.trim();
+      fields.name = parsed.name;
     }
 
     for (const change of changes.uses ?? []) {
@@ -462,11 +297,13 @@ export function writeDesign(
       return change;
     });
 
-    // One name read and one use read per write. Both the search rebuild and the
-    // returned uses work from these, so a write never walks either table twice.
-    const names = readMaterialNamesFrom(tx);
-    const beforeUses = materialUsesFrom(tx, designId, names);
-    const next = designAfterPatch(current, fields);
+    // The uses are read once here, for the change decision and the returned
+    // uses. The stored `search_text` resolves its names again through
+    // `designSearchText` after the use rows are written, so the row and its
+    // text still land together.
+    const names = readMaterialNames(tx);
+    const beforeUses = listMaterialUses(tx, designId, names);
+    const next = { ...current, ...fieldsAfterPatch(current, fields) };
 
     const working = beforeUses.slice();
     const useOutcomes: ChangeOutcome[] = [];
@@ -474,7 +311,7 @@ export function writeDesign(
     for (const change of uses) {
       if (change.kind === "add") {
         const use: MaterialUse = {
-          id: database.newId(),
+          id: tx.newId(),
           designId,
           materialId: change.input.materialId,
           materialName: names.get(change.input.materialId) ?? change.input.materialId,
@@ -513,7 +350,8 @@ export function writeDesign(
     }
 
     const materialUses = working.sort(compareMaterialUses);
-    const unchanged = isUnchanged(current, next, beforeUses, materialUses);
+    const unchanged =
+      designChange(current, next, { before: beforeUses, after: materialUses }) === null;
     const stored: Design = unchanged ? current : { ...next, updatedAt: now };
     const outcomes: ChangeOutcome[] = [
       ...(changes.fields ? [{ kind: "fields" as const, design: stored }] : []),
@@ -524,27 +362,12 @@ export function writeDesign(
       return { kind: "stored", design: stored, materialUses, outcomes };
     }
 
-    const taxonomy = designTaxonomyNamesFrom(tx, next.categoryId, next.collectionId);
-
-    tx.update(designs)
-      .set({
-        ...editableValues(next),
-        updatedAt: now,
-        searchText: buildSearchText(
-          next,
-          taxonomy.category,
-          taxonomy.collection,
-          materialUseSearchParts(materialUses),
-        ),
-      })
-      .where(eq(designs.id, designId))
-      .run();
-
     for (const outcome of useOutcomes) {
       if (outcome.kind === "add") {
         const use = outcome.materialUse;
 
-        tx.insert(designMaterials)
+        tx.db
+          .insert(designMaterials)
           .values({
             id: use.id,
             designId,
@@ -560,7 +383,8 @@ export function writeDesign(
       if (outcome.kind === "correct") {
         const use = outcome.materialUse;
 
-        tx.update(designMaterials)
+        tx.db
+          .update(designMaterials)
           .set({ materialId: use.materialId, colour: use.colour, role: use.role })
           .where(eq(designMaterials.id, use.id))
           .run();
@@ -568,22 +392,63 @@ export function writeDesign(
       }
 
       if (outcome.kind === "remove") {
-        tx.delete(designMaterials).where(eq(designMaterials.id, outcome.materialUse.id)).run();
+        tx.db.delete(designMaterials).where(eq(designMaterials.id, outcome.materialUse.id)).run();
       }
     }
+
+    // The uses are stored first, so the search module reads the row as it now
+    // stands; the Design row and its text still land together in the transaction.
+    tx.db
+      .update(designs)
+      .set({
+        ...editableValues(next),
+        updatedAt: now,
+        searchText: designSearchText(tx, next),
+      })
+      .where(eq(designs.id, designId))
+      .run();
 
     return { kind: "stored", design: stored, materialUses, outcomes };
   });
 }
 
-/** Reads one live Design; a soft-deleted row is gone as far as readers are concerned. */
-export function getDesign(database: Database, id: string): Design | null {
-  return designFrom(database.db, id);
+/**
+ * Rebuilds the `search_text` of every Design that names one Category or one
+ * Collection, from the Design's current fields and the entry's current name. It
+ * writes that one column and nothing else — no Event, no moved `updatedAt` —
+ * so a rename keeps History and the Library's most-recent order untouched. The
+ * caller runs it in the same transaction as the rename; a Collection
+ * contributes its name, never its label, exactly as every Design write already
+ * does. Answers how many Designs it rebuilt.
+ */
+export function rebuildTaxonomySearchText(
+  database: Database,
+  kind: "category" | "collection",
+  entryId: string,
+): number {
+  const rows = database.db
+    .select(designColumns)
+    .from(designs)
+    .where(
+      kind === "category" ? eq(designs.categoryId, entryId) : eq(designs.collectionId, entryId),
+    )
+    .all();
+
+  for (const design of rows) {
+    database.db
+      .update(designs)
+      .set({ searchText: designSearchText(database, design) })
+      .where(eq(designs.id, design.id))
+      .run();
+  }
+
+  return rows.length;
 }
 
-export function designFrom(db: DatabaseHandle, id: string): Design | null {
+/** Reads one live Design; a soft-deleted row is gone as far as readers are concerned. */
+export function getDesign(database: Database, id: string): Design | null {
   return (
-    db
+    database.db
       .select(designColumns)
       .from(designs)
       .where(and(eq(designs.id, id), isNull(designs.deletedAt)))
@@ -609,9 +474,9 @@ function designDetailQuery(database: Database, id: string) {
  * order History reads Events in, so a later Decision written in the same
  * millisecond still wins.
  */
-function latestDecisionFrom(db: DatabaseHandle, designId: string): LatestDecision | null {
+function readLatestDecision(database: Database, designId: string): LatestDecision | null {
   return (
-    db
+    database.db
       .select({
         reason: designEvents.reason,
         potentialImprovements: designEvents.potentialImprovements,
@@ -636,15 +501,15 @@ export function getDesignDetail(database: Database, id: string): DesignDetail | 
 
   if (!design) return null;
 
-  const names = readTaxonomyNamesFrom(database.db);
+  const names = readTaxonomyNames(database);
   const collection = design.collectionId ? names.collections.get(design.collectionId) : undefined;
 
   return {
     ...design,
     category: design.categoryId ? (names.categories.get(design.categoryId) ?? null) : null,
     collection: collection ? taxonomyLabel(collection) : null,
-    materialUses: materialUsesFrom(database.db, id),
-    latestDecision: latestDecisionFrom(database.db, id),
+    materialUses: listMaterialUses(database, id),
+    latestDecision: readLatestDecision(database, id),
   };
 }
 
@@ -676,7 +541,13 @@ export function listDesigns(database: Database): Design[] {
     .all();
 }
 
-/** One Design's Material uses, ordered by role then Material name. */
-export function listMaterialUses(database: Database, designId: string): MaterialUse[] {
-  return materialUsesFrom(database.db, designId);
+/**
+ * Forgets one Design's part of the catalog: its Material uses, then the row it
+ * points at, because Designs writes both. A caller runs it inside its own
+ * transaction; an id the catalog no longer holds is forgotten already, so it
+ * deletes nothing and never refuses.
+ */
+export function forgetDesign(database: Database, designId: string): void {
+  database.db.delete(designMaterials).where(eq(designMaterials.designId, designId)).run();
+  database.db.delete(designs).where(eq(designs.id, designId)).run();
 }

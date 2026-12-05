@@ -1,15 +1,15 @@
 import { router } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
+import { ChevronLeft, Trash2 } from "lucide-react-native";
 import { useEffect, useRef } from "react";
 import { AppState, Keyboard, Pressable, View, type TextInputInstance } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import type { DesignEditableField } from "@/features/designs";
-import { DESIGN_NAME_MAX_LENGTH } from "../lib/records";
-import { taxonomyLabel } from "@/features/taxonomy";
+import { DESIGN_NAME_POLICY } from "../lib/records";
 import { useTaxonomy } from "@/features/taxonomy/react";
-import { Sheet, SheetBody } from "@/shared/components/sheet";
+import { FieldError } from "@/shared/components/field-error";
+import { Sheet, SheetBody, SheetFooter } from "@/shared/components/sheet";
 import { SheetHeader } from "@/shared/components/sheet-header";
 import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";
@@ -21,10 +21,10 @@ import { cn } from "@/shared/lib/utils";
 import type { DesignTextEditableField } from "../lib/fields";
 import type { EditDesignRow } from "../lib/edit-design-reducer";
 import { DESIGN_SECTIONS, isDesignSectionTab, type DesignSectionTab } from "../lib/sections";
+import { taxonomySelection } from "../lib/taxonomy-selection";
 import { useDesignDetail } from "../lib/use-design-detail";
-import { useEditVisit } from "../lib/use-edit-visit";
+import { useEditVisit, type MoveToTrash } from "../lib/use-edit-visit";
 import { DesignStatusBadge } from "./design-status-badge";
-import { FieldError } from "./field-error";
 import { FieldRows } from "./field-rows";
 import { MaterialUseSheets } from "./material-use-sheets";
 import { MaterialUsesSection } from "./material-uses-section";
@@ -32,6 +32,7 @@ import { ReadError } from "./read-error";
 import { RowPencil } from "./row-pencil";
 import { EditSectionTabs } from "./section-tabs";
 import { TaxonomyField } from "./taxonomy-field";
+import { TaxonomyParts } from "./taxonomy-parts";
 
 /**
  * Edit for one Design. The hero holds the Design's identity, which the owner
@@ -48,11 +49,21 @@ import { TaxonomyField } from "./taxonomy-field";
  * the exception — a pill on its own line, outside every group, with no
  * affordance. Category and Collection open in one sheet.
  */
-export function EditDesignScreen({ designId }: { designId: string }) {
+export function EditDesignScreen({
+  designId,
+  moveToTrash,
+}: {
+  designId: string;
+  /**
+   * The trash module's write, injected by the route so `designs` never imports
+   * `trash`. The visit performs it when the header's Move to trash is pressed.
+   */
+  moveToTrash: MoveToTrash;
+}) {
   const insets = useSafeAreaInsets();
   const { design, error: readError, status: readStatus } = useDesignDetail(designId);
   const { categories, collections, error: taxonomyError, status: taxonomyStatus } = useTaxonomy();
-  const [state, send] = useEditVisit(designId);
+  const [state, send] = useEditVisit(designId, moveToTrash);
   const nameInput = useRef<TextInputInstance | null>(null);
   const descriptionInput = useRef<TextInputInstance | null>(null);
 
@@ -83,14 +94,32 @@ export function EditDesignScreen({ designId }: { designId: string }) {
     };
   }, [send]);
 
-  const selectedCategory =
-    categories.find((category) => category.id === state.draft.categoryId) ?? null;
-  const selectedCollection =
-    collections.find((collection) => collection.id === state.draft.collectionId) ?? null;
-  const hasTaxonomy = selectedCategory !== null || selectedCollection !== null;
-  const taxonomySummary = hasTaxonomy
-    ? `${selectedCategory?.name ?? "No category"} · ${selectedCollection?.name ?? "No collection"}`
-    : "No category or collection";
+  /**
+   * The taxonomy row resolves its stored ids through the name read (the
+   * Design's Detail read), not the picker list, so a value whose row was
+   * removed still reads its name. The picker supplies the live rows; the one
+   * selector decides what their absence means, and only a ready picker can
+   * prove a row was removed. The read's status is only that readiness: it
+   * disables the sheets and gates the selector, never the name map.
+   */
+  const pickerReady = taxonomyStatus === "ready";
+  const taxonomyNames = new Map<string, string>();
+
+  if (design?.categoryId && design.category) {
+    taxonomyNames.set(design.categoryId, design.category);
+  }
+
+  if (design?.collectionId && design.collection) {
+    taxonomyNames.set(design.collectionId, design.collection);
+  }
+
+  const taxonomy = taxonomySelection({
+    ids: { categoryId: state.draft.categoryId, collectionId: state.draft.collectionId },
+    names: taxonomyNames,
+    categories,
+    collections,
+    pickerReady,
+  });
 
   function textRowLeft(field: DesignTextEditableField): void {
     send({ type: "text-row-left", field });
@@ -123,6 +152,20 @@ export function EditDesignScreen({ designId }: { designId: string }) {
   function openTaxonomy(): void {
     Keyboard.dismiss();
     openRow("taxonomy");
+  }
+
+  /** The header only asks: the question owns what the answer means. */
+  function askToTrash(): void {
+    Keyboard.dismiss();
+    send({ type: "trash-pressed" });
+  }
+
+  function dismissTrash(): void {
+    send({ type: "trash-dismissed" });
+  }
+
+  function confirmTrash(): void {
+    send({ type: "trash-confirmed" });
   }
 
   /** The tab it is leaving is unmounted, so the reducer writes its draft first. */
@@ -170,7 +213,26 @@ export function EditDesignScreen({ designId }: { designId: string }) {
         <Text variant="h4" className="flex-1 leading-tight">
           Edit design
         </Text>
+        {state.isSeeded ? (
+          <Button
+            size="icon"
+            variant="ghost"
+            accessibilityLabel="Move to trash"
+            accessibilityHint="Opens the move to trash question"
+            className="h-12 w-12 sm:h-12 sm:w-12"
+            hitSlop={4}
+            onPress={askToTrash}
+          >
+            <Icon as={Trash2} />
+          </Button>
+        ) : null}
       </View>
+
+      {state.trashError ? (
+        <View className="px-6 pt-2">
+          <FieldError message={state.trashError} />
+        </View>
+      ) : null}
 
       {readError ? (
         <View className="px-6 pt-4">
@@ -210,7 +272,7 @@ export function EditDesignScreen({ designId }: { designId: string }) {
                   onBlur={() => textRowLeft("name")}
                   onSubmitEditing={() => nameInput.current?.blur()}
                   returnKeyType="done"
-                  maxLength={DESIGN_NAME_MAX_LENGTH}
+                  maxLength={DESIGN_NAME_POLICY.cap}
                   className={cn(
                     editingName
                       ? "h-auto min-h-0 border-0 bg-transparent px-4 py-4 text-2xl font-serif leading-tight shadow-none"
@@ -254,16 +316,10 @@ export function EditDesignScreen({ designId }: { designId: string }) {
                 onPress={openTaxonomy}
                 accessibilityRole="button"
                 accessibilityLabel="Category and collection"
-                accessibilityValue={{ text: taxonomySummary }}
+                accessibilityValue={{ text: taxonomy.sentence.text }}
                 className="border-border active:bg-accent flex-row items-center justify-between gap-3 rounded-md border p-4"
               >
-                {hasTaxonomy ? (
-                  <Text className="flex-1 leading-6">{taxonomySummary}</Text>
-                ) : (
-                  <Text variant="muted" className="flex-1">
-                    {taxonomySummary}
-                  </Text>
-                )}
+                <TaxonomyParts sentence={taxonomy.sentence} />
                 <RowPencil />
               </Pressable>
 
@@ -375,28 +431,55 @@ export function EditDesignScreen({ designId }: { designId: string }) {
 
                 <TaxonomyField
                   label="Category"
+                  mark="category"
                   placeholder="No category"
-                  value={selectedCategory}
-                  items={categories}
-                  disabled={taxonomyStatus !== "ready"}
+                  value={taxonomy.category.value}
+                  items={taxonomy.category.items}
+                  disabled={!pickerReady}
                   error={fieldError("categoryId")}
-                  onSelect={(category) => chooseCategory(category?.id ?? null)}
+                  onSelect={(chosen) => chooseCategory(chosen?.id ?? null)}
                 />
                 <TaxonomyField
                   label="Collection"
+                  mark="collection"
                   placeholder="No collection"
-                  value={selectedCollection}
-                  items={collections}
-                  disabled={taxonomyStatus !== "ready"}
-                  itemLabel={taxonomyLabel}
+                  value={taxonomy.collection.value}
+                  items={taxonomy.collection.items}
+                  disabled={!pickerReady}
                   error={fieldError("collectionId")}
-                  onSelect={(collection) => chooseCollection(collection?.id ?? null)}
+                  onSelect={(chosen) => chooseCollection(chosen?.id ?? null)}
                 />
               </SheetBody>
             ) : null}
           </Sheet>
 
           <MaterialUseSheets panel={state.materialUsePanel} send={send} />
+
+          <Sheet open={state.confirmingTrash} onClose={dismissTrash}>
+            {state.confirmingTrash ? (
+              <SheetBody testID="trash-sheet" scroll>
+                <SheetHeader
+                  title="Move to trash?"
+                  closeLabel="Close move to trash"
+                  onClose={dismissTrash}
+                />
+                <Text>This design leaves the Library. Its History and images are kept.</Text>
+                <SheetFooter>
+                  <Button size="sm" variant="ghost" onPress={dismissTrash}>
+                    <Text>Keep</Text>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    accessibilityLabel="Move this design to trash"
+                    onPress={confirmTrash}
+                  >
+                    <Text>Move to trash</Text>
+                  </Button>
+                </SheetFooter>
+              </SheetBody>
+            ) : null}
+          </Sheet>
         </>
       )}
     </View>

@@ -1,29 +1,21 @@
 import { Keyboard } from "react-native";
+import { useDatabase } from "@/features/database/react";
+import { createMaterial, MATERIAL_NAME_POLICY } from "@/features/materials";
+import { FieldError } from "@/shared/components/field-error";
 import { SheetBody, SheetFooter } from "@/shared/components/sheet";
+import { SheetHeader } from "@/shared/components/sheet-header";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Text } from "@/shared/components/ui/text";
-import { useDatabase } from "@/features/database/react";
-import {
-  createMaterial,
-  InvalidMaterialNameError,
-  MATERIAL_NAME_MAX_LENGTH,
-} from "@/features/materials";
-import {
-  inlineCreationResult,
-  type InlineCreationEvent,
-  type InlineCreationState,
-} from "../lib/inline-creation-reducer";
-import { FieldError } from "./field-error";
-import { SheetHeader } from "@/shared/components/sheet-header";
+import { type InlineCreationEvent, type InlineCreationState } from "../lib/inline-creation-reducer";
 
 /**
  * The New material sheet's body: one name field, focused when the sheet opens,
- * and Return submits it. The create is the one adapter the inline slice
- * already owns, so a refusal stays in this sheet with the name the owner typed;
- * completing it selects the new Material on the Add material sheet below and
- * closes this one. Cancel and the header's Close return to Add material with
- * its Material, colour, and role untouched.
+ * and Return submits it. The write answers stored or refused: a stored Material
+ * is selected on the Add material sheet below and this sheet closes, while a
+ * refusal stays here with the name the owner typed and the write's sentence.
+ * Cancel and the header's Close return to Add material with its Material,
+ * colour, and role untouched.
  */
 export function NewMaterialForm({
   inline,
@@ -38,11 +30,12 @@ export function NewMaterialForm({
     // The field is about to leave on success; a refusal keeps the sheet and the
     // name, with the message where the keys were.
     Keyboard.dismiss();
+    const result = createMaterial(database, { name: inline.name });
+
     onFact(
-      inlineCreationResult(
-        () => createMaterial(database, { name: inline.name }),
-        InvalidMaterialNameError,
-      ),
+      result.kind === "stored"
+        ? { type: "created", id: result.material.id }
+        : { type: "refused", message: result.message },
     );
   }
 
@@ -60,7 +53,7 @@ export function NewMaterialForm({
         onChangeText={(name) => onFact({ type: "name-changed", name })}
         onSubmitEditing={create}
         placeholder="Name"
-        maxLength={MATERIAL_NAME_MAX_LENGTH}
+        maxLength={MATERIAL_NAME_POLICY.cap}
         autoFocus
         accessibilityLabel="New material name"
       />

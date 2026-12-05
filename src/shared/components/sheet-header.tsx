@@ -36,8 +36,12 @@ export function SheetHeader({
   return (
     <View className="flex-row items-center justify-between gap-3 pb-2">
       {/* The title takes the row's free width and wraps: a fixed-width title
-          would let Android clip a longer name at the paint, not the layout. */}
-      <Text className="min-w-0 flex-1 font-serif text-lg font-semibold leading-tight">{title}</Text>
+          would let Android clip a longer name at the paint, not the layout. It
+          is the sheet's heading, so the facet labels beneath it read as its
+          sections rather than as the top of the document. */}
+      <Text role="heading" variant="titleSm" className="min-w-0 flex-1">
+        {title}
+      </Text>
       <Button
         size="icon"
         variant="ghost"

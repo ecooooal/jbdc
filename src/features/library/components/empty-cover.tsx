@@ -9,8 +9,8 @@ export type EmptyCoverSize = "page" | "tile";
 type EmptyCoverShape = {
   mount: string;
   frame: string;
-  /** The name's type when the plate is the content, or null when the body names it. */
-  name: string | null;
+  /** True when the plate carries the name; a tile's name lives in the card body. */
+  showName: boolean;
   lines: number;
   caption: string;
 };
@@ -33,14 +33,14 @@ const SIZE: Record<EmptyCoverSize, EmptyCoverShape> = {
   page: {
     mount: "p-4",
     frame: "gap-3 rounded-xl p-6",
-    name: "text-3xl leading-tight",
+    showName: true,
     lines: 3,
     caption: "No photography yet",
   },
   tile: {
     mount: "rounded-xl p-2",
     frame: "gap-2 rounded-lg p-3",
-    name: null,
+    showName: false,
     lines: 0,
     caption: "No cover",
   },
@@ -77,12 +77,8 @@ export function EmptyCover({
           shape.frame,
         )}
       >
-        {shape.name ? (
-          <Text
-            role="heading"
-            numberOfLines={shape.lines}
-            className={cn("font-serif font-semibold text-center tracking-tight", shape.name)}
-          >
+        {shape.showName ? (
+          <Text role="heading" variant="display" numberOfLines={shape.lines}>
             {name}
           </Text>
         ) : null}

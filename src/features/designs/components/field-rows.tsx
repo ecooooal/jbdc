@@ -1,11 +1,12 @@
 import { useRef } from "react";
 import { Pressable, View, type TextInputInstance } from "react-native";
+import { FieldError } from "@/shared/components/field-error";
+import { ListGroup } from "@/shared/components/list-group";
 import { Input } from "@/shared/components/ui/input";
 import { Text } from "@/shared/components/ui/text";
 import { cn } from "@/shared/lib/utils";
 import type { EditDesignState } from "../lib/edit-design-reducer";
 import type { DesignSectionField, DesignSectionFieldDefinition } from "../lib/sections";
-import { FieldError } from "./field-error";
 import { RowPencil } from "./row-pencil";
 
 /**
@@ -35,7 +36,7 @@ export function FieldRows({
   onCommit: (field: DesignSectionField) => void;
 }) {
   return (
-    <View className="border-border bg-background overflow-hidden rounded-xl border">
+    <ListGroup className="bg-background">
       {fields.map((field) => (
         <FieldRow
           key={field.field}
@@ -48,7 +49,7 @@ export function FieldRows({
           onCommit={onCommit}
         />
       ))}
-    </View>
+    </ListGroup>
   );
 }
 

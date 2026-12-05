@@ -12,7 +12,9 @@ export function ReadError({ message, error }: { message: string; error: Error })
       <Text className="text-destructive text-sm" accessibilityRole="alert">
         {message}
       </Text>
-      <Text className="text-muted-foreground font-mono text-xs leading-4">{error.message}</Text>
+      <Text variant="monoSm" className="text-muted-foreground">
+        {error.message}
+      </Text>
     </View>
   );
 }

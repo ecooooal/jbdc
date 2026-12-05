@@ -3,6 +3,7 @@ import { ChevronLeft } from "lucide-react-native";
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { TaxonomyNames } from "@/features/taxonomy";
+import { EmptyLine } from "@/shared/components/empty-state";
 import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";
 import { Text } from "@/shared/components/ui/text";
@@ -78,7 +79,7 @@ export function HistoryScreen({ designId }: { designId: string }) {
             </View>
 
             {events.length === 0 ? (
-              <Text variant="muted">Nothing has changed yet.</Text>
+              <EmptyLine row={false}>Nothing has changed yet.</EmptyLine>
             ) : (
               <View className="gap-4">
                 {events.map((event) => (

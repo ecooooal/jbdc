@@ -200,7 +200,7 @@ describe("the Material use editor", () => {
       fact: { type: "saved", materialUse: corrected },
       now: NOW,
     });
-    tester.send({ type: "write-settled", designId: DESIGN_ID });
+    tester.send({ type: "write-settled", designId: DESIGN_ID, stored: true });
 
     expect(tester.getEffects().slice(-1)).toEqual([
       {
@@ -230,7 +230,7 @@ describe("the Material use editor", () => {
       fact: { type: "saved", materialUse: corrected },
       now: NOW,
     });
-    tester.send({ type: "write-settled", designId: DESIGN_ID });
+    tester.send({ type: "write-settled", designId: DESIGN_ID, stored: true });
 
     expect(tester.getEffects().slice(-1)).toEqual([
       {

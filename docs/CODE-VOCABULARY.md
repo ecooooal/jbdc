@@ -2,6 +2,24 @@
 
 The words issues use come in three kinds: domain words (GLOSSARY.md owns them), code vocabulary (this file owns them — the codebase's own words for its mechanisms and parts), and plain English. Entries are added lazily, when an issue first uses the word.
 
+## The test layers
+
+**rule**:
+A decision a surface makes, owned by its reducer and tested without a renderer. The test drives the reducer with a sequence of facts and asserts the next state and the declared effects. Its operational test is the stub: replace the transition with the state it was given and no effects, and the rule test must go red. The stub criterion covers claims about changed state or declared work. A claim of absence or of no declared effect is judged on the declared effects: the transition stub cannot redden it, because the stubbed state is the state it was given, so it is tested on effects rather than on the stub. A claim whose failure survives its operational test is not the reducer's, whatever the assertion text says.
+
+**wiring**:
+What only React can carry: a gesture dispatching the fact it names, a subscription hearing a fact and cleaning up, the state a component renders as the user sees it, and an effect reaching the handler it names. The test renders the surface through RNTL and asserts what is visible or what reaches the outside world. Its operational test is the stub: remove the dispatch, the subscription, or the performer, and the rendered test must go red. A rendered test that stays green with its wiring stubbed is a rule test in the wrong layer and belongs to the reducer.
+
+## The database port
+
+**DatabaseConnection**:
+The open handle an adapter returns, which is a `Database` that can close. The provider holds the one it opened — the close beside the narrow port — and hands every screen the `Database`, so no screen can close the catalog. A transaction body receives a `Database` too, a nested transaction is a savepoint, and a body that throws rolls its own transaction back whole.
+
+## The name rule
+
+**the name rule**:
+`src/shared/lib/name-rule.ts`: the one judge of the text the Owner types to name a record. `parseName` trims the text before it judges it, refuses a blank or over-long result with the record's own sentence, and answers only the trimmed text, so a caller cannot store what the rule has not judged. Each record owns a `NamePolicy` — its cap, the noun its sentences name, and any sentence that departs from the shared frame — so the rule knows no record; the shared frames read `A <noun> needs a name.` and `A <noun> name can be at most <cap> characters.`, and a policy may replace either sentence. The five typed texts the rule serves — Category, Collection, Material, Design, and Image note — each supply their own `NamePolicy` when they adopt the rule. The parse answers the refusal sentence alone: each write still builds its own field name and result type.
+
 ## The write pattern
 
 The designs package's Edit visit proved this shape; the images gallery adopts it.
@@ -14,21 +32,88 @@ _Note_: the glossary's _Avoid_ on "outcome" is scoped to the Decision Event; the
 One write try as data: the declared write beside its observed ending.
 
 **ending**:
-How an attempt concluded. An attach ends in the picker's answer or the write path's own answer for an attach; a note write ends in the write path's answer for its kind. The write path narrows its answer per change kind and never throws, so the fold adds only the picker's answer to an attach and is total.
+How an attempt concluded. A validating write answers one: `stored` with the row or rows it wrote, `refused` with the field and the owning module's sentence when a name, colour, or Collection year breaks its rule, or `<noun>-missing` for the row it targeted and did not find. An attach ends in the picker's answer beside `writeImages`' answer for an attach; a removal and a reclassification end in their own write's answer; an Image note write ends in `writeImageNotes`' answer for its kind. A write decides its refusal once and never throws for an answer — a database, callback, or programming failure still throws, so a bug is never shown as a refusal. The fold adds only the picker's answer to an attach and is total.
 
 **effects**:
 What a reducer's result asks a runner to perform, carried beside the state it returns. The reducer declares; the runner performs.
 
 **runner**:
-The one hook, `useReducerRunner` at `src/shared/hooks/use-reducer-runner.ts`, behind the visit, the gallery and the image detail. It owns the state, the latest ref, the state-then-latest ordering, and the effect loop; each surface keeps only its perform body, which performs the effect and folds the ending. It carries no policy: reviewing a write's behaviour means reading the surface's perform body and the fold.
+The one hook, `useReducerRunner` at `src/shared/hooks/use-reducer-runner.ts`, behind the visit, the gallery and the image detail. It owns the state, the latest state ref, the performer ref, the state-then-latest ordering, and the effect loop; each surface keeps only its perform body, which performs the effect and folds the ending. The performer ref takes the latest perform body in a layout effect on every commit, so `dispatch` depends on the reducer alone and is stable for the surface's lifetime, and a perform body is a plain function the surface need not memoise. It carries no policy: reviewing a write's behaviour means reading the surface's perform body and the fold.
+
+## The Design change
+
+**the design change**:
+`src/features/designs/lib/design-change.ts`: the one comparison that answers what an edit changed. `designChange` returns each changed field as `{ from, to }` and the Material uses the edit added, removed, and corrected as whole uses, or null when nothing differs. A use is keyed by id and compared on Material, colour, and role, so its order in the read, its resolved name, and its timestamps are not a change. The flush asks which drafts it still owes, the write asks whether it needs a statement, and History asks for the diff it stores; no reader keeps its own rule.
+_Note_: the domain glossary owns "Diff", the stored record of what an Event changed; the design change is the comparison behind it, not the stored shape.
+
+**the design patch**:
+The fields one write is asked to change: an absent field is left alone, and an explicit null clears an optional one. The flush builds it from the drafts through `fieldsAfterPatch`, the same normalization the write applies, and keeps only the fields that differ; `writeDesign` applies it in the same transaction as the Material use changes. Status and Images are never in it.
+
+**the flush**:
+The visit's one write of the drafts it still owes. Leaving a text row, changing a tab, backgrounding the app, opening another editor, confirming the trash question, and closing the screen all flush; `writesDrafts` narrows a row swap to the text row it left, and only a close arms the number of writes it declared and records the visit's one Event when they settle. It asks the design change which fields differ instead of predicting the store's normalization, so a stronger normalization cannot silently drop a draft.
+
+## The Design search
+
+**the design search**:
+`src/features/designs/lib/search-text.ts`: the one module that owns what a Design is findable by. `designSearchText` resolves the Design's Category and Collection names and each Material use's name and colour from the database, then builds the stored `search_text` from its name, description, Specification and Creative direction values — blanks filtered, one space between parts, lowercased. The Collection year is deliberately out: a year names the season, not the Design, so matching it would return every Design filed in that year rather than the one the Owner asked for. `createDesign`, `writeDesign`, and the taxonomy rename's rebuild store its answer. `designSearchCondition` owns the read half beside it: it trims and lowercases the typed phrase, escapes `\`, `%`, and `_` so each matches itself rather than acting as a wildcard, and answers the `LIKE … ESCAPE` condition; text that is empty after trimming answers no condition, so an empty search box keeps the whole Library. The Library imports it from the Designs entry as the one text rule its query applies.
+
+## The Event append
+
+**the append**:
+`src/features/database/events.ts`: the one insert into `design_events`, kept beside the table it writes. `appendDesignEvent` takes the caller's port and one Event's data — the id the caller made with the port's `newId()`, the Design's id, the kind, the why, the diff, and the time — and owns the row's columns, the null defaults, and the diff's JSON encoding (`object | null`, stored as JSON text or SQL NULL). It reads no vocabulary inside the diff and makes no id, so each writer keeps its own emptiness rule, its own projection into the stored diff, its own return value, and its own transaction; a new kind or column is one edit.
+
+## The Trash
+
+**forget**:
+`forgetDesign`, the one disposal call each package that holds part of a Design exports: Designs forgets the Design's Material uses and its row, History its Events, and Images its Image rows — their notes go with them — answering each stored file once. A forget assumes it runs inside the caller's transaction and never refuses: the purge has already checked that the Design is in Trash, so a forget deletes what its package holds for that id and nothing else. The call order is History, Images, then Designs, because the foreign keys to `designs` are enforced and the row goes last. The purge names its three owners explicitly: a package that later gains a Design-owned table exports `forgetDesign` and is named beside them, so Trash is edited only to add that call, never to learn the table; a package that gains one and is not disposed still fails the purge loudly on its foreign key instead of orphaning rows. No registry and no dynamic discovery. Images' `releaseImageFiles` is the post-commit half: the purge hands it the files a forget answered, and a missing store writes nothing.
+
+**the trash write**:
+`src/features/trash`: `trashDesign`, the one write that moves a Design to Trash. It sets the row's deleted time and nothing else — no Event, no moved `updatedAt`, no Image or Material use touched — so the Design keeps its History and everything recorded on it. It answers the row it stored, or null when the Design is unknown or already in Trash. The Edit route injects the write into the visit, so `designs` never imports `trash`: on a confirmed move the visit flushes its drafts, waits for that write to report stored, then writes the trash, and a refused flush or a missing row writes no trash. The action is Edit's header action: one ghost trash glyph at the top right, 48×48, with the hint `Opens the move to trash question`. That question is one sheet on the shared wrapper: `Move to trash?`, the sentence `This design leaves the Library. Its History and images are kept.`, then Keep and the destructive `Move to trash` (labelled `Move this design to trash` for a screen reader). Keep, a dismiss, or a drag writes nothing; the confirm flushes and writes, and a stored removal dismisses to the Library.
+
+## The Trash screen
+
+**the Trash screen**:
+`src/features/trash/react`: the destination behind the Library's gear menu that lists removed Designs, newest removal first, each row carrying the Design's name, its Category and Collection as one mono line, and `Trashed Nov 23` in mono-small. Its two writes are Restore and the purge question's purge. Restore clears the Design's deleted time and moves its updated time, so the Design returns to the top of the Library; it writes no Event, and the live read removes the row. The screen has no Cover, density, grouping, search, count, FAB, or bulk action, and no toast announces a restore.
+
+**the trash row**:
+One removed Design on the Trash screen: its name in the title voice, the names of the Category and Collection it kept joined by a middle dot in the mono voice, and the day it was trashed in mono-small. It is a plain hairline-separated row, not a card; its trailing controls are `Restore` and a trash control labelled `Delete permanently`.
+
+**the purge question**:
+The one sheet a trash row's trash control opens on the shared wrapper: `Delete permanently?`, then `This deletes the design, its History, and its images. This cannot be undone.`, with Keep and the destructive `Delete permanently` (labelled `Delete this design permanently` for a screen reader). Keep, a dismiss, or a drag writes nothing; the confirm asks each owner to forget its part in one transaction — History, then Images, then Designs — and then releases each of its image files no remaining Image row shares. It writes no Event, has no bulk action, and the confirmation's copy is the only warning.
 
 ## The shared controls
 
 **the two-step delete**:
-The one destructive rule for a note or a Material use: the first press arms the target by replacing its trash with the confirm word ("Delete" or "Remove"), and the second press on that word removes it. One delete is armed at a time; closing its surface, arming another, or — in the Material sheet — any other edit disarms it. No timer, no dialog, no undo. The arming is the surface reducer's state; the control only renders it.
+The one destructive rule for a note or a Material use: the first press arms the target by replacing its trash with the confirm word ("Delete" or "Remove"), and the second press on that word removes it. One delete is armed at a time; closing its surface, arming another, or — in the Material sheet — any other edit disarms it. No timer, no dialog, no undo. The arming is the state of the reducer that owns the surface showing the row — the gallery's for the notes sheet, the image detail's for its notes — and the control only renders it.
 
 **the delete control**:
-`src/shared/components/delete-button.tsx`: the trash the rule wears — a 16px glyph in a 40×40 ghost icon button, Faded Thread at rest. Once armed, the same button becomes the confirm word in the destructive variant, so the filled red and its foreground carry the second press on paper and on the photograph alike. The control's accessible hint promises the two presses while unarmed and names the confirming press once armed. Its first press cross-fades the trash into the word in 160ms and settles the button's width around it; a press dips to 0.97 in 120ms, the one motion this control adds to the shared tonal wash, and reduced motion resolves the swap on the spot. The notes list and the Material sheet use it.
+`src/shared/components/delete-button.tsx`: the trash the rule wears — a 16px glyph in a 40×40 ghost icon button, Faded Thread at rest. Once armed, the same button becomes the confirm word in the destructive variant, so the filled red and its foreground carry the second press on paper and on the photograph alike. The control's accessible hint promises the two presses while unarmed and names the confirming press once armed. Its first press cross-fades the trash into the word in 160ms and settles the button's width around it; a press dips to 0.98 in 120ms, the one motion this control adds to the shared tonal wash, and reduced motion resolves the swap on the spot. The notes list and the Material sheet use it.
+
+## The shared surfaces
+
+**the list box**:
+`ListGroup` at `src/shared/components/list-group.tsx`: the one bounded list on paper — a Thread Line border, square outside and rounded inside, so a row's wash and its chosen fill never paint past the plate. Its rows divide themselves with a top hairline; the box owns no padding and no rule of its own. The choice, status, and filter sheets, Edit's field rows, the taxonomy lists, and the Material table all draw their lists through it.
+
+**the Thread Line**:
+`Hairline` at `src/shared/components/list-group.tsx`: the world's hairline as its own element, horizontal by default and stretching to its row when vertical. It is used where a border would resize the box it divides — the section headings' rule, a group header's rule, the dividers between grouped icons.
+
+**the choice row**:
+`ChoiceRow` at `src/shared/components/choice-row.tsx`: one row of a bounded choice list. Chosen, it turns the Deep Wood fill up in 150ms under Unbleached Paper ink, with the medium weight; a multiple choice adds the trailing check and is a checkbox, a single choice is a button with a selected state, and a disclosure row announces its expanded state. The whole row dips to 0.98 in 120ms while the Kraft wash arrives, and its first and last rows carry the box's corners. A quiet row names an absence and reads in Faded Thread until chosen. The choice sheet, the status sheet, and the filter sheet's two lists render their rows through it.
+
+**the section heading**:
+`SectionHeading` at `src/shared/components/section-heading.tsx`: a section's name, a Thread Line rule to the edge, and an optional count in the mono voice. The Library's Collection headers and the filter's facets read it at the micro-label size in Faded Thread; Detail's Material block reads it at the label size in the page's ink.
+
+**the confirm question**:
+`ConfirmSheet` at `src/shared/components/confirm-sheet.tsx`: the one destructive question on the shared wrapper — a title, the sentence that says what confirming destroys, and Keep beside one destructive action. The surface owns the open state and the write; Keep, a dismiss, a drag, or Android's Back report the same cancel fact. Trash's purge and the taxonomy list's delete both ask this way.
+
+**the empty page**:
+`EmptyState` at `src/shared/components/empty-state.tsx`: one quiet title, the sentence that explains the absence, and the one action that fills it, centred in the room the surface gives it. An empty Library and an empty Trash read as the same kind of place.
+
+**the empty line**:
+`EmptyLine` at `src/shared/components/empty-state.tsx`: the muted sentence a list shows in place of its rows, with the list's gutter when it sits in a box and the Thread Line under it when another row follows. The Material table, the taxonomy lists, and the filter's empty facets read it; outside a box it is plain prose.
+
+**the add row**:
+`AddRow` at `src/shared/components/empty-state.tsx`: the last row of an editable list — a muted plus and the words that add one, taking the rows' gutter and press wash. The Material table and the taxonomy lists end on it.
 
 ## The sheets
 
@@ -39,10 +124,10 @@ The one destructive rule for a note or a Material use: the first press arms the 
 `components/field-rows.tsx`, and the shape the identity rows share: the value, and one trailing 16px pencil in Faded Thread. The name, Category and collection, and Description blocks take it inside their outlines; a Specification or Creative direction row takes it after its value. The pencil is decorative, so the row keeps its own role and label, and the row takes the Kraft press wash for the 120ms press beat. Its Input is mounted underneath from the start — hidden, not absent — so a press moves focus into the next row before the previous one unmounts and the keyboard stays up. Status is the one field that is not a read row.
 
 **the choice sheet**:
-`components/choice-sheet.tsx`: the picker Edit's Category, Collection, and Material fields open. Its trigger is the select's shell — Warm Paper, a Thread Line stroke, the field's radius and height, a Faded Thread chevron — and the options open on the shared wrapper above the sheet that holds the field, one tone deeper, so a choice costs no popover. The list is one Thread Line box of rows, each at least 44pt tall with the Kraft press wash; the chosen row takes the solid Deep Wood fill under Unbleached Paper ink and the medium weight instead of a trailing check, because a check on paper was too quiet to read at a glance, and the row that clears the choice reads in Faded Thread until it is chosen. Opening dismisses the keyboard first, because a choice may sit beside a field that already holds the keys. The control keeps only whether it is open; a choice is reported as the field's fact, which the visit owns, so no component decides anything else. The create form picks Category and Collection through the same sheet, and its new-entry sheets stack above it.
+`components/choice-sheet.tsx`: the picker Edit's Category, Collection, and Material fields open. Its trigger is the select's shell — Warm Paper, a Thread Line stroke, the field's radius and height, a Faded Thread chevron — and the options open on the shared wrapper above the sheet that holds the field, one tone deeper, so a choice costs no popover. The list is one Thread Line box of rows, each at least 44pt tall with the Kraft press wash; the chosen row turns the solid Deep Wood fill up inside the state beat, under Unbleached Paper ink and the medium weight instead of a trailing check, because a check on paper was too quiet to read at a glance, and the row that clears the choice reads in Faded Thread until it is chosen. Opening dismisses the keyboard first, because a choice may sit beside a field that already holds the keys. The control keeps only whether it is open; a choice is reported as the field's fact, which the visit owns, so no component decides anything else. The create form picks Category and Collection through the same sheet, and its new-entry sheets stack above it.
 
 **the status sheet**:
-`components/status-sheet.tsx`: Detail's Status picker, opened from the kebab's `Change status` on the shared wrapper. It lists the five offered Statuses in lifecycle order — Concept, In Development, Approved, Produced, Rejected — as rows at least 44pt tall with the Kraft press wash, the Design's current Status checked and in the medium weight; Archived is absent until the filters slice gives it a home. A non-rejected row closes the sheet and writes at once; the checked row closes with no write. Rejected keeps all five rows in place, takes the Kraft tint, and expands the shared decision fields beneath the list — Reason (optional) and Potential improvements (optional), both empty — above `Reject design`, which closes the sheet and writes one `decision` Event carrying the move and the why. The current check stays visible while the form is open, so a mis-tap can still choose another row, and pressing Rejected again keeps the typed draft. Any dismiss after expanding drops the form and writes nothing, and no toast or banner announces either write.
+`components/status-sheet.tsx`: Detail's Status picker, opened from the kebab's `Change status` on the shared wrapper. It lists the five offered Statuses in lifecycle order — Concept, In Development, Approved, Produced, Rejected — as rows at least 44pt tall that dip over the Kraft press wash, the Design's current Status filled, checked, and in the medium weight. A non-rejected row closes the sheet and writes at once; the checked row closes with no write. Rejected keeps all five rows in place, takes the Kraft tint, and expands the shared decision fields beneath the list — Reason (optional) and Potential improvements (optional), both empty — above `Reject design`, which closes the sheet and writes one `decision` Event carrying the move and the why. The current check stays visible while the form is open, so a mis-tap can still choose another row, and pressing Rejected again keeps the typed draft. Any dismiss after expanding drops the form and writes nothing, and no toast or banner announces either write.
 
 **the decision block**:
 `components/decision-block.tsx`: the Design screen's latest Decision, directly under the identity block and above the gallery. It reads `Latest decision · <date>` in the mono voice from the newest `decision` Event, then `Rejected · <reason>` or `Rejected · no reason recorded`, then `Potential improvements: <text>` when the Event recorded any. It is the Event's record, not the Design's current Status, so a revived Design keeps the dated rejection. `Add a decision` sits in the block only while the Design is Rejected; a rejected Design with no decision Event shows the no-reason line and the action with no date.
@@ -51,10 +136,21 @@ The one destructive rule for a note or a Material use: the first press arms the 
 `components/decision-sheet.tsx`: Detail's later-decision form on the shared wrapper, opened by the block's `Add a decision`. It is titled `Add a decision`, and its Reason (optional) and Potential improvements (optional) are the status sheet's shared fields, prefilled from the latest Decision — empty when there is none — and editable. `Save decision` is disabled while both trimmed fields are empty and enabled as soon as either holds text; saving closes the sheet and writes one `decision` Event with no Status diff, and the block updates through the live read. Any dismiss drops the drafts and writes nothing.
 
 **the taxonomy sheet**:
-Edit's Category and Collection sheet on the shared wrapper: the title "Category and collection", the two fields that each open a choice sheet, and a Close labelled "Close category and collection". A choice sends `choice-chosen` and writes at once while both sheets stay open; Close sends `row-closed`. Its open state is the visit's `editing: "taxonomy"`, so no component boolean sits beside it.
+Edit's Category and Collection sheet on the shared wrapper: the title "Category and collection", the two fields that each open a choice sheet, and a Close labelled "Close category and collection". A choice sends `choice-chosen` and writes at once while both sheets stay open; Close sends `row-closed`. Its open state is the visit's `editing: "taxonomy"`, so no component boolean sits beside it. Both values resolve through the name read, not the picker list, so a Design whose entry was removed still shows its name; that removed entry is the choice sheet's one removed row, kept as the chosen row and marked.
+
+**the taxonomy sentence**:
+`taxonomySelection` at `src/features/designs/lib/taxonomy-selection.ts`: the one pure call that turns the draft's Category and Collection ids, the names the Design read resolved, the picker's raw lists, and whether the picker has answered into both selections and the identity row's one line. A stored name always shows; a value counts as removed only when the picker is ready, its id is absent from the list, and the name read resolved a label. The sentence carries the pair of labelled parts the row inks and the text a screen reader reads, from one result, so the visible row and its accessibility value cannot disagree. Edit and the New design form both read it; the form's block gets a Collection's year from the same rule.
+
+**the removed marker**:
+`Dress (removed)` or `SS24 (2022) (removed)`: the suffix `taxonomySelection` adds to a Category or Collection whose row left the picker, read in the muted voice. The name comes from the name read so the row never pretends the Design has none, and the choice sheet offers the current removed entry as its chosen row — no other removed entry is offered. Clearing writes `null` and the marker goes with the value; choosing a live entry replaces the removed one. The New design form opens the same sheet but never sees a removed row, because it has no stored value to keep.
 
 **the material sheets**:
-`components/material-use-sheets.tsx`: Edit's three Material sheets, rendered beside the screen on the shared wrapper. Add material holds Material — which opens a choice sheet — over a ghost "New material" action, then Colour and Role — `material-use-role-picker.tsx` draws the three roles as one radio row each inside a Thread Line box; its footer's "Add to design" sends `material-use-add-confirmed`, while Cancel and Close discard the unconfirmed use. Edit material writes each field as it changes and is left by the header's X or the footer's Done, either of which flushes an unwritten colour through the panel's `closed` fact; the notes' two-step trash at the footer's leading edge sends `remove-pressed`: the first press arms it, the second writes the removal. New material stacks above Add material: one focused name field whose Return submits through `inlineCreationResult`, and Cancel or Close returns to Add material with its choices intact. Add and Edit share the visit's one `materialUsePanel`; New material keeps the inline slice's `open`. Each header is its title in the serif voice and one ghost X, labelled "Close add material", "Close material", or "Close new material".
+`components/material-use-sheets.tsx`: Edit's three Material sheets, rendered beside the screen on the shared wrapper. Add material holds Material — which opens a choice sheet — over a ghost "New material" action, then Colour and Role — `material-use-role-picker.tsx` draws the three roles as one radio row each inside a Thread Line box; its footer's "Add to design" sends `material-use-add-confirmed`, while Cancel and Close discard the unconfirmed use. Edit material writes each field as it changes and is left by the header's X or the footer's Done, either of which flushes an unwritten colour through the panel's `closed` fact; the notes' two-step trash at the footer's leading edge sends `remove-pressed`: the first press arms it, the second writes the removal. New material stacks above Add material: one focused name field whose Return writes through `createMaterial`, selecting the new Material and closing on `stored`, or keeping the sheet open with the write's sentence on `refused`; Cancel or Close returns to Add material with its choices intact. Add and Edit share the visit's one `materialUsePanel`; New material keeps the inline slice's `open`. Each header is its title in the serif voice and one ghost X, labelled "Close add material", "Close material", or "Close new material".
+
+## The taxonomy list
+
+**the taxonomy list**:
+`src/features/taxonomy`: the Categories and collections screen behind the Library's gear menu. Two sections, Categories then Collections, list the live rows by name — a Collection by name, then year with no year before any year, then id, and read through `taxonomyLabel` — each row carrying its label, `<n> designs` in the muted mono voice, and a trailing trash control. The row's body opens the one edit sheet prefilled with its name and, for a Collection, its year, and announces `Edit <label>`; the edit sheet is the new-entry form's sibling and shares its field block, while the trailing trash control keeps its own delete question. Each section ends in one ghost `New category` or `New collection` action, and the shared new-entry form lives in this package so the New design form opens the same one. Save always performs, even when nothing changed, and a year-only change renames the same Collection; a collision keeps the sheet with its draft and a message naming the entry's label. The screen takes the rename as a prop: the taxonomy entry composes it with the Designs package's search-text rebuild in one transaction, because Taxonomy cannot import Designs, and the route injects that rebuild. A rename writes no Event and moves no Design's updated time; History resolves names through the name read, so a past card reads the new name. The trash control opens the one delete question on the shared wrapper: `Delete category?` or `Delete collection?`, then `<n> designs use <label>. They keep showing it.`, with Keep and the destructive Delete category or Delete collection. Keep or any dismiss writes nothing; Delete sets the row's deleted time and nothing else, so the entry leaves every picker while every Design that already chose it keeps resolving the name. There is no reorder, merge, or restore row: a removed Collection returns when its name and year both return, while a name with a new year adds a new entry. The read is a live read over `categories`, `collections`, and `designs`, because a Design write moves a count.
 
 ## The Design screen's images
 
@@ -98,34 +194,55 @@ The stage row's add-images card. A press opens the picker and attaches what come
 **the picker**:
 The system image-file chooser, as a port. It answers picked files, a backed-out cancel, or a denied permission — three endings, only one worth telling the owner about.
 
+**the attach notice**:
+The stage block's one line after an attach: `camera-denied` when the camera's permission was refused, `could-not-add` when the write did not take, or `already-added` with the number of picked files whose bytes were already on the Design. A cancel says nothing. One skipped file reads `That image is already on this design.`; several read `<n> of those images are already on this design.`; a new attach press or a stage press clears it. The whole notice reads in `text-muted-foreground`, never in the destructive red.
+
 **the live read**:
 The reactive database read that re-runs whenever the tables it watches change. A write lands through it; the gallery and the notes never copy rows.
 
 **the write path**:
-The images module's one function for every image write — attach, reclassify, remove, add-note, remove-note. It answers each change kind with only the endings that change can produce — an attach cannot answer with a note's refusal — and answers a failed copy or a missing store as one ending. A failed copy, a missing store, and a store that cannot release a file never throw.
+The images module's three writes, split by what each one needs. `writeImages` owns attach and remove — the only image write that takes an Image store, nullable because the provider may be absent, and the one that answers `store-failed` for that absence. `reclassifyImage` owns the kind change, takes no store, and answers no Event, because the image detail records the visit's one net `image_change` when it closes. `writeImageNotes` owns add-note and remove-note, takes no store, and records no Event. Each answers only the endings its own change can produce — an attach cannot answer with a note's refusal — and a failed copy, a missing store, and a store that cannot release a file never throw.
+
+**the reclassification recorder**:
+`recordImageReclassification` at `src/features/images/lib/records.ts`: the one append for the kind a closed image detail netted. It is handed the Image the visit opened on and the live Image it closed on; a same-kind close, or an Image the catalog no longer holds, appends nothing. A net change appends one `image_change` through History at the close's time, so History orders it where the owner left. `reclassifyImage` records no Event, and the image detail's runner performs the close effect with this recorder, so History stays out of the component.
+
+**the duplicate rule**:
+A file's identity is the SHA-256 of its bytes; the extension never distinguishes two files. The rule is per Design: an attach skips a picked file whose bytes a row already holds — in any stage — and stores the rest, so another Design may attach the same file and reclassifying the existing Image is the fix for a file in the wrong stage. Repeated bytes inside one pick store one Image under the first pick's kind. An all-duplicate attach writes no row, records no Event, and moves no updated time; a partial attach records one `image_change` Event naming only the Images it stored. The attach's `stored` answer carries the count as `skipped`, and there is no new ending. `copy` still keys a file on its content hash; a skipped pick's copy is released when no row references that key, while the duplicate's own file stays. An old Design's duplicate rows are left to the Owner.
 
 **the missing-adapters guard**:
-The two images perform bodies' answer when an adapter is missing. The gallery's perform body, with no image store or picker available, cannot attempt an attach and says nothing on the stage row; the image detail's performer hands its possibly-null store to the write path, so a removal without one answers `store-failed`.
+The two images perform bodies' answer when an adapter is missing. The gallery's perform body, with no image store or picker available, cannot attempt an attach and says nothing on the stage row; the image detail's performer hands its possibly-null store to `writeImages` for a removal, so a removal without one answers `store-failed`, while a kind change goes to `reclassifyImage`, which needs no store.
 
-## The Library's views
+## The Library's filters
 
-The domain glossary owns Library and Rejected designs; these are the code's names for how the screen switches between and arranges them.
+The domain glossary owns Library and Rejected; these are the code's names for how the screen narrows the catalog and how the active filter reads back.
 
-**the view control**:
-The Library header's one control: an outlined button labelled View, showing the view the screen is on — *Library* or *Rejected designs* — that opens the menu holding both of the Library's arrangement choices. The label sits above the value, and the header holds the view control and the paired Search/Filter placeholders with the settings gear on one row, wrapping only when the system text size outgrows the width. *Group by* is the radio inside it: *Design*, the flat, most recently updated first stream, or *Collection*, designs gathered under their Collection. *View* is the `Rejected designs` checkbox, whose unchecked row draws an empty box before the first check: checking it switches the same screen to the rejected, non-deleted Designs, newest first, each with its Cover, taxonomy, and latest Decision's reason and date; unchecking it, or the empty view's "View the library", returns to the active Library. Grouping persists behind its settings key; the view never does, so a launch opens the active Library.
+**the search sheet**:
+The sheet the Library's Search action opens on the shared wrapper, titled `Search`, with one focused field holding the submitted query. Return, or the footer's `Search`, trims the draft into the filter and closes the sheet; an empty submit clears the query. A dismiss leaves the submitted query unchanged and drops the draft.
+
+**the filter sheet**:
+The sheet the Library's Filter action opens on the shared wrapper, titled `Filter`, with three scrolling sections — Status, Collection, Material — each a hairline box of multi-select rows that apply live and take the chosen fill. Status offers all five; Collection and Material read the live lists. `Clear filters` resets the three facets and keeps the query, and `Done` closes.
+
+**the filter pill**:
+The chip under the Library's header that names one active facet or counts several: `Status · Rejected`, `Status · 3`, and the same for Collection and Material. It appears only when its facet differs from that facet's default, so the four active Statuses show no pill. One value is named; several are counted. Its X resets that facet — Status returns to the four active Statuses, and Collection and Material clear — and pressing its body opens the filter sheet. Pills are derived from the filter, never stored, and they wrap at large text.
+
+**the query pill**:
+The chip under the Library's header that carries the submitted search text. It appears only while the text is non-empty; pressing its body reopens the search sheet prefilled, and its X clears the query alone. Clearing the query keeps the facets.
 
 ## The Library's preferences
 
 Device-local choices the settings store keeps. The domain glossary owns Library and Collection; these are the code's names for how the Library arranges itself.
 
+**the Group control**:
+The Library header's leading control: one outlined trigger carrying `Group` above its current value, `Design` or `Collection`, and opening the menu whose `Group by` radio chooses between them. It names only the arrangement — the Library has one view — and the control no longer names a view.
+
 **grouping**:
-The Library's ordering choice, labelled "Group by" in the view control: *Design*, the flat, most recently updated first stream, or *Collection*, designs gathered under their Collection — the freshest Collection first, "No collection" last. Stored behind its own settings key, validated on read. Both views keep it.
+The Library's ordering choice, chosen inside the Group control's `Group by` radio: *Design*, the flat, most recently updated first stream, or *Collection*, designs gathered under their Collection — the freshest Collection first, "No collection" last. Stored behind its own settings key, validated on read. Every filtered result keeps it.
 
 **the settings menu**:
 The display preferences the Library's header gear opens: Density and Dark mode, one switch row each. Each switch is drawn as a pair of glyphs in one outlined shell instead of a track and thumb: for Density, one rectangle for the single view and two columns for two designs per row; for Dark mode, a sun for light and a moon for dark. The side showing the current state takes the Kraft fill, and the whole pair is one 48dp-tall switch target. Density is on for the single view and off for two designs per row; Dark mode is on for the dark scheme and off for light. Both switches keep the menu open, so both can change in one visit; the dropdown primitive owns the open state, and a tap outside or Android's Back closes it. The menu is presentational — the density and theme hooks own the values it shows.
 
 **single view**:
-The Library at density 1: one Design per page, its Cover filling the frame beneath a details panel, paged horizontally in the grouping's order and bounded at the first and last Design. A Design with no Cover keeps the page's shape with the dashed placeholder, and the panel blurs only photography. The same pager serves the rejected view, where the panel carries the latest Decision's date and full reason and no Status pill; with no FAB over that view, the reason keeps the panel's full width. At density 2 the rejected card is one tap target whose accessible name carries the Design's name and the reason — or `No reason recorded` — so a screen reader hears the why without opening the Design.
+The Library at density 1: one Design per page, its Cover filling the frame beneath a details panel, paged horizontally in the grouping's order and bounded at the first and last Design. A Design with no Cover keeps the page's shape with the dashed placeholder, and the panel blurs only photography.
 
 **theme**:
 The Owner's app-wide appearance: a Dark mode switch in the settings menu, drawn as a sun and a moon and on for dark and off for light. The stored choice is *light*, *dark*, or *follow-system*; follow-system is the default until the first toggle, then the switch stores a fixed mode and follow-system is no longer reachable. Stored behind its own settings key and validated on read, so nothing stored means the system's appearance. The root applies it through the styling engine and the navigation theme, so every surface and the navigation chrome follow it.
@@ -134,4 +251,4 @@ _Note_: the palettes live in `src/global.css`; `src/shared/lib/theme.ts` derives
 ## The Library's FAB
 
 **the FAB**:
-The Library's floating action button in the bottom corner: one 56px Deep Wood circle carrying a plus, opening the create screen in one press. It owns add now that the header carries no create button, and the rejected view does not render it, because Add belongs to the active Library alone. It keeps one corner at every density, and the single view's panel leaves that corner clear.
+The Library's floating action button in the bottom corner: one 56px Deep Wood circle carrying a plus, opening the create screen in one press. It owns add now that the header carries no create button, and it is present on every filtered result. It keeps one corner at every density, and the single view's panel leaves that corner clear.

@@ -1,12 +1,9 @@
-import { eq } from "drizzle-orm";
 import { Dimensions } from "react-native";
 import { act, fireEvent, screen, userEvent, within } from "@testing-library/react-native";
-import { designs } from "@/features/database";
 import type { ImageStore } from "../lib/image-store";
-import { listDesignImageNotes, listDesignImages } from "../lib/records";
+import { listDesignImages } from "../lib/records";
 import type { ImagePicker, ImagePickResult } from "../lib/image-picker";
 import {
-  addNote,
   attach,
   database,
   galleryDesign,
@@ -320,6 +317,31 @@ test("an empty stage on a design with images keeps the dashed frame and drops th
   expect(screen.queryByLabelText("Notes (0)")).toBeNull();
 });
 
+test("the plus card opens the source sheet on the stage it sits on, and picks nothing yet", async () => {
+  const design = galleryDesign("Wool coat");
+  const picker: ImagePicker = {
+    pick: jest.fn(async (): Promise<ImagePickResult> => ({ kind: "cancelled" })),
+  };
+
+  await renderGallery(design.id, picker);
+
+  await userEvent.press(stageTab("Sketch"));
+  await userEvent.press(screen.getByRole("button", { name: "Add images to Sketch" }));
+
+  const sheet = within(screen.getByTestId("attach-sheet"));
+
+  expect(sheet.getByText("Add images to Sketch")).toBeTruthy();
+  expect(sheet.getByRole("button", { name: "Take photo" })).toBeTruthy();
+  expect(sheet.getByRole("button", { name: "Choose from library" })).toBeTruthy();
+  expect(picker.pick).not.toHaveBeenCalled();
+
+  // Closing the sheet is a change of mind, not an attach.
+  await userEvent.press(sheet.getByRole("button", { name: "Close add images" }));
+
+  expect(screen.queryByTestId("attach-sheet")).toBeNull();
+  expect(picker.pick).not.toHaveBeenCalled();
+});
+
 test("the plus card attaches the picked files to the stage the owner chose", async () => {
   const design = galleryDesign("Wool coat");
   const frontPath = sourceFile("front.jpg", "front bytes");
@@ -335,13 +357,14 @@ test("the plus card attaches the picked files to the stage the owner chose", asy
 
   await userEvent.press(stageTab("Sketch"));
   await userEvent.press(screen.getByRole("button", { name: "Add images to Sketch" }));
+  await userEvent.press(screen.getByRole("button", { name: "Choose from library" }));
 
   // Let the picked files land, then report the write the way the app's change
   // listener does, so the live read re-runs without a manual refresh.
   await act(async () => {});
   await act(async () => live.notify("images"));
 
-  expect(picker.pick).toHaveBeenCalledWith();
+  expect(picker.pick).toHaveBeenCalledWith("library");
   expect(screen.getByRole("button", { name: "Sketch image 1 of 2" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Sketch image 2 of 2" })).toBeTruthy();
   expect(listDesignImages(database, design.id).map((image) => image.kind)).toEqual([
@@ -366,6 +389,7 @@ test("a copy that fails leaves the stage unchanged and says so", async () => {
   await renderGallery(design.id, picker, failing);
 
   await userEvent.press(screen.getByRole("button", { name: "Add images to Final" }));
+  await userEvent.press(screen.getByRole("button", { name: "Take photo" }));
   await act(async () => {});
 
   expect(screen.getByText("The images could not be added.")).toBeTruthy();
@@ -373,98 +397,82 @@ test("a copy that fails leaves the stage unchanged and says so", async () => {
   expect(listDesignImages(database, design.id)).toEqual([]);
 });
 
-/** Opens the image detail on the pager's current image. */
-async function openImageDetail(name: string) {
-  await userEvent.press(screen.getByRole("button", { name }));
+test("a refused camera permission says the camera is off, not that the images failed", async () => {
+  const design = galleryDesign("Wool coat");
+  const picker: ImagePicker = { pick: async () => ({ kind: "denied" }) };
+
+  await renderGallery(design.id, picker);
+
+  await userEvent.press(screen.getByRole("button", { name: "Add images to Final" }));
+  await userEvent.press(screen.getByRole("button", { name: "Take photo" }));
+  await act(async () => {});
+
+  expect(screen.getByText("Camera access is off. Allow it in Settings.")).toBeTruthy();
+  expect(screen.queryByText("The images could not be added.")).toBeNull();
+  expect(listDesignImages(database, design.id)).toEqual([]);
+});
+
+/** A Design holding one Sketch, rendered with a picker that hands the same bytes back. */
+async function renderRepeatedPick(bytes: string) {
+  const design = galleryDesign("Wool coat");
+
+  await attach(design.id, "sketch", bytes, 1000);
+
+  const picker: ImagePicker = {
+    pick: async () => ({ kind: "picked", sourcePaths: [sourceFile("repeat.jpg", bytes)] }),
+  };
+
+  await renderGallery(design.id, picker);
+
+  return design;
 }
 
-test("tapping the pager's image opens the image detail", async () => {
-  const design = galleryDesign("Wool coat");
-
-  await attach(design.id, "sketch", "sketch bytes", 1000);
-  await renderGallery(design.id);
-  await openImageDetail("Open Sketch image 1 of 1");
-
-  expect(screen.getByLabelText("Image detail")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Close image detail" })).toBeTruthy();
-});
-
-test("the image detail offers one pill per kind", async () => {
-  const design = galleryDesign("Wool coat");
-
-  await attach(design.id, "sketch", "sketch bytes", 1000);
-  await renderGallery(design.id);
-  await openImageDetail("Open Sketch image 1 of 1");
-
-  for (const label of ["Inspiration", "Sketch", "Prototype", "Final"]) {
-    expect(screen.getByRole("button", { name: `Classify as ${label}` })).toBeTruthy();
-  }
-});
-
-test("reclassifying a non-Cover image in the image detail changes the Cover on return", async () => {
-  const design = galleryDesign("Wool coat");
-
-  await attach(design.id, "sketch", "sketch bytes", 1000);
-  await attach(design.id, "prototype", "prototype bytes", 2000);
-  await renderGallery(design.id);
-
-  // The newer image of the higher kind is the Cover, so the sketch is the one
-  // the owner has to reach for.
-  expect(screen.getByRole("button", { name: "Open Prototype image 2 of 2" })).toBeTruthy();
-
-  await userEvent.press(stageTab("Sketch"));
-  await openImageDetail("Open Sketch image 1 of 2");
-  await userEvent.press(screen.getByRole("button", { name: "Classify as Final" }));
+/** Picks through the plus card on the named stage and lets the write land. */
+async function pickFromThePlusCard(stage: string) {
+  await userEvent.press(screen.getByRole("button", { name: `Add images to ${stage}` }));
+  await userEvent.press(screen.getByRole("button", { name: "Take photo" }));
   await act(async () => {});
-  await act(async () => live.notify("images"));
-  await userEvent.press(screen.getByRole("button", { name: "Close image detail" }));
+}
 
-  expect(listDesignImages(database, design.id).map((image) => image.kind)).toEqual([
-    "final",
-    "prototype",
-  ]);
-  expect(screen.getByRole("button", { name: "Open Final image 2 of 2" })).toBeTruthy();
-});
+test("one skipped file says the image is already on the design", async () => {
+  const design = await renderRepeatedPick("sketch bytes");
 
-test("Remove asks once before deleting the image and its notes", async () => {
-  const design = galleryDesign("Wool coat");
+  await pickFromThePlusCard("Sketch");
 
-  await attach(design.id, "sketch", "sketch bytes", 1000);
-  await addNote(design.id, "First pass was fitted.", 2000);
-  await renderGallery(design.id);
-  await openImageDetail("Open Sketch image 1 of 1");
-
-  await userEvent.press(screen.getByRole("button", { name: "Remove image" }));
-
-  expect(screen.getByText("Remove this image and its notes?")).toBeTruthy();
-
-  await userEvent.press(screen.getByRole("button", { name: "Remove image and notes" }));
-  await act(async () => {});
-  await act(async () => live.notify("images"));
-  await act(async () => live.notify("image_notes"));
-
-  expect(listDesignImages(database, design.id)).toEqual([]);
-  expect(listDesignImageNotes(database, design.id)).toEqual([]);
-  expect(screen.queryByText("Remove this image and its notes?")).toBeNull();
-});
-
-test("a removal that does not land keeps the image open and says so", async () => {
-  const design = galleryDesign("Wool coat");
-
-  await attach(design.id, "sketch", "sketch bytes", 1000);
-  await renderGallery(design.id);
-  await openImageDetail("Open Sketch image 1 of 1");
-
-  // The Design leaves the catalog while the image detail is open, so the removal
-  // answers design-missing; the live read has not run, so the gallery still
-  // shows the image the owner is trying to remove.
-  database.db.update(designs).set({ deletedAt: 2000 }).where(eq(designs.id, design.id)).run();
-
-  await userEvent.press(screen.getByRole("button", { name: "Remove image" }));
-  await userEvent.press(screen.getByRole("button", { name: "Remove image and notes" }));
-  await act(async () => {});
-
-  expect(screen.getByLabelText("Image detail")).toBeTruthy();
-  expect(screen.getByText("The image could not be removed.")).toBeTruthy();
+  expect(screen.getByText("That image is already on this design.")).toBeTruthy();
   expect(listDesignImages(database, design.id)).toHaveLength(1);
+});
+
+test("several skipped files are counted in the sentence", async () => {
+  const design = galleryDesign("Wool coat");
+
+  await attach(design.id, "sketch", "first bytes", 1000);
+  await attach(design.id, "sketch", "second bytes", 2000);
+
+  const picker: ImagePicker = {
+    pick: async () => ({
+      kind: "picked",
+      sourcePaths: [
+        sourceFile("repeat-one.jpg", "first bytes"),
+        sourceFile("repeat-two.jpg", "second bytes"),
+      ],
+    }),
+  };
+
+  await renderGallery(design.id, picker);
+  await pickFromThePlusCard("Sketch");
+
+  expect(screen.getByText("2 of those images are already on this design.")).toBeTruthy();
+  expect(listDesignImages(database, design.id)).toHaveLength(2);
+});
+
+test("the already-added notice reads muted, never destructive", async () => {
+  await renderRepeatedPick("sketch bytes");
+
+  await pickFromThePlusCard("Sketch");
+
+  const notice = screen.getByText("That image is already on this design.");
+
+  expect(notice.props.className).toContain("text-muted-foreground");
+  expect(notice.props.className).not.toContain("text-destructive");
 });

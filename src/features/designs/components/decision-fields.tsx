@@ -1,6 +1,6 @@
+import { FormField } from "@/shared/components/form-field";
 import { Input } from "@/shared/components/ui/input";
 import type { DecisionDraft } from "../lib/design-detail-reducer";
-import { FormField } from "./form-field";
 
 /** Both fields may be left blank; the label says so before the owner types. */
 const REASON_LABEL = "Reason (optional)";

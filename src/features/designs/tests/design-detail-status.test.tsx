@@ -1,7 +1,7 @@
 import { fireEvent, screen, userEvent, within } from "@testing-library/react-native";
 import type { ReactNode } from "react";
-import { changeStatus, createDesign, getDesign } from "@/features/designs";
-import { listDesignEvents } from "@/features/history";
+import { changeStatus } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { database, renderDetail, setupDesignDetailFixtures } from "./design-detail-fixtures";
 
 jest.mock("expo-router", () => ({
@@ -34,13 +34,21 @@ async function openStatusSheet() {
   await userEvent.press(screen.getByRole("menuitem", { name: "Change status" }));
 }
 
-test("Change status opens the status sheet with the five offered Statuses", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" });
+test("Change status opens the status sheet with five rows", async () => {
+  const design = createStoredDesign(database, { name: "Silk slip dress" });
 
   await renderDetail(design.id);
   await openStatusSheet();
 
   expect(statusSheet().getByText("Status")).toBeTruthy();
+
+  // The header's close control is the sheet's other button; the list itself
+  // holds one row per offered Status and nothing else.
+  const rows = statusSheet()
+    .getAllByRole("button")
+    .filter((button) => button.props.accessibilityLabel !== "Close status");
+
+  expect(rows).toHaveLength(5);
 
   for (const name of ["Concept", "In Development", "Approved", "Produced", "Rejected"]) {
     expect(statusSheet().getByRole("button", { name })).toBeTruthy();
@@ -48,7 +56,7 @@ test("Change status opens the status sheet with the five offered Statuses", asyn
 });
 
 test("the status sheet never offers Archived", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" });
+  const design = createStoredDesign(database, { name: "Silk slip dress" });
 
   await renderDetail(design.id);
   await openStatusSheet();
@@ -58,7 +66,7 @@ test("the status sheet never offers Archived", async () => {
 });
 
 test("the status sheet checks the Design's current Status", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, 10);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
   changeStatus(database, design.id, { status: "approved" }, 20);
 
@@ -73,37 +81,28 @@ test("the status sheet checks the Design's current Status", async () => {
   ).toMatchObject({ selected: false });
 });
 
-test("pressing a non-rejected Status writes and closes the sheet", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, 10);
+test("pressing a non-rejected Status closes the sheet", async () => {
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
   await renderDetail(design.id);
   await openStatusSheet();
   await userEvent.press(statusSheet().getByRole("button", { name: "Approved" }));
 
   expect(screen.queryByTestId("status-sheet")).toBeNull();
-  expect(getDesign(database, design.id)).toMatchObject({ status: "approved" });
-  expect(listDesignEvents(database, design.id)).toEqual([
-    expect.objectContaining({
-      kind: "status_change",
-      diff: { status: { from: "concept", to: "approved" } },
-    }),
-  ]);
 });
 
-test("pressing the checked Status closes without a write", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, 10);
+test("pressing the checked Status closes the sheet", async () => {
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
   await renderDetail(design.id);
   await openStatusSheet();
   await userEvent.press(statusSheet().getByRole("button", { name: "Concept" }));
 
   expect(screen.queryByTestId("status-sheet")).toBeNull();
-  expect(getDesign(database, design.id)).toEqual(design);
-  expect(listDesignEvents(database, design.id)).toEqual([]);
 });
 
 test("pressing Rejected expands empty Reason and Potential improvements fields", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" });
+  const design = createStoredDesign(database, { name: "Silk slip dress" });
 
   await renderDetail(design.id);
   await openStatusSheet();
@@ -116,7 +115,7 @@ test("pressing Rejected expands empty Reason and Potential improvements fields",
 });
 
 test("expanding Rejected keeps all five Status rows and the current check", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, 10);
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
   changeStatus(database, design.id, { status: "approved" }, 20);
 
@@ -137,8 +136,8 @@ test("expanding Rejected keeps all five Status rows and the current check", asyn
   expect(statusSheet().getByLabelText("Reason (optional)")).toHaveDisplayValue("");
 });
 
-test("dismissing the expanded rejection writes nothing", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" });
+test("dismissing the expanded rejection closes the sheet", async () => {
+  const design = createStoredDesign(database, { name: "Silk slip dress" });
 
   await renderDetail(design.id);
   await openStatusSheet();
@@ -150,12 +149,10 @@ test("dismissing the expanded rejection writes nothing", async () => {
   await userEvent.press(statusSheet().getByRole("button", { name: "Close status" }));
 
   expect(screen.queryByTestId("status-sheet")).toBeNull();
-  expect(getDesign(database, design.id)).toMatchObject({ status: "concept" });
-  expect(listDesignEvents(database, design.id)).toEqual([]);
 });
 
-test("Reject design writes one decision carrying the why and closes", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, 10);
+test("Reject design closes the sheet", async () => {
+  const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
   await renderDetail(design.id);
   await openStatusSheet();
@@ -171,28 +168,4 @@ test("Reject design writes one decision carrying the why and closes", async () =
   await userEvent.press(statusSheet().getByRole("button", { name: "Reject design" }));
 
   expect(screen.queryByTestId("status-sheet")).toBeNull();
-  expect(getDesign(database, design.id)).toMatchObject({ status: "rejected" });
-  expect(listDesignEvents(database, design.id)).toEqual([
-    expect.objectContaining({
-      kind: "decision",
-      reason: "The fabric cost too much",
-      potentialImprovements: "Try the wool blend",
-      diff: { status: { from: "concept", to: "rejected" } },
-    }),
-  ]);
-});
-
-test("a blank rejection writes one decision with no reason", async () => {
-  const design = createDesign(database, { name: "Silk slip dress" }, 10);
-
-  await renderDetail(design.id);
-  await openStatusSheet();
-  await userEvent.press(statusSheet().getByRole("button", { name: "Rejected" }));
-  await userEvent.press(statusSheet().getByRole("button", { name: "Reject design" }));
-
-  expect(screen.queryByTestId("status-sheet")).toBeNull();
-  expect(getDesign(database, design.id)).toMatchObject({ status: "rejected" });
-  expect(listDesignEvents(database, design.id)).toEqual([
-    expect.objectContaining({ kind: "decision", reason: null, potentialImprovements: null }),
-  ]);
 });

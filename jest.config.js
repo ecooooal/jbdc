@@ -3,6 +3,10 @@ module.exports = {
   preset: "jest-expo",
   // Domain suites use the Node environment; render suites run on RNTL here too.
   testEnvironment: "node",
+  // The image/history suites time out under higher parallelism; the implementer
+  // agent already runs `jest --maxWorkers=2`. Pin it so `pnpm check` and
+  // `pnpm test` are deterministic everywhere.
+  maxWorkers: 2,
   // Expo's preset installs lazy React Native globals (fetch, URL,
   // structuredClone) that Jest's Node environment touches between tests, where
   // a lazy require is illegal. Resolve them during setup.

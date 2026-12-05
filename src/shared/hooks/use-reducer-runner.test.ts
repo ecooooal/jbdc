@@ -1,9 +1,11 @@
 import { act, renderHook } from "@testing-library/react-native";
-import { useReducerRunner } from "./use-reducer-runner";
+import { useEffect } from "react";
+import { useReducerRunner, type EffectPerformer } from "./use-reducer-runner";
 
 type State = { count: number };
 type Event = { type: "increment" } | { type: "reported" };
 type Effect = { type: "report" };
+type Props = { perform: EffectPerformer<Effect, Event> };
 
 /**
  * The runner's contract: one event produces the state its reducer settles on
@@ -20,8 +22,11 @@ function reducer(state: State, event: Event): { state: State; effects: Effect[] 
   }
 }
 
-function runner(perform: (effect: Effect, dispatch: (event: Event) => void) => void) {
-  return renderHook(() => useReducerRunner(reducer, () => ({ count: 0 }), perform));
+function runner(perform: EffectPerformer<Effect, Event>) {
+  return renderHook(
+    ({ perform }: Props) => useReducerRunner(reducer, () => ({ count: 0 }), perform),
+    { initialProps: { perform } },
+  );
 }
 
 test("renders the state the reducer settles on", async () => {
@@ -59,4 +64,55 @@ test("performs effects that answer after a promise", async () => {
   await act(async () => result.current[1]({ type: "increment" }));
 
   expect(result.current[0]).toEqual({ count: 11 });
+});
+
+test("a new performer leaves dispatch unchanged", async () => {
+  const { result, rerender } = await runner(() => {});
+
+  const dispatch = result.current[1];
+
+  await rerender({ perform: () => {} });
+
+  expect(result.current[1]).toBe(dispatch);
+});
+
+test("the newest performer performs the next effect", async () => {
+  const performed: string[] = [];
+  const first: EffectPerformer<Effect, Event> = () => performed.push("first");
+  const second: EffectPerformer<Effect, Event> = () => performed.push("second");
+
+  const { result, rerender } = await runner(first);
+
+  await rerender({ perform: second });
+  await act(async () => result.current[1]({ type: "increment" }));
+
+  expect(performed).toEqual(["second"]);
+});
+
+test("a subscription keyed on dispatch survives a new performer", async () => {
+  let subscriptions = 0;
+  let unsubscriptions = 0;
+
+  function useSubscribingRunner({ perform }: Props) {
+    const [state, dispatch] = useReducerRunner(reducer, () => ({ count: 0 }), perform);
+
+    useEffect(() => {
+      subscriptions += 1;
+
+      return () => {
+        unsubscriptions += 1;
+      };
+    }, [dispatch]);
+
+    return [state, dispatch] as const;
+  }
+
+  const { rerender } = await renderHook(useSubscribingRunner, {
+    initialProps: { perform: () => {} },
+  });
+
+  await rerender({ perform: () => {} });
+
+  expect(subscriptions).toBe(1);
+  expect(unsubscriptions).toBe(0);
 });

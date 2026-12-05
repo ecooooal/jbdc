@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
-import type { Database, DatabaseHandle, DesignEventKind, DesignStatus } from "@/features/database";
-import { designEvents, designs } from "@/features/database";
+import type { Database, DesignStatus } from "@/features/database";
+import { designs } from "@/features/database";
+import { appendDesignEvent } from "@/features/database/events";
 import { normalizeOptionalText } from "./optional-text";
-import { designFrom, type Design } from "./records";
+import { getDesign, type Design } from "./records";
 
 /** The why a rejection or a later decision records. Blank text is stored as null. */
 export type DecisionFields = {
@@ -25,27 +26,11 @@ export type StatusChange =
  */
 export type StatusWriteResult = { kind: "stored"; design: Design } | { kind: "design-missing" };
 
-/** One Status Event row as this write path stores it. */
-type StoredStatusEvent = {
-  id: string;
-  designId: string;
-  kind: Extract<DesignEventKind, "status_change" | "decision">;
-  reason: string | null;
-  potentialImprovements: string | null;
-  diff: { status: { from: DesignStatus; to: DesignStatus } } | null;
-  createdAt: number;
+/** One Status move, as an Event's diff stores it for History. */
+export type StatusMove = {
+  from: DesignStatus;
+  to: DesignStatus;
 };
-
-/**
- * Appends one Status Event inside the caller's transaction. The diff carries
- * the move for History; the why rides in its own columns, so a Decision reads
- * without parsing JSON.
- */
-function appendStatusEvent(tx: DatabaseHandle, event: StoredStatusEvent): void {
-  tx.insert(designEvents)
-    .values({ ...event, diff: event.diff === null ? null : JSON.stringify(event.diff) })
-    .run();
-}
 
 /**
  * Moves a Design's Status in any direction and records what the move did.
@@ -62,26 +47,28 @@ export function changeStatus(
   now: number = Date.now(),
 ): StatusWriteResult {
   return database.transaction((tx) => {
-    const current = designFrom(tx, designId);
+    const current = getDesign(tx, designId);
 
     if (!current) return { kind: "design-missing" };
     if (current.status === change.status) return { kind: "stored", design: current };
 
     const rejection = change.status === "rejected" ? change : null;
+    const move: StatusMove = { from: current.status, to: change.status };
 
-    tx.update(designs)
+    tx.db
+      .update(designs)
       .set({ status: change.status, updatedAt: now })
       .where(eq(designs.id, designId))
       .run();
-    appendStatusEvent(tx, {
-      id: database.newId(),
+    appendDesignEvent(tx, {
+      id: tx.newId(),
       designId,
       kind: rejection ? "decision" : "status_change",
       reason: rejection ? normalizeOptionalText(rejection.reason) : null,
       potentialImprovements: rejection
         ? normalizeOptionalText(rejection.potentialImprovements)
         : null,
-      diff: { status: { from: current.status, to: change.status } },
+      diff: { status: move },
       createdAt: now,
     });
 
@@ -106,21 +93,20 @@ export function recordDecision(
   const potentialImprovements = normalizeOptionalText(decision.potentialImprovements);
 
   return database.transaction((tx) => {
-    const current = designFrom(tx, designId);
+    const current = getDesign(tx, designId);
 
     if (!current) return { kind: "design-missing" };
     if (reason === null && potentialImprovements === null) {
       return { kind: "stored", design: current };
     }
 
-    tx.update(designs).set({ updatedAt: now }).where(eq(designs.id, designId)).run();
-    appendStatusEvent(tx, {
-      id: database.newId(),
+    tx.db.update(designs).set({ updatedAt: now }).where(eq(designs.id, designId)).run();
+    appendDesignEvent(tx, {
+      id: tx.newId(),
       designId,
       kind: "decision",
       reason,
       potentialImprovements,
-      diff: null,
       createdAt: now,
     });
 

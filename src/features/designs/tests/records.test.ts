@@ -1,16 +1,18 @@
 import { eq, getTableColumns } from "drizzle-orm";
 import { designs } from "@/features/database";
 import { createTempDatabase, openTestDatabase } from "@/features/database/testing";
-import { createDesign, getDesign } from "@/features/designs";
+import { getDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
+import { parseName } from "@/shared/lib/name-rule";
 import {
+  createDesign,
   DESIGN_NAME_MAX_LENGTH,
-  designNameProblem,
+  DESIGN_NAME_POLICY,
   getDesignDetail,
-  InvalidDesignNameError,
   listDesigns,
 } from "../lib/records";
 import { listLibraryDesigns } from "@/features/library";
-import { createCategory, createCollection } from "@/features/taxonomy";
+import { createStoredCategory, createStoredCollection } from "@/features/taxonomy/testing";
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -26,9 +28,15 @@ afterEach(() => {
 });
 
 describe("design records", () => {
-  test("creates a design from a name alone", () => {
+  test("an accepted name answers stored with the design it wrote", () => {
     const now = 1_760_000_000_000;
-    const design = createDesign(database, { name: "Silk slip dress" }, now);
+    const result = createDesign(database, { name: "Silk slip dress" }, now);
+
+    expect(result).toMatchObject({ kind: "stored" });
+
+    if (result.kind !== "stored") throw new Error(result.message);
+
+    const design = result.design;
 
     expect(design).toMatchObject({
       name: "Silk slip dress",
@@ -59,7 +67,7 @@ describe("design records", () => {
   });
 
   test("a Design read carries every stored column except the derived search text", () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
     const stored = getDesign(database, design.id)!;
     const columns = Object.keys(getTableColumns(designs))
       .filter((name) => name !== "searchText")
@@ -69,7 +77,7 @@ describe("design records", () => {
   });
 
   test("round-trips every Specification field through create", () => {
-    const design = createDesign(database, {
+    const design = createStoredDesign(database, {
       name: "Silk slip dress",
       silhouette: "  Relaxed A-line  ",
       neckline: "Wide boat neck",
@@ -93,7 +101,7 @@ describe("design records", () => {
   });
 
   test("creates a Specification field left blank as null", () => {
-    const design = createDesign(database, {
+    const design = createStoredDesign(database, {
       name: "Silk slip dress",
       silhouette: "   ",
       neckline: "",
@@ -108,7 +116,7 @@ describe("design records", () => {
   });
 
   test("round-trips every Creative direction field through create", () => {
-    const design = createDesign(database, {
+    const design = createStoredDesign(database, {
       name: "Sunday Afternoon",
       concept: "  A dress that feels like a slow summer day  ",
       mood: "Romantic, relaxed, feminine",
@@ -132,7 +140,7 @@ describe("design records", () => {
   });
 
   test("creates a Creative direction field left blank as null", () => {
-    const design = createDesign(database, {
+    const design = createStoredDesign(database, {
       name: "Sunday Afternoon",
       concept: "   ",
       mood: "",
@@ -147,7 +155,7 @@ describe("design records", () => {
   });
 
   test("keeps description and concept as separate ideas", () => {
-    const design = createDesign(database, {
+    const design = createStoredDesign(database, {
       name: "Sunday Afternoon",
       description: "A bias-cut slip dress with a cowl neck.",
       concept: "To make an ordinary afternoon feel considered.",
@@ -160,31 +168,37 @@ describe("design records", () => {
   });
 
   test("trims the name before saving it", () => {
-    const design = createDesign(database, { name: "  Wool coat  " });
+    const design = createStoredDesign(database, { name: "  Wool coat  " });
 
     expect(design.name).toBe("Wool coat");
   });
 
-  test("rejects blank and whitespace-only names without writing", () => {
-    expect(() => createDesign(database, { name: "" })).toThrow(InvalidDesignNameError);
-    expect(() => createDesign(database, { name: " \n\t " })).toThrow(InvalidDesignNameError);
+  test("refuses blank and whitespace-only names without writing", () => {
+    const blank = { kind: "refused", field: "name", message: "A design needs a name." };
+
+    expect(createDesign(database, { name: "" })).toEqual(blank);
+    expect(createDesign(database, { name: " \n\t " })).toEqual(blank);
 
     expect(listDesigns(database)).toEqual([]);
   });
 
-  test("rejects names longer than the limit and accepts the boundary", () => {
-    expect(() => createDesign(database, { name: "a".repeat(DESIGN_NAME_MAX_LENGTH + 1) })).toThrow(
-      InvalidDesignNameError,
-    );
+  test("refuses names longer than the limit and accepts the boundary", () => {
+    expect(createDesign(database, { name: "a".repeat(DESIGN_NAME_MAX_LENGTH + 1) })).toEqual({
+      kind: "refused",
+      field: "name",
+      message: `A design name can be at most ${DESIGN_NAME_MAX_LENGTH} characters.`,
+    });
 
     expect(listDesigns(database)).toEqual([]);
 
-    const boundary = createDesign(database, { name: "a".repeat(DESIGN_NAME_MAX_LENGTH) });
+    const boundary = createStoredDesign(database, {
+      name: "a".repeat(DESIGN_NAME_MAX_LENGTH),
+    });
     expect(boundary.name).toHaveLength(DESIGN_NAME_MAX_LENGTH);
   });
 
   test("rebuilds search text from name and description on every write", () => {
-    createDesign(database, { name: "  Silk Slip Dress ", description: " Bias Cut " });
+    createStoredDesign(database, { name: "  Silk Slip Dress ", description: " Bias Cut " });
 
     const row = database.db.select({ searchText: designs.searchText }).from(designs).get();
 
@@ -192,7 +206,7 @@ describe("design records", () => {
   });
 
   test("includes the Specification values in search text", () => {
-    createDesign(database, {
+    createStoredDesign(database, {
       name: "Silk Slip Dress",
       silhouette: " Relaxed A-line ",
       garmentDetails: "Concealed zip",
@@ -205,7 +219,7 @@ describe("design records", () => {
   });
 
   test("includes the Creative direction values in search text", () => {
-    createDesign(database, {
+    createStoredDesign(database, {
       name: "Sunday Afternoon",
       concept: " Slow summer day ",
       mood: "Romantic",
@@ -218,10 +232,10 @@ describe("design records", () => {
   });
 
   test("joins the chosen category and collection names everywhere a design is read", () => {
-    const category = createCategory(database, { name: "Dress" });
-    const collection = createCollection(database, { name: "Spring 2027", year: 2027 });
+    const category = createStoredCategory(database, { name: "Knitwear" });
+    const collection = createStoredCollection(database, { name: "Spring 2027", year: 2027 });
 
-    const design = createDesign(
+    const design = createStoredDesign(
       database,
       {
         name: "  Silk Slip Dress ",
@@ -238,24 +252,24 @@ describe("design records", () => {
       collectionId: collection.id,
     });
     expect(getDesignDetail(database, design.id)).toMatchObject({
-      category: "Dress",
+      category: "Knitwear",
       collection: "Spring 2027 (2027)",
     });
     expect(listLibraryDesigns(database)[0]).toMatchObject({
       name: "Silk Slip Dress",
-      category: "Dress",
+      category: "Knitwear",
       collection: "Spring 2027 (2027)",
     });
 
     const row = database.db.select({ searchText: designs.searchText }).from(designs).get();
 
-    expect(row?.searchText).toBe("silk slip dress bias cut dress spring 2027");
+    expect(row?.searchText).toBe("silk slip dress bias cut knitwear spring 2027");
   });
 
   test("lists designs most recently updated first", () => {
-    createDesign(database, { name: "First" }, 10);
-    createDesign(database, { name: "Third" }, 30);
-    createDesign(database, { name: "Second" }, 20);
+    createStoredDesign(database, { name: "First" }, 10);
+    createStoredDesign(database, { name: "Third" }, 30);
+    createStoredDesign(database, { name: "Second" }, 20);
 
     expect(listDesigns(database).map((design) => design.name)).toEqual([
       "Third",
@@ -265,8 +279,8 @@ describe("design records", () => {
   });
 
   test("omits soft-deleted designs from reads and lists", () => {
-    const kept = createDesign(database, { name: "Kept" }, 10);
-    const removed = createDesign(database, { name: "Removed" }, 20);
+    const kept = createStoredDesign(database, { name: "Kept" }, 10);
+    const removed = createStoredDesign(database, { name: "Removed" }, 20);
 
     database.db.update(designs).set({ deletedAt: 30 }).where(eq(designs.id, removed.id)).run();
 
@@ -276,7 +290,7 @@ describe("design records", () => {
   });
 
   test("a created design is in the Library query", () => {
-    const design = createDesign(database, { name: "Linen shirt" }, 10);
+    const design = createStoredDesign(database, { name: "Linen shirt" }, 10);
 
     expect(listLibraryDesigns(database)).toEqual([
       {
@@ -293,7 +307,7 @@ describe("design records", () => {
 
   test("a design created before a relaunch is still in the Library after it", () => {
     const { database: first, path, dispose: disposeFirst } = createTempDatabase();
-    const design = createDesign(first, { name: "Archive coat" }, 10);
+    const design = createStoredDesign(first, { name: "Archive coat" }, 10);
 
     first.close();
 
@@ -310,10 +324,26 @@ describe("design records", () => {
 });
 
 describe("design name rule", () => {
-  test("separates an empty name from an over-long one", () => {
-    expect(designNameProblem("")).toBe("empty");
-    expect(designNameProblem("  \n\t ")).toBe("empty");
-    expect(designNameProblem("a".repeat(DESIGN_NAME_MAX_LENGTH))).toBeNull();
-    expect(designNameProblem("a".repeat(DESIGN_NAME_MAX_LENGTH + 1))).toBe("too_long");
+  test("trims a typed name and separates an empty one from an over-long one", () => {
+    expect(parseName("", DESIGN_NAME_POLICY)).toEqual({
+      kind: "refused",
+      message: "A design needs a name.",
+    });
+    expect(parseName("  \n\t ", DESIGN_NAME_POLICY)).toEqual({
+      kind: "refused",
+      message: "A design needs a name.",
+    });
+    expect(parseName("  Wool coat  ", DESIGN_NAME_POLICY)).toEqual({
+      kind: "named",
+      name: "Wool coat",
+    });
+    expect(parseName("a".repeat(DESIGN_NAME_MAX_LENGTH), DESIGN_NAME_POLICY)).toEqual({
+      kind: "named",
+      name: "a".repeat(DESIGN_NAME_MAX_LENGTH),
+    });
+    expect(parseName("a".repeat(DESIGN_NAME_MAX_LENGTH + 1), DESIGN_NAME_POLICY)).toEqual({
+      kind: "refused",
+      message: `A design name can be at most ${DESIGN_NAME_MAX_LENGTH} characters.`,
+    });
   });
 });

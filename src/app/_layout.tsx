@@ -49,6 +49,8 @@ function AppNavigator() {
         <Stack.Screen name="designs/[id]/index" options={DETAIL_ARRIVAL.screen} />
         <Stack.Screen name="designs/[id]/edit" />
         <Stack.Screen name="designs/[id]/history" />
+        <Stack.Screen name="taxonomy" />
+        <Stack.Screen name="trash" />
       </Stack>
       <PortalHost />
     </ThemeProvider>

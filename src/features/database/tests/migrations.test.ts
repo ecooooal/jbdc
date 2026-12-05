@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { categories, DESIGN_STATUSES, designs, IMAGE_KINDS, images } from "@/features/database";
 import { createTempDatabase, openTestDatabase } from "@/features/database/testing";
+import { deleteCategory } from "@/features/taxonomy";
 
 describe("database migrations", () => {
   let database: ReturnType<typeof createTempDatabase>["database"];
@@ -191,7 +192,8 @@ describe("database migrations", () => {
     const before = countDesigns();
 
     database.transaction((tx) => {
-      tx.insert(designs)
+      tx.db
+        .insert(designs)
         .values({
           id: "tx-commit",
           name: "Committed",
@@ -207,7 +209,8 @@ describe("database migrations", () => {
 
     expect(() =>
       database.transaction((tx) => {
-        tx.insert(designs)
+        tx.db
+          .insert(designs)
           .values({
             id: "tx-rollback",
             name: "Rolled back",
@@ -246,6 +249,35 @@ describe("database migrations", () => {
 
       expect(seeded).toHaveLength(7);
       expect(seeded.find((category) => category.seedKey === "dress")?.name).toBe("Dresses");
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  test("a deleted seeded category stays deleted after a relaunch", () => {
+    const directory = mkdtempSync(join(tmpdir(), "jbdc-seed-delete-"));
+    const file = join(directory, "jbdc.db");
+
+    try {
+      const first = openTestDatabase(file);
+      const dress = first.db.select().from(categories).where(eq(categories.seedKey, "dress")).get();
+      if (!dress) throw new Error("the Dress seed should exist");
+
+      deleteCategory(first, dress.id, 123);
+      first.close();
+
+      // A relaunch: migrations and the seed run again on the same file. The seed
+      // guards on `seed_key` regardless of the deleted time, so it never
+      // re-inserts the row the Owner removed.
+      const second = openTestDatabase(file);
+      const seeded = second.db
+        .select()
+        .from(categories)
+        .where(eq(categories.seedKey, "dress"))
+        .get();
+      second.close();
+
+      expect(seeded?.deletedAt).toBe(123);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

@@ -10,8 +10,10 @@ import { PortalHost } from "@rn-primitives/portal";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { DatabaseProvider } from "@/features/database/react";
 import { createSyncSubscribe, createTempDatabase } from "@/features/database/testing";
-import { createDesign, writeDesign } from "@/features/designs";
+import { writeDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { EditDesignScreen } from "@/features/designs/react";
+import { trashDesign } from "@/features/trash";
 
 /** The sync subscribe the provider uses; a test notifies it after a write. */
 export const live = createSyncSubscribe();
@@ -37,12 +39,15 @@ const INITIAL_METRICS = {
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 
-/** The Edit surface in the providers it reads through. */
+/** The Edit surface in the providers it reads through, with the route's trash write. */
 export async function renderEdit(designId: string) {
   return render(
     <SafeAreaProvider initialMetrics={INITIAL_METRICS}>
       <DatabaseProvider database={database} subscribe={live.subscribe}>
-        <EditDesignScreen designId={designId} />
+        <EditDesignScreen
+          designId={designId}
+          moveToTrash={(id, now) => trashDesign(database, id, now)}
+        />
         <PortalHost />
       </DatabaseProvider>
     </SafeAreaProvider>,
@@ -51,7 +56,7 @@ export async function renderEdit(designId: string) {
 
 /** A seeded Design with a name and description. */
 export function newDesign() {
-  return createDesign(database, {
+  return createStoredDesign(database, {
     name: "Silk slip dress",
     description: "Bias cut",
   });

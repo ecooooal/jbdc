@@ -3,8 +3,24 @@ import {
   type ModalDetent,
   type SurfaceStyle,
 } from "@swmansion/react-native-bottom-sheet";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { Keyboard, ScrollView, View, type ColorValue } from "react-native";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  Keyboard,
+  ScrollView,
+  View,
+  type ColorValue,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import { KeyboardController, KeyboardEvents } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useResolveClassNames } from "uniwind";
@@ -13,13 +29,27 @@ import { SheetFrame, SheetSurface } from "./sheet-surface";
 import { useSheetDepth } from "./sheet-stack";
 
 /** The floating card's gap from the screen's sides, and above its bottom safe area. */
-const SHEET_INSET = 12;
+export const SHEET_INSET = 12;
+
+/**
+ * Whether the sheet a body sits inside is open. A body that unmounts with its
+ * card only ever sees the open value and never reads this; a body that stays
+ * built while its card is closed — the filter sheet, whose content is what made
+ * its open late — reads `false` and takes itself out of reach, so a closed sheet
+ * leaves nothing behind for a screen reader to swipe into or a press to find.
+ */
+const SheetPresent = createContext(true);
 
 /**
  * DESIGN.md's Quiet Turn: a sheet arrives and leaves within 200ms. The same
  * spring carries the card between its two keyboard heights.
  */
 const SHEET_SETTLE_MS = 200;
+
+/** Where the keys are right now. Only asked when a sheet starts listening. */
+function keyboardNow() {
+  return { open: KeyboardController.isVisible(), height: KeyboardController.state().height };
+}
 
 /**
  * The height the keys hold the card at, from the leading edge of the keyboard's
@@ -33,14 +63,30 @@ const SHEET_SETTLE_MS = 200;
  *
  * The showing frame announces the height. A hiding frame announces none, so the
  * last shown height stays on hand until the next show replaces it.
+ *
+ * Only an open sheet listens. A card that is closed has no detent to lift, and
+ * a body that stays mounted while its card is closed — the filter sheet — would
+ * otherwise re-resolve its detents, a native layout pass over the whole card,
+ * every time a field on the screen behind it took the keys.
+ *
+ * Opening reads the keys afresh, in the render that opens the sheet, so a sheet
+ * opened while they are already up lands at their height on its first frame
+ * instead of waiting for a move that already happened. A sheet that closes keeps
+ * the height it last lifted to, so the detents stay still under the card as it
+ * leaves rather than re-anchoring its close; the next open reads them again.
  */
-function useKeyboardLift(): number {
-  const [keyboard, setKeyboard] = useState(() => ({
-    open: KeyboardController.isVisible(),
-    height: KeyboardController.state().height,
-  }));
+function useKeyboardLift(open: boolean): number {
+  const [keyboard, setKeyboard] = useState(keyboardNow);
+  const [wasOpen, setWasOpen] = useState(open);
+
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setKeyboard(keyboardNow());
+  }
 
   useEffect(() => {
+    if (!open) return;
+
     const show = KeyboardEvents.addListener("keyboardWillShow", (event) =>
       setKeyboard({ open: true, height: event.height }),
     );
@@ -52,7 +98,7 @@ function useKeyboardLift(): number {
       show.remove();
       hide.remove();
     };
-  }, []);
+  }, [open]);
 
   return keyboard.open ? keyboard.height : 0;
 }
@@ -107,8 +153,9 @@ export function Sheet({
   const insets = useSafeAreaInsets();
   // The keyboard's height while it is up. It replaces the bottom safe area the
   // keys now cover, so the card keeps its floating gap above them instead of
-  // letting them climb into the plate.
-  const keyboardLift = useKeyboardLift();
+  // letting them climb into the plate. It is tracked only while the card is
+  // open, and read afresh on the render that opens it.
+  const keyboardLift = useKeyboardLift(open);
   const id = useId();
   const depth = useSheetDepth(id, open);
 
@@ -132,17 +179,24 @@ export function Sheet({
   // the screen's sides and above the home indicator or gesture bar, and keeps
   // the same gap under the status bar when the content grows tall. An open
   // keyboard replaces the bottom safe area it covers.
-  const detents: ModalDetent[] = [
-    0,
-    {
-      value: "content",
-      insets: {
-        start: SHEET_INSET,
-        end: SHEET_INSET,
-        bottom: Math.max(insets.bottom, keyboardLift) + SHEET_INSET,
+  //
+  // The list is held for as long as its numbers are: a fresh array on every
+  // render would re-resolve the host's detents — a native layout pass over the
+  // whole card — for a screen render that never moved the sheet.
+  const detents = useMemo<ModalDetent[]>(
+    () => [
+      0,
+      {
+        value: "content",
+        insets: {
+          start: SHEET_INSET,
+          end: SHEET_INSET,
+          bottom: Math.max(insets.bottom, keyboardLift) + SHEET_INSET,
+        },
       },
-    },
-  ];
+    ],
+    [insets.bottom, keyboardLift],
+  );
 
   return (
     <ModalBottomSheet
@@ -162,7 +216,7 @@ export function Sheet({
       surface={<SheetSurface depth={depth} />}
       surfaceStyle={surfaceStyle}
     >
-      {children}
+      <SheetPresent.Provider value={open}>{children}</SheetPresent.Provider>
     </ModalBottomSheet>
   );
 }
@@ -186,7 +240,10 @@ export function Sheet({
  * rows move: the plate and the gutter stay where they are, and the sheet hugs
  * the rows until they reach the card's edge. That is what keeps a form's first
  * field and its footer reachable at the largest text scale, on the shortest
- * screen, with the keys up. The notes sheet keeps its own arrangement — only
+ * screen, with the keys up. The title and the closing row take `header` and
+ * `footer`, which pin them above and below the rows, so a long list never
+ * carries the way out off the top and the decision never sits below the fold
+ * behind the last row. The notes sheet keeps its own arrangement — only
  * its list scrolls, under a header that stays put — and so does not ask for it.
  *
  * The rows are a scroll view that shrinks to the card, never one that fills it:
@@ -201,27 +258,56 @@ export function Sheet({
 export function SheetBody({
   testID,
   className,
+  style,
   scroll = false,
+  header,
+  footer,
   children,
 }: {
   testID?: string;
   className?: string;
+  /**
+   * The body's own ceiling. A body whose height is a column of fixed rows and
+   * lists that can scroll sets the card's maximum here, so the lists shrink
+   * inside it instead of growing under the card's edge; without one the body
+   * hugs whatever it holds.
+   */
+  style?: StyleProp<ViewStyle>;
   /** Let the rows scroll inside the plate when they outgrow the card. */
   scroll?: boolean;
+  /** The title row, pinned above the rows that scroll. */
+  header?: ReactNode;
+  /** The closing row, pinned below the rows that scroll. */
+  footer?: ReactNode;
   children?: ReactNode;
 }) {
+  // A body that stays built while its card is closed keeps its layout — that is
+  // the point, since the card measures to it — but leaves the interaction:
+  // nothing in a closed sheet is announced, reachable, or tappable.
+  const present = useContext(SheetPresent);
+  const absence = present
+    ? {}
+    : ({
+        pointerEvents: "none",
+        accessibilityElementsHidden: true,
+        importantForAccessibility: "no-hide-descendants",
+      } as const);
+
   if (!scroll) {
     return (
-      <View testID={testID} className={cn("gap-4 p-6", className)}>
+      <View testID={testID} style={style} className={cn("gap-4 p-6", className)} {...absence}>
         <SheetFrame />
+        {header}
         {children}
+        {footer}
       </View>
     );
   }
 
   return (
-    <View testID={testID} className={cn("shrink p-6", className)}>
+    <View testID={testID} style={style} className={cn("shrink gap-4 p-6", className)} {...absence}>
       <SheetFrame />
+      {header}
       <ScrollView
         testID="sheet-body-scroll"
         className="shrink"
@@ -230,6 +316,7 @@ export function SheetBody({
       >
         {children}
       </ScrollView>
+      {footer}
     </View>
   );
 }

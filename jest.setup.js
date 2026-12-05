@@ -11,13 +11,26 @@ void globalThis.TextEncoderStream;
 void globalThis.fetch;
 void globalThis.__ExpoImportMetaRegistry;
 
+// React Native's JS environment provides the idle timer the Library's filter
+// sheet warms its body on; Jest's Node environment does not. A zero-delay timer
+// is the closest stand-in: it runs after the current commit and never holds the
+// sheet's open, which builds the body itself until the idle beat arrives.
+if (typeof globalThis.requestIdleCallback !== "function") {
+  globalThis.requestIdleCallback = (callback) => {
+    const handle = setTimeout(() => callback({ didTimeout: false, timeRemaining: () => 0 }), 0);
+
+    return handle;
+  };
+  globalThis.cancelIdleCallback = (handle) => clearTimeout(handle);
+}
+
 // Reanimated 4 initializes native worklets on import and cannot load under the
 // Node test environment. The UI kit only needs its Animated wrapper and the
 // fade presets, so a tiny stand-in keeps the render tests running without the
 // native worklets runtime.
 jest.mock("react-native-reanimated", () => {
-  const { View } = require("react-native");
-  const Animated = { View, createAnimatedComponent: (Component) => Component };
+  const { View, Text } = require("react-native");
+  const Animated = { View, Text, createAnimatedComponent: (Component) => Component };
 
   return {
     __esModule: true,
@@ -38,6 +51,10 @@ jest.mock("react-native-reanimated", () => {
       };
     },
     withTiming: (toValue) => toValue,
+    // The filter sheet's chosen fill carries its ink across as it rises; the
+    // stand-in resolves each colour stop to the one the value has reached.
+    interpolateColor: (value, input, output) =>
+      output[value >= input[input.length - 1] ? output.length - 1 : 0],
     // The delete control's press dip and the stage word's shift name their
     // curves as CSS timing functions; the transition itself never runs here.
     cubicBezier: () => "cubic-bezier(0.23, 1, 0.32, 1)",
@@ -91,6 +108,22 @@ jest.mock("react-native-reanimated", () => {
       duration: () => ({
         withInitialValues: () => ({}),
       }),
+    },
+  };
+});
+
+// Uniwind compiles classNames to styles at build time; Jest has no stylesheet,
+// so the resolver hands back a stand-in per style family. The rendered suites
+// assert structure and text, never a resolved colour.
+jest.mock("uniwind", () => {
+  const actual = jest.requireActual("uniwind");
+
+  return {
+    ...actual,
+    useResolveClassNames: (className) => {
+      if (className.startsWith("text-")) return { color: "#000000" };
+      if (className.startsWith("bg-")) return { backgroundColor: "#000000" };
+      return {};
     },
   };
 });

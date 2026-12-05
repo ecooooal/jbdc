@@ -6,19 +6,13 @@ import { createTempDatabase } from "@/features/database/testing";
 import { listLibraryDesigns } from "@/features/library";
 import type { Grouping } from "@/features/settings";
 import { PRESS_HIGHLIGHT_HOLD_MS } from "../lib/library-screen-reducer";
-import {
-  rejectDesign,
-  renderLibraryScreen,
-  seedCollections,
-  seedStream,
-} from "./library-screen-fixtures";
+import { renderLibraryScreen, seedCollections, seedStream } from "./library-screen-fixtures";
 
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 
 // The native dropdown's portal waits for a trigger measurement Jest never
 // fires. Render its rows inline, inside the real root and items, so the tests
-// reach the grouping radio and the view checkbox the way the Detail menu's
-// rows are tested.
+// reach the grouping radio the way the Detail menu's rows are tested.
 jest.mock("@/shared/components/ui/dropdown-menu", () => {
   const actual = jest.requireActual("@/shared/components/ui/dropdown-menu");
   const React = jest.requireActual<typeof import("react")>("react");
@@ -78,42 +72,43 @@ test("the menu's Group by remembers the choice", async () => {
   expect(screen.getByRole("radio", { name: "Collection" })).toBeChecked();
 });
 
-test("the view control shows the active Library and switches to the rejected cards", async () => {
-  seedStream(database);
-  rejectDesign(database, "Rejected coat", "The fabric cost too much", 4000);
+test("the header holds the Group control, Search, Filter, and the gear, and no View control", async () => {
+  await renderLibrary();
+
+  expect(screen.getByRole("button", { name: "Group: Design" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Search" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Filter" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
+  expect(screen.queryByText("View")).toBeNull();
+  expect(screen.queryByRole("button", { name: /^View\b/ })).toBeNull();
+  expect(screen.queryByRole("checkbox", { name: "Rejected designs" })).toBeNull();
+});
+
+test("the Group control shows Design and Collection as it changes the grouping", async () => {
+  seedCollections(database);
 
   await renderLibrary();
 
-  expect(screen.getByRole("button", { name: "View: Library" })).toBeTruthy();
+  expect(
+    within(screen.getByRole("button", { name: "Group: Design" })).getByText("Design"),
+  ).toBeTruthy();
 
-  await toggleRejectedDesigns();
+  await chooseGrouping("per-collection");
 
-  expect(screen.getByRole("button", { name: "View: Rejected designs" })).toBeTruthy();
-  expect(screen.queryByText("Freshest dress")).toBeNull();
-  expect(screen.getByText("Rejected coat")).toBeTruthy();
+  expect(
+    within(screen.getByRole("button", { name: "Group: Collection" })).getByText("Collection"),
+  ).toBeTruthy();
+  expect(screen.getByTestId("library-section-Spring")).toBeTruthy();
 });
 
-test("unchecking Rejected designs returns the control and the screen to the Library", async () => {
-  seedStream(database);
-  rejectDesign(database, "Rejected coat", "The fabric cost too much", 4000);
-
-  await renderLibrary();
-  await toggleRejectedDesigns();
-  await toggleRejectedDesigns();
-
-  expect(screen.getByRole("button", { name: "View: Library" })).toBeTruthy();
-  expect(screen.getByText("Freshest dress")).toBeTruthy();
-  expect(screen.queryByText("Rejected coat")).toBeNull();
-});
-
-test("the search and filter placeholders render disabled and say they are coming", async () => {
+test("Search and Filter are enabled and carry no Coming soon hint", async () => {
   await renderLibrary();
 
   for (const name of ["Search", "Filter"]) {
     const control = screen.getByRole("button", { name });
 
-    expect(control).toBeDisabled();
-    expect(control).toHaveProp("accessibilityHint", "Coming soon");
+    expect(control).toBeEnabled();
+    expect(control.props.accessibilityHint).not.toBe("Coming soon");
   }
 });
 
@@ -155,6 +150,24 @@ test("the settings menu's density switch reflows the Library to the single view"
 
   expect(screen.getByRole("switch", { name: "Single view" })).not.toBeChecked();
   expect(screen.queryByTestId("single-view")).toBeNull();
+});
+
+test("the settings menu reaches Categories and collections", async () => {
+  const user = userEvent.setup();
+
+  await renderLibrary();
+  await user.press(screen.getByRole("menuitem", { name: "Categories and collections" }));
+
+  expect(router.push).toHaveBeenLastCalledWith("/taxonomy");
+});
+
+test("the settings menu reaches Trash", async () => {
+  const user = userEvent.setup();
+
+  await renderLibrary();
+  await user.press(screen.getByRole("menuitem", { name: "Trash" }));
+
+  expect(router.push).toHaveBeenLastCalledWith("/trash");
 });
 
 test("the settings menu's dark mode switch applies the scheme and persists it", async () => {
@@ -280,11 +293,6 @@ const GROUPING_LABELS: Record<Grouping, string> = {
  */
 async function chooseGrouping(grouping: Grouping) {
   await fireEvent.press(screen.getByRole("radio", { name: GROUPING_LABELS[grouping] }));
-}
-
-/** Checks, or unchecks, the header menu's Rejected designs view. */
-async function toggleRejectedDesigns() {
-  await fireEvent.press(screen.getByRole("checkbox", { name: "Rejected designs" }));
 }
 
 test("The Collection grouping regroups the density-2 grid under Collection headers", async () => {

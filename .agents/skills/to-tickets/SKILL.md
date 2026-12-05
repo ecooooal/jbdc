@@ -33,6 +33,9 @@ Break the work into **tracer bullet** tickets.
 - Each slice is sized to fit in a single fresh context window
 - One screen per ticket: count the screens the "What to build" paragraph names. Two screens is two tickets
 - Name the steps: up to four commits, inside out, each one green on its own. A ticket that cannot name its steps is not a ticket yet — split it. The review repair is one commit per ticket and does not count against the four. A step that only edits prose is not a step: it rides in the step it describes
+- Decisions are inherited, not copied: a child ticket references its `## Parent`, and every `## Implementation Decisions` line in the parent that bears on the ticket binds it beside its own criteria
+- One parent decision line belongs to one child: a decision that names a symbol lands as a step in exactly one ticket; another child that depends on it inherits it and builds on it rather than restating it as a step
+- Deleting a type, class, or helper is a contract change: list its callers. A caller owned by another ticket merges the two tickets, or the deletion moves to the later one
 - Any prefactoring should be done first
 
 </vertical-slice-rules>
@@ -55,6 +58,8 @@ Ask the user:
 - Does the granularity feel right? (too coarse / too fine)
 - Are the blocking edges correct: does each ticket only depend on tickets that genuinely gate it?
 - Should any tickets be merged or split further?
+- Does this ticket honour every parent decision that bears on it?
+- Does every step's count — files, symbols, assertions — match the tree?
 - Can the user point at each acceptance criterion? If not, it needs rewriting before publishing.
 
 Iterate until the user approves the breakdown.
@@ -95,6 +100,8 @@ A ticket for tests or internal shape has no screen to point at. Name who the wor
 
 **What to build:** the end-to-end behaviour this ticket makes work, from the user's perspective, not a layer-by-layer implementation list.
 
+**Parent:** the spec this ticket came from, required when there is one. Its `## Implementation Decisions` bind this ticket; do not copy them here.
+
 **Blocked by:** the numbers/titles of the tickets that gate this one, or "None (can start immediately)".
 
 **Steps:** the commits, inside out, each passing on its own. One line per step: what it changes, and the seam the test drives — the entry point it calls, not the file it lives in. A test named only by its file leaves the implementer free to prove the wrong layer.
@@ -116,7 +123,7 @@ A ticket for tests or internal shape has no screen to point at. Name who the wor
 
 ## Parent
 
-A reference to the parent issue on the tracker (if the source was an existing issue, otherwise omit this section).
+Required when the source is a spec: the parent issue. Its `## Implementation Decisions` bind this ticket beside its own criteria. Reference the parent; do not copy the decisions here.
 
 ## What to build
 

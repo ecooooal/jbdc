@@ -1,17 +1,22 @@
+import { router } from "expo-router";
 import {
   Columns2,
   Moon,
   RectangleVertical,
   Settings,
   Sun,
+  Trash2,
   type LucideIcon,
 } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 import type { CardDensity } from "@/features/settings";
 import { Button } from "@/shared/components/ui/button";
+import { TermMark } from "@/shared/components/term-mark";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
 import { Icon } from "@/shared/components/ui/icon";
@@ -95,6 +100,9 @@ function SettingsSwitch({
  * Android's Back closes it. Dark mode offers the two fixed schemes: the stored
  * follow-system choice seeds the switch on the scheme it resolves to until the
  * Owner makes a fixed choice, and is not offered afterwards.
+ *
+ * Below a separator the menu is the one global door: one row pushes the
+ * Categories and collections route and one pushes Trash.
  */
 export function SettingsMenu({
   density,
@@ -114,7 +122,7 @@ export function SettingsMenu({
           size="icon"
           variant="outline"
           accessibilityLabel="Settings"
-          accessibilityHint="Opens density and dark mode"
+          accessibilityHint="Opens display settings and lists"
           className="h-12 w-12 sm:h-12 sm:w-12"
         >
           <Icon as={Settings} />
@@ -143,6 +151,21 @@ export function SettingsMenu({
             checkedIndex={1}
           />
         </View>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          textValue="Categories and collections"
+          onPress={() => router.push("/taxonomy")}
+        >
+          <View className="flex-row items-center gap-0.5">
+            <TermMark term="category" size="sm" />
+            <TermMark term="collection" size="sm" />
+          </View>
+          <Text>Categories and collections</Text>
+        </DropdownMenuItem>
+        <DropdownMenuItem textValue="Trash" onPress={() => router.push("/trash")}>
+          <Icon as={Trash2} aria-hidden className="text-muted-foreground size-3.5" />
+          <Text>Trash</Text>
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

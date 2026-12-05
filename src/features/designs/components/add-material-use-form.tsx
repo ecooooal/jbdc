@@ -1,19 +1,19 @@
 import { Plus } from "lucide-react-native";
 import { Keyboard } from "react-native";
+import { useMaterials } from "@/features/materials/react";
+import { FieldError } from "@/shared/components/field-error";
+import { FormField } from "@/shared/components/form-field";
 import { SheetBody, SheetFooter } from "@/shared/components/sheet";
+import { SheetHeader } from "@/shared/components/sheet-header";
 import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";
 import { Input } from "@/shared/components/ui/input";
 import { Text } from "@/shared/components/ui/text";
-import { useMaterials } from "@/features/materials/react";
 import { canAddMaterialUse, type AddMaterialUseState } from "../lib/add-material-use-reducer";
 import type { EditDesignGesture } from "../lib/edit-design-reducer";
-import { FieldError } from "./field-error";
-import { FormField } from "./form-field";
+import { ChoiceSheet } from "./choice-sheet";
 import { MaterialUseRolePicker } from "./material-use-role-picker";
 import { ReadError } from "./read-error";
-import { SheetHeader } from "@/shared/components/sheet-header";
-import { ChoiceSheet } from "./choice-sheet";
 
 /**
  * The Add material sheet's body. Material and role are chosen; the colour is

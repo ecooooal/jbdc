@@ -39,11 +39,11 @@ The garment type a design is, chosen from a list the owner maintains. At most on
 _Avoid_: type, tag, label
 
 **Collection**:
-A named, owner-managed group of designs, usually one season's body of work, with an optional year. A design belongs to at most one collection, and to none.
+A named, owner-managed group of designs, usually one season's body of work, with an optional year. Its name and year together identify it — absence is a year of its own — so two collections may share a name when their years differ. A design belongs to at most one collection, and to none.
 _Avoid_: season, line, drop
 
 **Taxonomy**:
-The owner-managed lists of Categories and Collections that a design picks from. The module that reads and writes those lists.
+The owner-managed lists of Categories and Collections that a design picks from, and the management screen that lists, adds, edits, and removes their entries. The module that reads and writes those lists.
 _Avoid_: classification, tags, lookup tables
 
 **Material**:
@@ -61,15 +61,15 @@ _Avoid_: sample, toile, mockup
 ## History
 
 **History**:
-The append-only sequence of Events kept for one design, newest first when read. A visit records at most one Event, and a structural image action records its own `image_change` Event immediately, so History reads as work, not keystrokes.
+The append-only sequence of Events kept for one design, newest first when read. A visit records at most one Event, and an image detail records one `image_change` Event for the kind its visit netted — an attach or a removal records that Event immediately — so History reads as work, not keystrokes.
 _Avoid_: audit log, activity feed, revision history
 
 **Visit**:
-One trip through a design's Edit screen: opened, changed, closed. Every change is written as it happens, and the visit records at most one Event when it closes.
+One trip through a detail that records at most one Event — a design's Edit screen, or an image detail. Every change is written as it happens, and the visit records at most one Event when it closes.
 _Avoid_: session, edit session, sitting — "session" is a login or connection word.
 
 **Status**:
-Where a design stands right now: Concept, In Development, Approved, Produced, Rejected, or Archived. Exactly one at a time, changeable in any direction.
+Where a design stands right now: Concept, In Development, Approved, Produced, or Rejected. Exactly one at a time, changeable in any direction.
 _Avoid_: state, stage, phase
 
 **Event**:
@@ -92,14 +92,6 @@ _Avoid_: "image note", which is a different record
 A status meaning this design will not proceed. It keeps its reason, its images, and its specifications, and stays in the catalog.
 _Avoid_: failed, dropped, cancelled
 
-**Rejected designs**:
-The view of the catalog showing only designs whose Status is Rejected, each with the latest reason it was rejected. A view, not a Status; **Archived** is a different Status and is not part of it.
-_Avoid_: rejected archive, archive — "archive" collides with **Archived**, which is a different Status
-
-**Archived**:
-A status meaning the design is kept out of the way but is still part of the catalog — visible in filters, not in the default library.
-_Avoid_: deleted, hidden, "archived collection"
-
 **Trash**:
 Designs the owner removed but has not permanently deleted. Excluded from the library, search, and counts; recoverable until purged.
 _Avoid_: deleted, recycle bin
@@ -108,10 +100,10 @@ _Avoid_: deleted, recycle bin
 
 **Catalog**:
 Every design the owner has ever documented, in any status, including rejected and trashed ones. The thing the app exists to preserve.
-_Avoid_: archive, vault, library, database — "archive" collides with the Archived status.
+_Avoid_: archive, vault, library, database
 
 **Library**:
-The screen showing the designs the owner is actively working on. A view over the catalog, not a separate store.
+The screen for browsing the catalog, filtered and grouped, opening on the designs the owner is actively working on. A view over the catalog, not a separate store.
 _Avoid_: gallery, home, dashboard
 
 ## Operations

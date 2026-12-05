@@ -5,9 +5,8 @@ import { Keyboard, Pressable, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useDatabase } from "@/features/database/react";
-import { createDesign } from "@/features/designs";
-import { taxonomyLabel } from "@/features/taxonomy";
-import { useTaxonomy } from "@/features/taxonomy/react";
+import { NewEntryForm, useTaxonomy } from "@/features/taxonomy/react";
+import { FormField } from "@/shared/components/form-field";
 import { Sheet, SheetBody } from "@/shared/components/sheet";
 import { SheetHeader } from "@/shared/components/sheet-header";
 import { Button } from "@/shared/components/ui/button";
@@ -15,14 +14,13 @@ import { Icon } from "@/shared/components/ui/icon";
 import { Input } from "@/shared/components/ui/input";
 import { Text } from "@/shared/components/ui/text";
 import {
-  canCreateDesign,
   createInitialNewDesignFormState,
   type InlineCreationKind,
   newDesignFormReducer,
+  rememberedNames,
 } from "../lib/new-design-form-reducer";
-import { DESIGN_NAME_MAX_LENGTH, InvalidDesignNameError } from "../lib/records";
-import { FormField } from "./form-field";
-import { NewTaxonomyForm } from "./new-taxonomy-form";
+import { createDesign } from "../lib/records";
+import { taxonomySelection } from "../lib/taxonomy-selection";
 import { ReadError } from "./read-error";
 import { RowPencil } from "./row-pencil";
 import { TaxonomyField } from "./taxonomy-field";
@@ -34,7 +32,8 @@ import { TaxonomyField } from "./taxonomy-field";
  * editing it. Either list can gain an entry without leaving the form: the
  * new-entry sheet stacks above the taxonomy sheet, keeps a refusal with the
  * name, and selects what it creates. Submitting writes one Design and returns
- * to the Library, which shows it through its live query.
+ * to the Library, which shows it through its live query; a refused name keeps
+ * the draft and shows the write's own sentence.
  */
 export function NewDesignForm() {
   const database = useDatabase();
@@ -44,13 +43,15 @@ export function NewDesignForm() {
     undefined,
     createInitialNewDesignFormState,
   );
-  const selectedCategory = categories.find((category) => category.id === state.categoryId) ?? null;
-  const selectedCollection =
-    collections.find((collection) => collection.id === state.collectionId) ?? null;
-  const hasTaxonomy = selectedCategory !== null || selectedCollection !== null;
-  const taxonomySummary = hasTaxonomy
-    ? `${selectedCategory?.name ?? "No category"} · ${selectedCollection?.name ?? "No collection"}`
-    : "No category or collection";
+  const pickerReady = status === "ready";
+  const taxonomy = taxonomySelection({
+    ids: { categoryId: state.categoryId, collectionId: state.collectionId },
+    // The live rows name the choice while the picker can answer, so no removed row is offered.
+    names: pickerReady ? new Map<string, string>() : rememberedNames(state),
+    categories,
+    collections,
+    pickerReady,
+  });
 
   function openTaxonomy(): void {
     Keyboard.dismiss();
@@ -62,23 +63,19 @@ export function NewDesignForm() {
   }
 
   function create() {
-    try {
-      createDesign(database, {
-        name: state.name,
-        categoryId: state.categoryId,
-        collectionId: state.collectionId,
-      });
-    } catch (caught) {
-      if (!(caught instanceof InvalidDesignNameError)) throw caught;
+    const result = createDesign(database, {
+      name: state.name,
+      categoryId: state.categoryId,
+      collectionId: state.collectionId,
+    });
 
-      dispatch({ type: "design-creation-refused", message: caught.message });
+    if (result.kind === "refused") {
+      dispatch({ type: "design-creation-refused", message: result.message });
       return;
     }
 
     router.back();
   }
-
-  const canCreate = canCreateDesign(state);
 
   return (
     <SafeAreaView style={{ flex: 1 }} className="bg-background" edges={["top", "left", "right"]}>
@@ -105,8 +102,7 @@ export function NewDesignForm() {
             placeholder="Silk slip dress"
             autoFocus
             returnKeyType="done"
-            onSubmitEditing={canCreate ? create : undefined}
-            maxLength={DESIGN_NAME_MAX_LENGTH}
+            onSubmitEditing={create}
             accessibilityLabel="Design name"
           />
           {state.error ? <Text className="text-destructive text-sm">{state.error}</Text> : null}
@@ -117,14 +113,14 @@ export function NewDesignForm() {
             onPress={openTaxonomy}
             accessibilityRole="button"
             accessibilityLabel="Category and collection"
-            accessibilityValue={{ text: taxonomySummary }}
+            accessibilityValue={{ text: taxonomy.sentence.text }}
             className="border-border active:bg-accent flex-row items-center justify-between gap-3 rounded-md border p-4"
           >
-            {hasTaxonomy ? (
-              <Text className="flex-1 leading-6">{taxonomySummary}</Text>
+            {taxonomy.sentence.parts ? (
+              <Text className="flex-1 leading-6">{taxonomy.sentence.text}</Text>
             ) : (
               <Text variant="muted" className="flex-1">
-                {taxonomySummary}
+                {taxonomy.sentence.text}
               </Text>
             )}
             <RowPencil />
@@ -142,7 +138,7 @@ export function NewDesignForm() {
           <Button variant="ghost" className="flex-1" onPress={() => router.back()}>
             <Text>Cancel</Text>
           </Button>
-          <Button className="flex-1" disabled={!canCreate} onPress={create}>
+          <Button className="flex-1" onPress={create}>
             <Text>Create design</Text>
           </Button>
         </View>
@@ -166,12 +162,17 @@ export function NewDesignForm() {
 
             <TaxonomyField
               label="Category"
+              mark="category"
               placeholder="No category"
-              value={selectedCategory}
-              items={categories}
-              disabled={status !== "ready"}
+              value={taxonomy.category.value}
+              items={taxonomy.category.items}
+              disabled={!pickerReady}
               onSelect={(category) =>
-                dispatch({ type: "category-chosen", categoryId: category?.id ?? null })
+                dispatch({
+                  type: "category-chosen",
+                  categoryId: category?.id ?? null,
+                  label: category?.name ?? null,
+                })
               }
             >
               <Button
@@ -187,13 +188,17 @@ export function NewDesignForm() {
 
             <TaxonomyField
               label="Collection"
+              mark="collection"
               placeholder="No collection"
-              value={selectedCollection}
-              items={collections}
-              disabled={status !== "ready"}
-              itemLabel={taxonomyLabel}
+              value={taxonomy.collection.value}
+              items={taxonomy.collection.items}
+              disabled={!pickerReady}
               onSelect={(collection) =>
-                dispatch({ type: "collection-chosen", collectionId: collection?.id ?? null })
+                dispatch({
+                  type: "collection-chosen",
+                  collectionId: collection?.id ?? null,
+                  label: collection?.name ?? null,
+                })
               }
             >
               <Button
@@ -215,12 +220,16 @@ export function NewDesignForm() {
         onClose={() => dispatch({ type: "inline-fact", fact: { type: "closed" } })}
       >
         {state.inline.open && state.inlineKind ? (
-          <NewTaxonomyForm
+          <NewEntryForm
             kind={state.inlineKind}
-            inline={state.inline}
+            name={state.inline.name}
+            error={state.inline.error}
             year={state.inlineYear}
-            onFact={(fact) => dispatch({ type: "inline-fact", fact })}
+            onNameChange={(name) =>
+              dispatch({ type: "inline-fact", fact: { type: "name-changed", name } })
+            }
             onYearChange={(year) => dispatch({ type: "inline-year-changed", year })}
+            onFact={(fact) => dispatch({ type: "inline-fact", fact })}
           />
         ) : null}
       </Sheet>

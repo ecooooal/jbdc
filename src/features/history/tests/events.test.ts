@@ -6,19 +6,18 @@ import {
   type Database,
   type LiveReadTable,
 } from "@/features/database";
+import { appendDesignEvent } from "@/features/database/events";
 import { createTempDatabase } from "@/features/database/testing";
 import { expectLiveReadReruns } from "@/features/database/testing-live";
 import type { DesignFields, MaterialUse } from "@/features/designs";
-import { createDesign, writeDesign } from "@/features/designs";
+import { writeDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import { listDesignEvents, recordEdit, recordImageChange } from "@/features/history";
-import {
-  designHistoryRead,
-  diffDesignFields,
-  diffMaterialUses,
-  materialUseLines,
-} from "../lib/events";
-import { createMaterial } from "@/features/materials";
-import { createCategory, createCollection } from "@/features/taxonomy";
+import { designEventCard } from "../lib/cards";
+import { designHistoryRead, materialUseLines } from "../lib/events";
+import { createStoredMaterial } from "@/features/materials/testing";
+import { renameCategory } from "@/features/taxonomy";
+import { createStoredCategory, createStoredCollection } from "@/features/taxonomy/testing";
 
 /** Seeds a recorded use through the visit's one write path. */
 function addMaterialUse(
@@ -103,7 +102,7 @@ describe("the History live read", () => {
   });
 
   test("re-runs when any table it reads changes", async () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
     const declaration = designHistoryRead(design.id);
     const writes = new Map<LiveReadTable, (db: Database) => void>([
       [
@@ -116,8 +115,8 @@ describe("the History live read", () => {
             20,
           ),
       ],
-      [categories, (db) => createCategory(db, { name: "Knitwear" })],
-      [collections, (db) => createCollection(db, { name: "Spring 2027", year: 2027 })],
+      [categories, (db) => createStoredCategory(db, { name: "Knitwear" })],
+      [collections, (db) => createStoredCollection(db, { name: "Spring 2027", year: 2027 })],
     ]);
 
     for (const [table, write] of writes) {
@@ -125,10 +124,40 @@ describe("the History live read", () => {
     }
   });
 
+  test("a past card reads a renamed Category's new name from the name read", () => {
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
+    const knitwear = createStoredCategory(database, { name: "Knitwear" }, 15);
+    const event = recordEdit(
+      database,
+      design.id,
+      {
+        before: { ...BEFORE, categoryId: null },
+        after: { ...BEFORE, categoryId: knitwear.id },
+      },
+      20,
+    );
+
+    if (!event) throw new Error("the edit should be recorded");
+
+    renameCategory(database, knitwear.id, { name: "Tailoring" });
+
+    const { events, taxonomy } = designHistoryRead(design.id).read(database);
+
+    expect(events).toEqual([event]);
+
+    const card = designEventCard(events[0]!, taxonomy);
+
+    if (!card) throw new Error("the edit should read as a card");
+
+    expect(card.sections.flatMap((section) => section.lines).map((line) => line.text)).toContain(
+      "Category: None → Tailoring",
+    );
+  });
+
   test("keeps the names of a Category and a Collection soft-deleted after an edit", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
-    const dress = createCategory(database, { name: "Dress" }, 15);
-    const spring = createCollection(database, { name: "Spring", year: 2027 }, 15);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
+    const dress = createStoredCategory(database, { name: "Knitwear" }, 15);
+    const spring = createStoredCollection(database, { name: "Spring", year: 2027 }, 15);
 
     database.db.update(categories).set({ deletedAt: 20 }).where(eq(categories.id, dress.id)).run();
     database.db
@@ -139,65 +168,12 @@ describe("the History live read", () => {
 
     const { taxonomy } = designHistoryRead(design.id).read(database);
 
-    expect(taxonomy.categories.get(dress.id)).toBe("Dress");
+    expect(taxonomy.categories.get(dress.id)).toBe("Knitwear");
     expect(taxonomy.collections.get(spring.id)).toEqual({
       id: spring.id,
       name: "Spring",
       year: 2027,
     });
-  });
-});
-
-describe("diffDesignFields", () => {
-  test("nothing changed is no diff at all", () => {
-    expect(diffDesignFields(BEFORE, { ...BEFORE })).toBeNull();
-  });
-
-  test("names exactly the changed fields with their old and new values", () => {
-    expect(
-      diffDesignFields(BEFORE, {
-        ...BEFORE,
-        name: "Wool coat",
-        collectionId: "collection-spring",
-      }),
-    ).toEqual({
-      name: { from: "Silk slip dress", to: "Wool coat" },
-      collectionId: { from: null, to: "collection-spring" },
-    });
-  });
-
-  test("a field emptied records null as its new value", () => {
-    expect(diffDesignFields(BEFORE, { ...BEFORE, description: null })).toEqual({
-      description: { from: "Bias cut", to: null },
-    });
-  });
-
-  test("a field filled in for the first time records null as its old value", () => {
-    expect(diffDesignFields(BEFORE, { ...BEFORE, collectionId: "collection-spring" })).toEqual({
-      collectionId: { from: null, to: "collection-spring" },
-    });
-  });
-});
-
-describe("diffMaterialUses", () => {
-  test("records a use the visit added", () => {
-    expect(diffMaterialUses([], [WOOL_USE])).toEqual({ added: [changeOf(WOOL_USE)] });
-  });
-
-  test("records a use the visit removed", () => {
-    expect(diffMaterialUses([WOOL_USE], [])).toEqual({ removed: [changeOf(WOOL_USE)] });
-  });
-
-  test("records a use the visit corrected, with what it was and what it became", () => {
-    const blackWool: MaterialUse = { ...WOOL_USE, colour: "Black", role: "secondary" };
-
-    expect(diffMaterialUses([WOOL_USE], [blackWool])).toEqual({
-      changed: [{ from: changeOf(WOOL_USE), to: changeOf(blackWool) }],
-    });
-  });
-
-  test("leaves an unchanged visit out", () => {
-    expect(diffMaterialUses([WOOL_USE], [{ ...WOOL_USE }])).toBeNull();
   });
 });
 
@@ -243,7 +219,7 @@ describe("recordEdit", () => {
   });
 
   test("an edit visit appends one event whose diff reads as an object", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
     const event = recordEdit(
       database,
@@ -260,18 +236,18 @@ describe("recordEdit", () => {
       kind: "edit",
       reason: null,
       potentialImprovements: null,
-      diff: {
-        name: { from: "Silk slip dress", to: "Wool coat" },
-        collectionId: { from: null, to: "collection-spring" },
-      },
       createdAt: 20,
+    });
+    expect(event?.diff).toEqual({
+      name: { from: "Silk slip dress", to: "Wool coat" },
+      collectionId: { from: null, to: "collection-spring" },
     });
     expect(listDesignEvents(database, design.id)).toEqual([event]);
   });
 
   test("one visit that changes fields and Material uses writes one Event carrying both", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
-    const silk = createMaterial(database, { name: "Silk crêpe" });
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
+    const silk = createStoredMaterial(database, { name: "Silk crêpe" });
     const ivory = addMaterialUse(
       database,
       design.id,
@@ -304,8 +280,8 @@ describe("recordEdit", () => {
   });
 
   test("a visit that only adds a Material use still writes one event", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
-    const wool = createMaterial(database, { name: "Wool" });
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
+    const wool = createStoredMaterial(database, { name: "Wool" });
     const materialUse = addMaterialUse(
       database,
       design.id,
@@ -338,23 +314,20 @@ describe("recordEdit", () => {
   });
 
   test("an Event written before the materials key still reads its Material use", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
-    database.db
-      .insert(designEvents)
-      .values({
-        id: "event-old",
-        designId: design.id,
-        kind: "edit",
-        reason: null,
-        potentialImprovements: null,
-        diff: JSON.stringify({
-          name: { from: "Silk slip dress", to: "Wool coat" },
-          materialUses: { added: [changeOf(WOOL_USE)] },
-        }),
-        createdAt: 20,
-      })
-      .run();
+    appendDesignEvent(database, {
+      id: "event-old",
+      designId: design.id,
+      kind: "edit",
+      reason: null,
+      potentialImprovements: null,
+      diff: {
+        name: { from: "Silk slip dress", to: "Wool coat" },
+        materialUses: { added: [changeOf(WOOL_USE)] },
+      },
+      createdAt: 20,
+    });
 
     expect(listDesignEvents(database, design.id)[0].diff).toEqual({
       name: { from: "Silk slip dress", to: "Wool coat" },
@@ -363,7 +336,7 @@ describe("recordEdit", () => {
   });
 
   test("a visit that changed nothing writes no event", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
     expect(
       recordEdit(database, design.id, { before: BEFORE, after: { ...BEFORE } }, 20),
@@ -372,7 +345,7 @@ describe("recordEdit", () => {
   });
 
   test("an unchanged Material uses pair writes no event either", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
 
     expect(
       recordEdit(
@@ -390,7 +363,7 @@ describe("recordEdit", () => {
   });
 
   test("two visits are two events, both kept as written", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
     const renamed = { ...BEFORE, name: "Silk slip" };
 
     recordEdit(database, design.id, { before: BEFORE, after: renamed }, 20);
@@ -408,7 +381,7 @@ describe("recordEdit", () => {
   });
 
   test("reads newest first", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
     const renamed = { ...BEFORE, name: "Silk slip" };
 
     recordEdit(database, design.id, { before: BEFORE, after: renamed }, 20);
@@ -423,7 +396,7 @@ describe("recordEdit", () => {
   });
 
   test("two events in the same millisecond read in the order they were written", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
     const renamed = { ...BEFORE, name: "Silk slip" };
 
     recordEdit(database, design.id, { before: BEFORE, after: renamed }, 20);
@@ -441,8 +414,8 @@ describe("recordEdit", () => {
   });
 
   test("events of one design are kept apart from another design", () => {
-    const first = createDesign(database, { name: "Silk slip dress" }, 10);
-    const second = createDesign(database, { name: "Wool coat" }, 10);
+    const first = createStoredDesign(database, { name: "Silk slip dress" }, 10);
+    const second = createStoredDesign(database, { name: "Wool coat" }, 10);
 
     recordEdit(database, first.id, { before: BEFORE, after: { ...BEFORE, name: "Silk slip" } }, 20);
 
@@ -463,7 +436,7 @@ describe("recordImageChange", () => {
   });
 
   test("keeps its own record of each whole image row it is handed", () => {
-    const design = createDesign(database, { name: "Silk slip dress" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip dress" }, 10);
     const image = {
       id: "image-1",
       designId: design.id,
@@ -473,7 +446,7 @@ describe("recordImageChange", () => {
       createdAt: 1000,
     };
 
-    recordImageChange(database.db, {
+    const event = recordImageChange(database, {
       id: "event-image",
       designId: design.id,
       changes: {
@@ -483,8 +456,10 @@ describe("recordImageChange", () => {
       createdAt: 2000,
     });
 
+    expect(event).toMatchObject({ id: "event-image", kind: "image_change" });
     expect(listDesignEvents(database, design.id)).toEqual([
       expect.objectContaining({
+        id: "event-image",
         kind: "image_change",
         diff: {
           images: {

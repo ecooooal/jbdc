@@ -181,6 +181,68 @@ test("the card starts to drop when the keys start to leave", async () => {
   expect(screen.getByText("Bottom 46")).toBeTruthy();
 });
 
+test("a closed sheet does not listen to the keyboard", async () => {
+  await renderSheet(
+    <Sheet open={false} onClose={jest.fn()}>
+      <Text>Widened the shoulder.</Text>
+    </Sheet>,
+  );
+
+  // Nothing to lift, and a body that stays built while its card is closed must
+  // not re-resolve its detents for keys another screen took.
+  expect(mockKeyboardListeners.size).toBe(0);
+});
+
+test("a sheet opened while the keys are already up lands at their height at once", async () => {
+  const sheet = (open: boolean) => (
+    <SafeAreaProvider initialMetrics={INITIAL_METRICS}>
+      <Sheet open={open} onClose={jest.fn()}>
+        <Text>Widened the shoulder.</Text>
+      </Sheet>
+    </SafeAreaProvider>
+  );
+
+  const { rerender } = await render(sheet(false));
+  expect(screen.getByText("Bottom 46")).toBeTruthy();
+
+  mockKeyboard.open = true;
+  mockKeyboard.height = 320;
+  await rerender(sheet(true));
+
+  // The keys are already up, so no event announces them; the open render reads
+  // them itself and resolves the detent it will rest at.
+  expect(screen.getByText("Bottom 332")).toBeTruthy();
+});
+
+test("a closing sheet holds its detents still under the card", async () => {
+  const sheet = (open: boolean) => (
+    <SafeAreaProvider initialMetrics={INITIAL_METRICS}>
+      <Sheet open={open} onClose={jest.fn()}>
+        <Text>Widened the shoulder.</Text>
+      </Sheet>
+    </SafeAreaProvider>
+  );
+
+  const { rerender } = await render(sheet(true));
+  await act(() => mockKeyboardListeners.get("keyboardWillShow")?.({ height: 320 }));
+  expect(screen.getByText("Bottom 332")).toBeTruthy();
+
+  // The card is leaving with the keys still up; moving its detents as well
+  // would re-anchor the close instead of letting it finish.
+  await rerender(sheet(false));
+
+  expect(screen.getByText("Index 0")).toBeTruthy();
+  expect(screen.getByText("Bottom 332")).toBeTruthy();
+
+  // The keys leave while the sheet is closed, unnoticed; the next open reads
+  // them and starts unlifted.
+  mockKeyboard.open = false;
+  mockKeyboard.height = 0;
+  await rerender(sheet(true));
+
+  expect(screen.getByText("Bottom 46")).toBeTruthy();
+});
+
 test("the host springs the card between its heights", async () => {
   await renderSheet(
     <Sheet open onClose={jest.fn()}>
@@ -234,6 +296,27 @@ test("a scrolling body keeps the plate around rows that move inside it", async (
   expect(body).toContainElement(frame);
   expect(body).toContainElement(screen.getByTestId("sheet-body-scroll"));
   expect(screen.getByText("Widened the shoulder.")).toBeTruthy();
+});
+
+test("a scrolling body pins its header and footer outside the rows", async () => {
+  await renderSheet(
+    <Sheet open onClose={jest.fn()}>
+      <SheetBody
+        testID="form-sheet"
+        scroll
+        header={<Text>Sheet title</Text>}
+        footer={<Text>Sheet decision</Text>}
+      >
+        <Text>Widened the shoulder.</Text>
+      </SheetBody>
+    </Sheet>,
+  );
+
+  const rows = screen.getByTestId("sheet-body-scroll");
+
+  expect(rows).toContainElement(screen.getByText("Widened the shoulder."));
+  expect(rows).not.toContainElement(screen.getByText("Sheet title"));
+  expect(rows).not.toContainElement(screen.getByText("Sheet decision"));
 });
 
 test("a body that does not ask to scroll keeps its rows in place", async () => {

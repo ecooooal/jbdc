@@ -2,15 +2,16 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { categories, collections, designs } from "@/features/database";
 import { createTempDatabase } from "@/features/database/testing";
-import { createDesign, getDesign, writeDesign } from "@/features/designs";
+import { getDesign, writeDesign } from "@/features/designs";
+import { createStoredDesign } from "@/features/designs/testing";
 import {
   DESIGN_NAME_MAX_LENGTH,
   getDesignDetail,
   type Design,
-  type UpdateDesignInput,
+  type DesignPatch,
 } from "../lib/records";
 import { listLibraryDesigns } from "@/features/library";
-import { createCategory, createCollection } from "@/features/taxonomy";
+import { createStoredCategory, createStoredCollection } from "@/features/taxonomy/testing";
 
 let database: ReturnType<typeof createTempDatabase>["database"];
 let dispose: () => void;
@@ -27,7 +28,7 @@ afterEach(() => {
 function updateDesign(
   database: ReturnType<typeof createTempDatabase>["database"],
   designId: string,
-  input: UpdateDesignInput,
+  input: DesignPatch,
   now?: number,
 ): Design | null {
   const result = writeDesign(database, designId, { fields: input }, now);
@@ -41,10 +42,10 @@ describe("design updates", () => {
   }
 
   test("persists each editable field and rebuilds search text on every write", () => {
-    const oldCategory = createCategory(database, { name: "Dress" });
-    const category = createCategory(database, { name: "Knitwear" });
-    const collection = createCollection(database, { name: "Spring 2027", year: 2027 });
-    const design = createDesign(
+    const oldCategory = createStoredCategory(database, { name: "Bridal" });
+    const category = createStoredCategory(database, { name: "Knitwear" });
+    const collection = createStoredCollection(database, { name: "Spring 2027", year: 2027 });
+    const design = createStoredDesign(
       database,
       {
         name: "Silk slip",
@@ -91,9 +92,9 @@ describe("design updates", () => {
   });
 
   test("an identity write rebuilds search text and moves Updated through the write entry point", () => {
-    const category = createCategory(database, { name: "Dress" });
-    const collection = createCollection(database, { name: "Spring 2027", year: 2027 });
-    const design = createDesign(database, { name: "Silk slip", description: "Bias cut" }, 10);
+    const category = createStoredCategory(database, { name: "Knitwear" });
+    const collection = createStoredCollection(database, { name: "Spring 2027", year: 2027 });
+    const design = createStoredDesign(database, { name: "Silk slip", description: "Bias cut" }, 10);
 
     const updated = updateDesign(
       database,
@@ -115,13 +116,13 @@ describe("design updates", () => {
       updatedAt: 20,
     });
     expect(getDesign(database, design.id)).toMatchObject({ updatedAt: 20 });
-    expect(storedSearchText()).toBe("wool coat heavy twill dress spring 2027");
+    expect(storedSearchText()).toBe("wool coat heavy twill knitwear spring 2027");
   });
 
   test("a soft-deleted Category and Collection still resolve into search text on an identity write", () => {
-    const category = createCategory(database, { name: "Dress" });
-    const collection = createCollection(database, { name: "Spring 2027", year: 2027 });
-    const design = createDesign(
+    const category = createStoredCategory(database, { name: "Knitwear" });
+    const collection = createStoredCollection(database, { name: "Spring 2027", year: 2027 });
+    const design = createStoredDesign(
       database,
       { name: "Silk slip", categoryId: category.id, collectionId: collection.id },
       10,
@@ -141,11 +142,11 @@ describe("design updates", () => {
     const updated = updateDesign(database, design.id, { description: " Bias cut " }, 20);
 
     expect(updated).toMatchObject({ updatedAt: 20 });
-    expect(storedSearchText()).toBe("silk slip bias cut dress spring 2027");
+    expect(storedSearchText()).toBe("silk slip bias cut knitwear spring 2027");
   });
 
   test("persists every Specification field and rebuilds search text", () => {
-    const design = createDesign(database, { name: "Silk slip" }, 10);
+    const design = createStoredDesign(database, { name: "Silk slip" }, 10);
 
     const updated = updateDesign(
       database,
@@ -180,7 +181,7 @@ describe("design updates", () => {
   });
 
   test("persists every Creative direction field and rebuilds search text", () => {
-    const design = createDesign(database, { name: "Sunday Afternoon" }, 10);
+    const design = createStoredDesign(database, { name: "Sunday Afternoon" }, 10);
 
     const updated = updateDesign(
       database,
@@ -215,7 +216,7 @@ describe("design updates", () => {
   });
 
   test("clears a Creative direction field with null or whitespace alone", () => {
-    const design = createDesign(
+    const design = createStoredDesign(
       database,
       { name: "Sunday Afternoon", mood: "Romantic", palette: "Ivory" },
       10,
@@ -229,7 +230,7 @@ describe("design updates", () => {
   });
 
   test("an update leaves Creative direction fields it does not name alone", () => {
-    const design = createDesign(
+    const design = createStoredDesign(
       database,
       { name: "Sunday Afternoon", concept: "Slow summer day", palette: "Ivory" },
       10,
@@ -244,7 +245,7 @@ describe("design updates", () => {
   });
 
   test("clears a Specification field with null or whitespace alone", () => {
-    const design = createDesign(
+    const design = createStoredDesign(
       database,
       { name: "Silk slip", neckline: "Wide boat neck", sizeRange: "UK 8–16" },
       10,
@@ -260,7 +261,7 @@ describe("design updates", () => {
   });
 
   test("an update leaves Specification fields it does not name alone", () => {
-    const design = createDesign(
+    const design = createStoredDesign(
       database,
       { name: "Silk slip", silhouette: "Relaxed A-line", measurements: "Bust 96" },
       10,
@@ -275,9 +276,9 @@ describe("design updates", () => {
   });
 
   test("clears the description, Category, and Collection", () => {
-    const category = createCategory(database, { name: "Dress" });
-    const collection = createCollection(database, { name: "Resort", year: 2028 });
-    const design = createDesign(
+    const category = createStoredCategory(database, { name: "Knitwear" });
+    const collection = createStoredCollection(database, { name: "Resort", year: 2028 });
+    const design = createStoredDesign(
       database,
       {
         name: "Silk slip",
@@ -311,7 +312,7 @@ describe("design updates", () => {
   });
 
   test("refuses a blank name and keeps the previous one", () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
 
     expect(writeDesign(database, design.id, { fields: { name: "   " } }, 20)).toEqual({
       kind: "refused",
@@ -326,7 +327,7 @@ describe("design updates", () => {
   });
 
   test("accepts the name limit and refuses one character more", () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
 
     expect(
       updateDesign(database, design.id, { name: "a".repeat(DESIGN_NAME_MAX_LENGTH) }, 20),
@@ -346,7 +347,7 @@ describe("design updates", () => {
   });
 
   test("an update that changes nothing leaves the timestamp alone", () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
 
     expect(updateDesign(database, design.id, { name: " Wool coat " }, 20)).toMatchObject({
       name: "Wool coat",
@@ -355,7 +356,7 @@ describe("design updates", () => {
   });
 
   test("returns null for a design that is unknown or already gone", () => {
-    const design = createDesign(database, { name: "Wool coat" }, 10);
+    const design = createStoredDesign(database, { name: "Wool coat" }, 10);
 
     database.db.update(designs).set({ deletedAt: 15 }).where(eq(designs.id, design.id)).run();
 
