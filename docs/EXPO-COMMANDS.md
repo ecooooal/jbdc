@@ -22,11 +22,23 @@ branch, and CI runs the same checks.
 
 ## Config plugins
 
-A change under `expo.plugins` in `app.json` reaches native only through
-prebuild. With an `android/` directory present, `expo run:android` skips
-prebuild, so run `npx expo prebuild --platform android` and read the generated
-file (for example `android/app/src/main/res/values/styles.xml`) before asking
-for a rebuild.
+To check whether a plugin change reaches native, evaluate the plugins without
+writing a native directory:
+
+```bash
+npx expo config --type introspect --json   # read _internal.modResults
+```
+
+The answer sits in `_internal.modResults`: `android.manifest` holds the
+`<uses-permission>` entries, `android.strings` the strings, `ios` the Info.plist
+shape. A permission appearing there is evidence the plugin ran.
+
+A change under `expo.plugins` in `app.json` reaches a real build only through
+prebuild, so run `npx expo prebuild --platform android` when you need the
+generated file itself (for example
+`android/app/src/main/res/values/styles.xml`). Prebuild writes CNG output into
+the worktree: leave it uncommitted, and re-run it after an `app.json` change,
+because an existing `android/` directory makes `expo run:android` skip prebuild.
 
 ## Device checks
 
