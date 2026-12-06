@@ -10,9 +10,4 @@
  * lands on the same slice. Its comment names the consuming work, and it is
  * removed as that work imports the name.
  */
-export const baseline = {
-  // The speech module's four contracts are the parent spec's public seam
-  // (#152). The Edit surface and the Voice Feature screen import them when
-  // their tickets land; remove these names then.
-  "src/features/speech/index.ts": ["DictationRun", "SpeechEngine", "Transcript", "VoiceDelivery"],
-};
+export const baseline = {};

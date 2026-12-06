@@ -1,5 +1,5 @@
 import { SttError } from "../index";
-import type { DictationRun, SpeechEngine, Transcript, VoiceDelivery } from "../index";
+import type { DictationRun, SpeechEngine, Transcript } from "../index";
 
 /**
  * The entry's type-only contracts. Naming them here makes `tsc` fail if one
@@ -7,7 +7,6 @@ import type { DictationRun, SpeechEngine, Transcript, VoiceDelivery } from "../i
  */
 export type EntryContracts = {
   engine: SpeechEngine;
-  delivery: VoiceDelivery;
   transcript: Transcript;
   run: DictationRun;
 };
