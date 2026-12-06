@@ -74,8 +74,6 @@ export type FakeSpeech = Speech & {
   corpusCalls: FakeCorpusCall[];
   /** The manifest entries the corpus wrote, in order. */
   corpusEntries: CorpusEntry[];
-  /** The WAV paths the corpus created, in order. */
-  corpusPaths: string[];
   /** The WAV paths a discarded run deleted, in order. */
   corpusDiscards: string[];
 };
@@ -275,7 +273,6 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
 
   const corpusCalls: FakeCorpusCall[] = [];
   const corpusEntries: CorpusEntry[] = [];
-  const corpusPaths: string[] = [];
   const corpusDiscards: string[] = [];
   let corpusRecordings = 0;
 
@@ -291,11 +288,8 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
       corpusRecordings += 1;
 
       const fileName = `corpus-${String(corpusRecordings).padStart(3, "0")}.wav`;
-      const recording = { folder, fileName, path: `${folder.uri}/${fileName}` };
 
-      corpusPaths.push(recording.path);
-
-      return recording;
+      return { folder, fileName, path: `${folder.uri}/${fileName}` };
     },
 
     async record(recording, text) {
@@ -346,7 +340,6 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
     startAudioPaths,
     corpusCalls,
     corpusEntries,
-    corpusPaths,
     corpusDiscards,
   };
 }
