@@ -56,7 +56,7 @@ export function DictationBand({ state, onClear }: { state: DictationState; onCle
         </Pressable>
       </View>
 
-      <View testID="dictation-body">
+      <View testID="dictation-body" pointerEvents={listening ? "none" : "auto"}>
         {settled ? (
           <ScrollView
             testID="dictation-scroll"

@@ -76,6 +76,7 @@ export function EditDesignScreen({
   const [state, send] = useEditVisit(designId, moveToTrash);
   const speech = useSpeech();
   const [dictation, sendDictation] = useDictation(speech, DICTATION_ENABLED);
+  const [keyboardUp, setKeyboardUp] = useState(() => KeyboardController.isVisible());
   const nameInput = useRef<TextInputInstance | null>(null);
   const descriptionInput = useRef<TextInputInstance | null>(null);
 
@@ -106,6 +107,22 @@ export function EditDesignScreen({
     };
   }, [sendDictation, speech]);
 
+  /**
+   * The stable control hides while the keys are up only when it is idle, and
+   * the settled band hides with them and returns on dismiss. The keyboard
+   * controller announces the lead edge of the move; its settled state is read
+   * once at mount so a screen that opens under the keys starts hidden.
+   */
+  useEffect(() => {
+    const show = KeyboardEvents.addListener("keyboardWillShow", () => setKeyboardUp(true));
+    const hide = KeyboardEvents.addListener("keyboardWillHide", () => setKeyboardUp(false));
+
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
   /** One control: while the microphone is live the same press is its stop. */
   function pressDictation(): void {
     const fact = dictationControlFact(dictation);
@@ -126,9 +143,11 @@ export function EditDesignScreen({
 
   /**
    * Leaving the foreground flushes a draft the owner never left, so a kill from
-   * the app switcher keeps it. Closing the screen flushes and then records the
-   * whole visit as one Event; a visit that changed nothing declares no work at
-   * all (ADR-0004).
+   * the app switcher keeps it, and settles the microphone's transcript for the
+   * return. Closing the screen flushes and then records the whole visit as one
+   * Event; a visit that changed nothing declares no work at all (ADR-0004).
+   * The microphone is cancelled before the flush: the dictation fact is sent
+   * first so nothing is left open behind the visit's last write.
    */
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (status) => {
@@ -136,14 +155,16 @@ export function EditDesignScreen({
 
       // iOS `inactive` also fires for Control Centre and the app switcher, so
       // flush there too: a kill may never report `background`.
+      if (DICTATION_ENABLED) sendDictation({ type: "backgrounded" });
       send({ type: "app-backgrounded" });
     });
 
     return () => {
       subscription.remove();
+      if (DICTATION_ENABLED) sendDictation({ type: "visit-closed" });
       send({ type: "visit-closed" });
     };
-  }, [send]);
+  }, [send, sendDictation]);
 
   /**
    * The taxonomy row resolves its stored ids through the name read (the
@@ -240,10 +261,16 @@ export function EditDesignScreen({
 
   const editingName = state.editing === "name";
   const editingDescription = state.editing === "description";
+  const listening = dictationIsListening(dictation);
+  const sheetOpen =
+    state.editing !== null || state.materialUsePanel !== null || state.confirmingTrash;
+  const dictationShown = DICTATION_ENABLED && state.isSeeded && !sheetOpen;
+  const controlShown = dictationShown && !(keyboardUp && dictation.phase === "idle");
   const bandShown =
-    dictation.phase === "listening" ||
-    dictation.phase === "finalizing" ||
-    dictation.phase === "settled";
+    dictationShown &&
+    (dictation.phase === "listening" ||
+      dictation.phase === "finalizing" ||
+      (dictation.phase === "settled" && !keyboardUp));
 
   return (
     <View
@@ -255,7 +282,13 @@ export function EditDesignScreen({
       }}
       className="bg-background"
     >
-      <View className="flex-row items-center gap-2 px-4 pt-2">
+      <View
+        testID="edit-header"
+        pointerEvents={listening ? "none" : "auto"}
+        accessibilityElementsHidden={listening}
+        importantForAccessibility={listening ? "no-hide-descendants" : "auto"}
+        className="flex-row items-center gap-2 px-4 pt-2"
+      >
         <Button
           size="icon"
           variant="ghost"
@@ -303,7 +336,12 @@ export function EditDesignScreen({
       ) : !state.isSeeded ? null : (
         <>
           <KeyboardAwareScrollView
+            testID="edit-form"
             style={{ flex: 1 }}
+            scrollEnabled={!listening}
+            pointerEvents={listening ? "none" : "auto"}
+            accessibilityElementsHidden={listening}
+            importantForAccessibility={listening ? "no-hide-descendants" : "auto"}
             bottomOffset={24}
             contentContainerStyle={{
               gap: 24,
@@ -546,7 +584,7 @@ export function EditDesignScreen({
           style={{ bottom: insets.bottom + 24 }}
         >
           {bandShown ? <DictationBand state={dictation} onClear={clearDictation} /> : null}
-          <DictationControl state={dictation} onPress={pressDictation} />
+          {controlShown ? <DictationControl state={dictation} onPress={pressDictation} /> : null}
         </View>
       ) : null}
     </View>
