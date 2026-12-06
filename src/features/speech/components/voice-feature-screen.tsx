@@ -7,15 +7,17 @@ import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";
 import { Progress } from "@/shared/components/ui/progress";
 import { Text } from "@/shared/components/ui/text";
+import { ConfirmSheet } from "@/shared/components/confirm-sheet";
 import { useReducerRunner } from "@/shared/hooks/use-reducer-runner";
 import type { Speech } from "../lib/contracts";
 import { SPEECH_MODEL_TOTAL_BYTES, SPEECH_MODEL_TOTAL_LABEL } from "../lib/model-manifest";
 import {
-  createInitialVoiceReadinessState,
-  voiceReadinessReducer,
-  type VoiceReadinessEvent,
-  type VoiceReadinessState,
-} from "../lib/voice-readiness-reducer";
+  createInitialVoiceFeatureState,
+  voiceFeatureReducer,
+  type VoiceFeatureEffect,
+  type VoiceFeatureEvent,
+} from "../lib/voice-feature-reducer";
+import type { VoiceReadinessState } from "../lib/voice-readiness-reducer";
 
 /** The bytes below one decimal of a megabyte, as the status line names them. */
 function megabytes(bytes: number): string {
@@ -43,6 +45,11 @@ function statusLine(state: VoiceReadinessState): string {
 /** The determinate bar's value, as whole percent of the published total. */
 function progressPercent(bytes: number): number {
   return Math.min(100, Math.round((bytes / SPEECH_MODEL_TOTAL_BYTES) * 100));
+}
+
+/** The delivery's one sentence, or a calm fallback when it carried none. */
+function failureSentence(caught: unknown): string {
+  return caught instanceof Error ? caught.message : "The Voice Feature did not finish. Try again.";
 }
 
 /**
@@ -74,7 +81,7 @@ function PrimaryAction({
   send,
 }: {
   state: VoiceReadinessState;
-  send: (event: VoiceReadinessEvent) => void;
+  send: (event: VoiceFeatureEvent) => void;
 }) {
   switch (state.status) {
     case "not-downloaded":
@@ -90,7 +97,7 @@ function PrimaryAction({
           variant="outline"
           className="self-start"
           accessibilityHint="Opens the delete question"
-          onPress={() => send({ type: "delete-pressed" })}
+          onPress={() => send({ type: "delete-requested" })}
         >
           <Text>Delete</Text>
         </Button>
@@ -104,16 +111,47 @@ function PrimaryAction({
  * The Voice Feature's one screen, reached from the Library's gear in the flag
  * build: one block naming the feature and its 44.5 MB, the readiness status
  * line, the determinate download bar and its bytes while downloading, and the
- * one action the state allows. The readiness rule is the speech package's
- * `voiceReadinessReducer`; this component renders it and reads the shared
- * delivery. No model name reaches the screen.
+ * one action the state allows. Download and Retry perform the delivery;
+ * Delete asks on the shared sheet before it removes anything. The readiness
+ * rule is the speech package's `voiceReadinessReducer`, and the question is
+ * this surface's reducer. No model name reaches the screen.
  */
 export function VoiceFeatureScreen({ speech }: { speech: Speech }) {
+  // One call per declared effect; the delivery's answer comes back as the fact
+  // the reducer decides on, and a failure keeps the file's bytes for Retry.
+  const perform = (effect: VoiceFeatureEffect, dispatch: (event: VoiceFeatureEvent) => void) => {
+    switch (effect.type) {
+      case "download":
+        speech.delivery
+          .download((bytes) => dispatch({ type: "download-progress", bytes }))
+          .then(
+            () => dispatch({ type: "download-finished" }),
+            (caught: unknown) =>
+              dispatch({ type: "download-failed", message: failureSentence(caught) }),
+          );
+        return;
+
+      case "verify":
+        speech.delivery.verify().then(
+          () => dispatch({ type: "verify-finished" }),
+          (caught: unknown) =>
+            dispatch({ type: "verify-failed", message: failureSentence(caught) }),
+        );
+        return;
+
+      case "delete":
+        speech.delivery.delete().then(
+          () => dispatch({ type: "deleted" }),
+          () => dispatch({ type: "delete-failed" }),
+        );
+        return;
+    }
+  };
+
   const [state, send] = useReducerRunner(
-    voiceReadinessReducer,
-    createInitialVoiceReadinessState,
-    // Step 3 performs the delivery's work; the screen reads and renders it here.
-    () => {},
+    voiceFeatureReducer,
+    createInitialVoiceFeatureState,
+    perform,
   );
 
   // The screen opens by reading the one disk the shared delivery owns, so a
@@ -163,18 +201,33 @@ export function VoiceFeatureScreen({ speech }: { speech: Speech }) {
             <Text variant="mono" className="text-muted-foreground">
               {SPEECH_MODEL_TOTAL_LABEL}
             </Text>
-            <Text>{statusLine(state)}</Text>
+            <Text>{statusLine(state.readiness)}</Text>
 
-            {state.status === "downloading" ? (
-              <DownloadProgress percent={progressPercent(state.bytes)} />
+            {state.readiness.status === "downloading" ? (
+              <DownloadProgress percent={progressPercent(state.readiness.bytes)} />
             ) : null}
 
-            {state.status === "failed" ? <Text variant="muted">{state.message}</Text> : null}
+            {state.readiness.status === "failed" ? (
+              <Text variant="muted">{state.readiness.message}</Text>
+            ) : null}
 
-            <PrimaryAction state={state} send={send} />
+            <PrimaryAction state={state.readiness} send={send} />
           </View>
         </View>
       </ScrollView>
+
+      <ConfirmSheet
+        open={state.confirmingDelete}
+        testID="delete-voice-feature-sheet"
+        title="Delete the Voice Feature?"
+        closeLabel="Close delete voice feature"
+        confirmLabel="Delete"
+        confirmAccessibilityLabel="Delete the Voice Feature"
+        onCancel={() => send({ type: "delete-dismissed" })}
+        onConfirm={() => send({ type: "delete-pressed" })}
+      >
+        This removes the Voice Feature from this phone. You can download it again.
+      </ConfirmSheet>
     </SafeAreaView>
   );
 }
