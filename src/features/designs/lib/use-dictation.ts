@@ -1,13 +1,7 @@
 import { router } from "expo-router";
 import { useEffect, useRef } from "react";
 import { Linking } from "react-native";
-import {
-  formatDictationRun,
-  SttError,
-  type CorpusRecording,
-  type Speech,
-  type SpeechEngine,
-} from "@/features/speech";
+import { formatDictationRun, SttError, type Speech, type SpeechEngine } from "@/features/speech";
 import { useReducerRunner } from "@/shared/hooks/use-reducer-runner";
 import {
   createInitialDictationState,
@@ -56,9 +50,9 @@ function engineFact(event: EngineEvent): DictationEvent {
 /**
  * Runs Edit's dictation reducer and the speech work it asks for. It is the one
  * bridge between the pure band and the injected engine: the subscription turns
- * engine facts into reducer facts, and each declared effect makes one engine
- * call. A cancellation bumps a generation so a start that resolves after the ✕
- * never claims the microphone is listening.
+ * engine facts into reducer facts, and each declared effect makes one call. A
+ * cancellation bumps a generation so a start that resolves after the ✕ never
+ * claims the microphone is listening.
  *
  * `enabled` is the build-time flag: without it the screen still owns the
  * reducer (hooks cannot be conditional) but never subscribes to the engine.
@@ -82,42 +76,32 @@ export function useDictation(
         speech.engine.prepare().catch(() => {});
         return;
 
+      case "create-corpus-recording":
+        // The outcome always comes back, even after the ✕ or a leave, so the
+        // reducer can delete a WAV it no longer adopts.
+        speech.corpus.createRecording(effect.folder).then(
+          (recording) => dispatch({ type: "corpus-recording-created", recording }),
+          () => dispatch({ type: "corpus-failed", message: CORPUS_FAILED }),
+        );
+        return;
+
       case "start": {
         const run = generation.current + 1;
 
         generation.current = run;
 
-        const begin = async () => {
-          let recording: CorpusRecording | null = null;
-          let failed = false;
-
-          // The WAV is created before the microphone opens, so the engine
-          // always has a path when its one start call runs.
-          if (effect.folder !== null) {
-            try {
-              recording = await speech.corpus.createRecording(effect.folder);
-            } catch {
-              failed = true;
-            }
-
+        speech.engine.start(effect.settings, effect.path ?? undefined).then(
+          () => {
             if (generation.current !== run) return;
-            if (failed) dispatch({ type: "corpus-failed", message: CORPUS_FAILED });
-            if (recording !== null) {
-              dispatch({ type: "corpus-recording-created", recording });
-            }
-          }
 
-          await speech.engine.start(effect.settings, recording?.path);
-          if (generation.current !== run) return;
+            dispatch({ type: "engine-started", now: Date.now() });
+          },
+          () => {
+            if (generation.current !== run) return;
 
-          dispatch({ type: "engine-started", now: Date.now() });
-        };
-
-        begin().catch(() => {
-          if (generation.current !== run) return;
-
-          dispatch({ type: "failed", error: { stage: "engine", message: START_FAILED } });
-        });
+            dispatch({ type: "failed", error: { stage: "engine", message: START_FAILED } });
+          },
+        );
         return;
       }
 

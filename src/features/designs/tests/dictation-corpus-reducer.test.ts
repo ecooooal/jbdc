@@ -53,25 +53,38 @@ describe("the A7 corpus", () => {
       { type: "request-permission" },
       { type: "prepare" },
       { type: "pick-corpus-folder" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: FOLDER },
+      { type: "create-corpus-recording", folder: FOLDER },
+    ]);
+
+    tester.send({ type: "corpus-recording-created", recording: RECORDING });
+
+    expect(tester.getEffects()).toEqual([
+      { type: "request-permission" },
+      { type: "prepare" },
+      { type: "pick-corpus-folder" },
+      { type: "create-corpus-recording", folder: FOLDER },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: RECORDING.path },
     ]);
   });
 
-  test("a settled Dictation appends the manifest entry pairing its WAV with its text", () => {
+  test("a settled Dictation appends the manifest entry pairing its WAV with the typed expected text", () => {
     const tester = corpusListening();
 
+    tester.send({ type: "expected-text-changed", text: "Bias cut in raw silk" });
     tester.send({ type: "transcript", transcript: TRANSCRIPT });
 
     expect(tester.getState()).toMatchObject({
       phase: "settled",
       corpusFolder: FOLDER,
       corpusRecording: null,
+      corpusExpectedText: "Bias cut in raw silk",
     });
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: FOLDER },
-      { type: "corpus-record", recording: RECORDING, text: TRANSCRIPT.text },
+      { type: "create-corpus-recording", folder: FOLDER },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: RECORDING.path },
+      { type: "corpus-record", recording: RECORDING, text: "Bias cut in raw silk" },
     ]);
   });
 
@@ -85,9 +98,41 @@ describe("the A7 corpus", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
     ]);
     expect(tester.getState().corpusRecording).toBeNull();
+  });
+
+  test("a WAV that cannot be created starts the engine without one", () => {
+    const tester = readyToSpeak();
+
+    tester.send({ type: "corpus-folder-picked", folder: FOLDER });
+    tester.send({ type: "start-pressed" });
+    tester.send({ type: "corpus-failed", message: "The corpus folder could not be written." });
+
+    expect(tester.getState()).toMatchObject({
+      phase: "activating",
+      corpusError: "The corpus folder could not be written.",
+    });
+    expect(tester.getEffects()).toEqual([
+      { type: "request-permission" },
+      { type: "prepare" },
+      { type: "create-corpus-recording", folder: FOLDER },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
+    ]);
+  });
+
+  test("a manifest failure after the run settled only shows its message", () => {
+    const tester = corpusListening();
+
+    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "corpus-failed", message: "The corpus folder could not be written." });
+
+    expect(tester.getState()).toMatchObject({
+      phase: "settled",
+      corpusError: "The corpus folder could not be written.",
+    });
+    expect(tester.getEffects().filter((effect) => effect.type === "start")).toHaveLength(1);
   });
 
   test("a stop that heard nothing deletes its WAV instead of pairing an empty text", () => {
@@ -100,6 +145,31 @@ describe("the A7 corpus", () => {
       expect.objectContaining({ type: "corpus-record" }),
     );
     expect(tester.getState().corpusRecording).toBeNull();
+  });
+
+  test("a WAV allocated after the ✕ is deleted rather than adopted", () => {
+    const tester = readyToSpeak();
+
+    tester.send({ type: "corpus-folder-picked", folder: FOLDER });
+    tester.send({ type: "start-pressed" });
+    tester.send({ type: "cleared" });
+    tester.send({ type: "corpus-recording-created", recording: RECORDING });
+
+    expect(tester.getState().corpusRecording).toBeNull();
+    expect(tester.getEffects()).toContainEqual({ type: "corpus-discard", recording: RECORDING });
+  });
+
+  test("a WAV allocated after Edit closes is deleted rather than adopted", () => {
+    const tester = readyToSpeak();
+
+    tester.send({ type: "corpus-folder-picked", folder: FOLDER });
+    tester.send({ type: "start-pressed" });
+    tester.send({ type: "visit-closed" });
+    tester.send({ type: "corpus-recording-created", recording: RECORDING });
+
+    expect(tester.getState().corpusRecording).toBeNull();
+    expect(tester.getState().corpusFolder).toBeNull();
+    expect(tester.getEffects()).toContainEqual({ type: "corpus-discard", recording: RECORDING });
   });
 
   test("a silent press deletes its WAV", () => {
@@ -119,7 +189,8 @@ describe("the A7 corpus", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: FOLDER },
+      { type: "create-corpus-recording", folder: FOLDER },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: RECORDING.path },
       { type: "cancel" },
       { type: "corpus-discard", recording: RECORDING },
     ]);
@@ -133,7 +204,8 @@ describe("the A7 corpus", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: FOLDER },
+      { type: "create-corpus-recording", folder: FOLDER },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: RECORDING.path },
       { type: "cancel" },
       { type: "release" },
       { type: "corpus-discard", recording: RECORDING },

@@ -38,8 +38,9 @@ export function nextCorpusFileName(names: readonly string[]): string {
 
 /**
  * The A7 corpus: one WAV per Dictation and one manifest line pairing each WAV
- * with the text it settled as. The folder is the one the Owner picked; no
- * folder means the diagnostics strip never calls this, so WAV mode stays off.
+ * with the text the developer typed as its expectation. The folder is the one
+ * the Owner picked; no folder means the diagnostics strip never calls this, so
+ * WAV mode stays off.
  */
 export function createCorpusWriter(store: CorpusFileStore): CorpusWriter {
   return {

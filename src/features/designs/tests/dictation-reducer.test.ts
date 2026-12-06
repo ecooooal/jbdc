@@ -134,7 +134,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
     ]);
 
     tester.send({ type: "engine-started", now: 1_000 });
@@ -144,7 +144,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
     ]);
   });
 
@@ -163,7 +163,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
     ]);
   });
 
@@ -178,7 +178,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
       { type: "stop" },
     ]);
 
@@ -218,7 +218,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
     ]);
 
     tester.send({ type: "transcript", transcript: TRANSCRIPT });
@@ -236,7 +236,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
       { type: "stop" },
     ]);
 
@@ -261,7 +261,7 @@ describe("dictation clearing", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
       { type: "cancel" },
     ]);
 
@@ -289,7 +289,7 @@ describe("dictation clearing", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
       { type: "stop" },
       { type: "cancel" },
     ]);
@@ -309,7 +309,7 @@ describe("dictation clearing", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
     ]);
   });
 
@@ -345,7 +345,7 @@ describe("dictation clearing", () => {
     expect(live.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
       { type: "cancel" },
       { type: "release" },
     ]);
@@ -359,7 +359,7 @@ describe("dictation clearing", () => {
     expect(settled.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
       { type: "release" },
     ]);
   });
@@ -481,7 +481,7 @@ describe("the diagnostics settings", () => {
           audioSource: 7,
           minAvgLogprob: -0.8,
         },
-        folder: null,
+        path: null,
       },
     ]);
   });

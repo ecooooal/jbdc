@@ -39,6 +39,7 @@ export const INITIAL: DictationState = {
   corpusFolder: null,
   corpusPicking: false,
   corpusRecording: null,
+  corpusExpectedText: "",
   corpusError: null,
 };
 

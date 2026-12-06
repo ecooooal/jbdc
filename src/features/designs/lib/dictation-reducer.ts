@@ -76,6 +76,8 @@ export type DictationState = {
   corpusPicking: boolean;
   /** The WAV the live run is writing, or null when no corpus is on. */
   corpusRecording: CorpusRecording | null;
+  /** The text the developer typed as the next WAV's expected text. */
+  corpusExpectedText: string;
   /** The last corpus failure, shown in the strip; the next pick clears it. */
   corpusError: string | null;
 };
@@ -107,6 +109,7 @@ export type DictationEvent =
   | { type: "benchmark-failed"; message: string }
   | { type: "corpus-pick-pressed" }
   | { type: "corpus-folder-picked"; folder: CorpusFolder | null }
+  | { type: "expected-text-changed"; text: string }
   | { type: "corpus-recording-created"; recording: CorpusRecording }
   | { type: "corpus-failed"; message: string }
   | { type: "silence"; now: number }
@@ -124,7 +127,8 @@ export type DictationEvent =
 export type DictationEffect =
   | { type: "request-permission" }
   | { type: "prepare" }
-  | { type: "start"; settings: DictationSettings; folder: CorpusFolder | null }
+  | { type: "create-corpus-recording"; folder: CorpusFolder }
+  | { type: "start"; settings: DictationSettings; path: string | null }
   | { type: "stop" }
   | { type: "cancel" }
   | { type: "release" }
@@ -161,6 +165,7 @@ export function createInitialDictationState(): DictationState {
     corpusFolder: null,
     corpusPicking: false,
     corpusRecording: null,
+    corpusExpectedText: "",
     corpusError: null,
   };
 }
@@ -314,7 +319,10 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
           phase: "activating",
           error: null,
         },
-        effects: [{ type: "start", settings: state.settings, folder: state.corpusFolder }],
+        effects:
+          state.corpusFolder === null
+            ? [{ type: "start", settings: state.settings, path: null }]
+            : [{ type: "create-corpus-recording", folder: state.corpusFolder }],
       };
     }
     case "engine-started":
@@ -353,7 +361,7 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
           : [
               event.transcript.text.trim() === ""
                 ? { type: "corpus-discard", recording }
-                : { type: "corpus-record", recording, text: event.transcript.text },
+                : { type: "corpus-record", recording, text: state.corpusExpectedText },
             ];
 
       return {
@@ -441,13 +449,31 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
         corpusFolder: event.folder ?? state.corpusFolder,
         corpusError: null,
       });
+    case "expected-text-changed":
+      return only({ ...state, corpusExpectedText: event.text });
     case "corpus-recording-created":
-      // A WAV allocated for a run the ✕ already canceled is not adopted.
-      if (state.phase !== "activating") return only(state);
+      // A WAV allocated for a run the ✕ or a leave already ended is deleted,
+      // not adopted.
+      if (state.phase !== "activating") {
+        return { state, effects: [{ type: "corpus-discard", recording: event.recording }] };
+      }
 
-      return only({ ...state, corpusRecording: event.recording });
-    case "corpus-failed":
-      return only({ ...state, corpusError: event.message });
+      return {
+        state: { ...state, corpusRecording: event.recording },
+        effects: [{ type: "start", settings: state.settings, path: event.recording.path }],
+      };
+    case "corpus-failed": {
+      // A failure while the WAV is being created falls back to a start with
+      // no path; one after the run moved on only shows its message.
+      const failed = { ...state, corpusError: event.message };
+
+      if (state.phase !== "activating") return only(failed);
+
+      return {
+        state: failed,
+        effects: [{ type: "start", settings: state.settings, path: null }],
+      };
+    }
     case "silence":
       // A silent press stops with nothing to keep; the caption says so for two
       // seconds, then the tick that reaches the deadline clears it.

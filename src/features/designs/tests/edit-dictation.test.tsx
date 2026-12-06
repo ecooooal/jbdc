@@ -514,7 +514,7 @@ describe("the A7 corpus in the flag build", () => {
     );
   }
 
-  test("a picked folder writes the settled run's WAV and pairs it with its text", async () => {
+  test("a picked folder writes the settled run's WAV and pairs it with the typed expected text", async () => {
     const design = newDesign();
     const speech = createFakeSpeech({
       readiness: { status: "ready" },
@@ -523,7 +523,15 @@ describe("the A7 corpus in the flag build", () => {
 
     await openDictation(speech, design.id);
 
-    await pickCorpusFolder();
+    await userEvent.press(screen.getByTestId("diagnostics-toggle"));
+    expect(screen.queryByLabelText("Expected text")).toBeNull();
+
+    await userEvent.press(screen.getByRole("button", { name: "Pick corpus folder" }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("diagnostics-corpus")).toHaveTextContent("corpus: corpus"),
+    );
+    await userEvent.type(screen.getByLabelText("Expected text"), "Bias cut in raw silk");
     await startRecording();
 
     expect(speech.corpusCalls).toEqual(["pick", "create"]);
@@ -533,7 +541,9 @@ describe("the A7 corpus in the flag build", () => {
     await userEvent.press(screen.getByTestId("dictation-control"));
 
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
-    expect(speech.corpusEntries).toEqual([{ audio: "corpus-001.wav", text: "Bias cut in silk" }]);
+    expect(speech.corpusEntries).toEqual([
+      { audio: "corpus-001.wav", text: "Bias cut in raw silk" },
+    ]);
   });
 
   test("with no folder picked the run asks for no WAV and lands no manifest entry", async () => {

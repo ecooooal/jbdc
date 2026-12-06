@@ -194,7 +194,8 @@ export type CorpusRecording = {
 
 /**
  * One manifest line: a corpus WAV and the text it is expected to produce when
- * replayed. The settled Transcript of the recording is that stored expectation.
+ * replayed. The text the developer typed for the recording is that stored
+ * expectation.
  */
 export type CorpusEntry = {
   audio: string;
@@ -204,16 +205,16 @@ export type CorpusEntry = {
 /**
  * The developer-only A7 corpus. WAV recording is off until a folder is picked:
  * each recording then writes one WAV into it, and a settled Transcript appends
- * the manifest entry pairing that WAV with its text. A discarded run's WAV is
- * deleted instead. Failures reject with a plain Error; the diagnostics strip
- * shows its message.
+ * the manifest entry pairing that WAV with the expected text. A discarded
+ * run's WAV is deleted instead. Failures reject with a plain Error; the
+ * diagnostics strip shows its message.
  */
 export type CorpusWriter = {
   /** Opens the SDK's directory picker; resolves null when it is cancelled. */
   pickFolder(): Promise<CorpusFolder | null>;
   /** Creates the next WAV in the folder and answers the path the engine writes. */
   createRecording(folder: CorpusFolder): Promise<CorpusRecording>;
-  /** Appends the manifest entry pairing the settled WAV with its text. */
+  /** Appends the manifest entry pairing the settled WAV with its expected text. */
   record(recording: CorpusRecording, text: string): Promise<void>;
   /** Deletes a WAV whose run produced no Transcript. */
   discard(recording: CorpusRecording): Promise<void>;

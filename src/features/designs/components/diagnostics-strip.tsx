@@ -3,6 +3,7 @@ import { Pressable, View } from "react-native";
 import type { BenchmarkRow, DictationRun, DictationSettings } from "@/features/speech";
 import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";
+import { Input } from "@/shared/components/ui/input";
 import { Switch } from "@/shared/components/ui/switch";
 import { Text } from "@/shared/components/ui/text";
 import type { DictationEvent, DictationState } from "../lib/dictation-reducer";
@@ -198,6 +199,20 @@ export function DiagnosticsStrip({
             <Text testID="diagnostics-corpus" variant="monoSm" className="text-muted-foreground">
               {state.corpusFolder === null ? "corpus off" : `corpus: ${state.corpusFolder.name}`}
             </Text>
+
+            {state.corpusFolder !== null ? (
+              <View className="gap-1">
+                <Text variant="monoSm">Expected text</Text>
+                <Input
+                  accessibilityLabel="Expected text"
+                  placeholder="What you will say"
+                  value={state.corpusExpectedText}
+                  onChangeText={(text) => send({ type: "expected-text-changed", text })}
+                  autoCapitalize="sentences"
+                  autoCorrect={false}
+                />
+              </View>
+            ) : null}
 
             {state.corpusError !== null ? (
               <Text testID="diagnostics-corpus-error" variant="monoSm">
