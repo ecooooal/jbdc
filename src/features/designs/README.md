@@ -59,7 +59,7 @@ at all, so it imports no part of History.
 
 - `components/edit-design-screen.tsx`, `components/design-detail-screen.tsx` — the two screens.
 - `components/dictation-control.tsx`, `components/dictation-band.tsx` — Edit's flag-build microphone, its paper band, and the live and settled text.
-- `components/diagnostics-strip.tsx` — Edit's flag-build diagnostics: the last run's one mono line collapsed, and its times, counts, slice ends, raw final text, settings, and the four switches for the next run expanded.
+- `components/diagnostics-strip.tsx` — Edit's flag-build diagnostics: the last run's one mono line collapsed, and its times, counts, slice ends, raw final text, settings, the four switches for the next run, and the Pick f16 benchmark expanded.
 - `components/section-tabs.tsx` — Detail's section index: two full-width label halves on the shared Tabs root, the open one inked over a wood rule on the shared hairline; Edit keeps its filled bar.
 - `components/new-design-form.tsx` — create: name, then the one Category and Collection sheet.
 - `components/field-rows.tsx` — one section's read-first rows; `form-field.tsx` is a single labelled input.

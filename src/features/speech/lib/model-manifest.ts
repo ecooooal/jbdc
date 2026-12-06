@@ -35,6 +35,13 @@ export const SPEECH_MODEL_FILES: readonly SpeechModelFile[] = [
   },
 ];
 
+/**
+ * The f16 model a developer sideloads for the A2 benchmark. It is never
+ * downloaded and never read by the Voice Feature screen; the picked file is
+ * copied beside the downloaded models under this name.
+ */
+export const SPEECH_BENCH_F16_FILE_NAME = "ggml-base.en-f16.bin";
+
 /** Both published files together, as the bytes the download reports against. */
 export const SPEECH_MODEL_TOTAL_BYTES = SPEECH_MODEL_FILES.reduce(
   (total, file) => total + file.bytes,

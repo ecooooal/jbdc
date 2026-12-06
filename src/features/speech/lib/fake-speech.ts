@@ -1,6 +1,7 @@
 import {
   DEFAULT_DICTATION_SETTINGS,
   SttError,
+  type BenchmarkRow,
   type DictationSettings,
   type Speech,
   type SpeechEngine,
@@ -23,6 +24,8 @@ export type FakeSpeechOptions = {
    * settles it.
    */
   holdDownload?: boolean;
+  /** What the f16 benchmark answers; the strip names both models it is given. */
+  benchmarkRows?: readonly BenchmarkRow[];
 };
 
 /** One download the suite is holding open, with the way to settle it. */
@@ -37,7 +40,13 @@ const DOWNLOAD_STOPPED = "The Voice Feature download stopped. Try again.";
 
 /** One engine call the surface made, in order; a suite can assert its wiring. */
 export type FakeEngineCall =
-  "prepare" | "request-permission" | "start" | "stop" | "cancel" | "release";
+  "prepare" | "request-permission" | "start" | "stop" | "cancel" | "release" | "benchmark-f16";
+
+/** The rows the fake answers when a suite does not name its own. */
+const DEFAULT_BENCHMARK_ROWS: readonly BenchmarkRow[] = [
+  { model: "q8_0", encodeMs: 1_200, decodeMs: 2_400, batchMs: 300, promptMs: 100 },
+  { model: "f16", encodeMs: 1_100, decodeMs: 2_200, batchMs: 300, promptMs: 100 },
+];
 
 /**
  * The fake the testing entry exports: one speech object whose engine reports
@@ -179,6 +188,12 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
       recording = false;
       draftCount = 0;
       slices.clear();
+    },
+
+    async benchmarkF16() {
+      engineCalls.push("benchmark-f16");
+
+      return options.benchmarkRows ?? DEFAULT_BENCHMARK_ROWS;
     },
 
     subscribe(listener) {

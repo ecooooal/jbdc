@@ -1,6 +1,7 @@
+import { File, type PickSingleFileResult } from "expo-file-system";
 import { PermissionsAndroid, Platform, type PermissionStatus } from "react-native";
 import { initWhisper, initWhisperVad } from "whisper.rn";
-import type { WhisperContext, WhisperVadContext } from "whisper.rn";
+import type { BenchResult, WhisperContext, WhisperVadContext } from "whisper.rn";
 import { AudioPcmStreamAdapter } from "whisper.rn/realtime-transcription/adapters/AudioPcmStreamAdapter";
 import {
   RealtimeTranscriber,
@@ -11,6 +12,7 @@ import {
 import {
   DEFAULT_DICTATION_SETTINGS,
   SttError,
+  type BenchmarkRow,
   type DictationSettings,
   type SliceEndReason,
   type SpeechEngine,
@@ -18,7 +20,7 @@ import {
   type Transcript,
 } from "./contracts";
 import { rawFinalPreview } from "./dictation-run";
-import { SPEECH_MODEL_FILES } from "./model-manifest";
+import { SPEECH_BENCH_F16_FILE_NAME, SPEECH_MODEL_FILES } from "./model-manifest";
 import { ensureMicrophonePermission, type MicrophoneAnswer } from "./permission";
 import {
   recordingAction,
@@ -38,9 +40,22 @@ const MODEL_FAILED = "The Voice Feature could not start.";
 const ENGINE_FAILED = "Speech recognition stopped.";
 const AUDIO_FAILED = "The microphone could not start.";
 const PERMISSION_DENIED = "Microphone off.";
+const BENCH_FILE_FAILED = "The f16 model could not be read.";
+const BENCH_FAILED = "The benchmark could not run.";
 
 const [WHISPER_MODEL, VAD_MODEL] = SPEECH_MODEL_FILES;
 const THREADS = 4;
+
+/** One whisper bench result as the diagnostics strip's row. */
+function benchmarkRow(model: BenchmarkRow["model"], result: BenchResult): BenchmarkRow {
+  return {
+    model,
+    encodeMs: result.encodeMs,
+    decodeMs: result.decodeMs,
+    batchMs: result.batchMs,
+    promptMs: result.promptMs,
+  };
+}
 
 /** whisper's slice reasons as the diagnostics row names them. */
 function sliceEndReason(reason: RealtimeSliceEndReason | undefined): SliceEndReason {
@@ -472,6 +487,46 @@ export function createExpoSpeechEngine(): SpeechEngine {
     async release() {
       await cancel();
       await releaseContexts();
+    },
+
+    async benchmarkF16() {
+      let picked: PickSingleFileResult;
+
+      try {
+        picked = await File.pickFileAsync({ mimeTypes: ["*/*"] });
+      } catch {
+        throw new SttError("model", BENCH_FILE_FAILED);
+      }
+
+      if (picked.canceled) return null;
+
+      const destination = voiceModelFile(SPEECH_BENCH_F16_FILE_NAME);
+
+      try {
+        await picked.result.copy(destination, { overwrite: true });
+      } catch {
+        throw new SttError("model", BENCH_FILE_FAILED);
+      }
+
+      await prepareEngine();
+      if (whisperContext === null) throw new SttError("model", MODEL_FAILED);
+
+      let f16: WhisperContext | null = null;
+
+      try {
+        f16 = await initWhisper({ filePath: destination.uri });
+
+        // Sequential, so each model measures the device without the other's
+        // thread pool in the way.
+        const q8Bench = await whisperContext.bench(THREADS);
+        const f16Bench = await f16.bench(THREADS);
+
+        return [benchmarkRow("q8_0", q8Bench), benchmarkRow("f16", f16Bench)];
+      } catch {
+        throw new SttError("engine", BENCH_FAILED);
+      } finally {
+        await f16?.release().catch(() => {});
+      }
     },
 
     subscribe(listener) {

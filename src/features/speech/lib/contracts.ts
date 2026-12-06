@@ -69,6 +69,18 @@ export const DEFAULT_DICTATION_SETTINGS: DictationSettings = {
   minAvgLogprob: null,
 };
 
+/** The two whisper contexts the A2 benchmark compares. */
+export type BenchmarkModel = "q8_0" | "f16";
+
+/** One model's benchmark times, as whisper.rn reports them. */
+export type BenchmarkRow = {
+  model: BenchmarkModel;
+  encodeMs: number;
+  decodeMs: number;
+  batchMs: number;
+  promptMs: number;
+};
+
 /** The diagnostics row: one Dictation as the strip and logcat see it. */
 export type DictationRun = {
   audioMs: number;
@@ -126,6 +138,13 @@ export type SpeechEngine = {
   cancel(): Promise<void>;
   /** Releases the resident contexts. Idempotent. */
   release(): Promise<void>;
+  /**
+   * Opens the SDK's file picker for an f16 model, copies the chosen file
+   * beside the Voice Feature's files, and benches the resident q8_0 context
+   * and the picked f16 context. Resolves null when the picker is cancelled;
+   * a missing or unusable file rejects with `SttError` stage `model`.
+   */
+  benchmarkF16(): Promise<readonly BenchmarkRow[] | null>;
   /** Subscribes to every engine fact; the returned function unsubscribes. */
   subscribe(listener: (event: SpeechEngineEvent) => void): () => void;
 };

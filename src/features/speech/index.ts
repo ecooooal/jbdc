@@ -8,6 +8,7 @@
 export { DEFAULT_DICTATION_SETTINGS, SttError } from "./lib/contracts";
 export { formatDictationRun } from "./lib/dictation-run";
 export type {
+  BenchmarkRow,
   DictationRun,
   DictationSettings,
   Speech,

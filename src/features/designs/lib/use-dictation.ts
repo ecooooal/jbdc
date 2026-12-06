@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useEffect, useRef } from "react";
 import { Linking } from "react-native";
-import { formatDictationRun, type Speech, type SpeechEngine } from "@/features/speech";
+import { formatDictationRun, SttError, type Speech, type SpeechEngine } from "@/features/speech";
 import { useReducerRunner } from "@/shared/hooks/use-reducer-runner";
 import {
   createInitialDictationState,
@@ -19,6 +19,7 @@ import {
 const TICK_MS = 250;
 
 const START_FAILED = "Speech recognition could not start.";
+const BENCH_FAILED = "The benchmark could not run.";
 
 type EngineEvent = Parameters<Parameters<SpeechEngine["subscribe"]>[0]>[0];
 
@@ -110,6 +111,25 @@ export function useDictation(
       case "log-run":
         // The A5 table is assembled from logcat; the strip only keeps one run.
         console.log(formatDictationRun(effect.run));
+        return;
+
+      case "benchmark-f16":
+        speech.engine.benchmarkF16().then(
+          (rows) => {
+            if (rows === null) {
+              dispatch({ type: "benchmark-cancelled" });
+              return;
+            }
+
+            dispatch({ type: "benchmark-finished", rows });
+          },
+          (error: unknown) => {
+            dispatch({
+              type: "benchmark-failed",
+              message: error instanceof SttError ? error.message : BENCH_FAILED,
+            });
+          },
+        );
         return;
 
       case "open-voice-feature":
