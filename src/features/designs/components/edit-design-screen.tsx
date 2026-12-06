@@ -33,6 +33,7 @@ import { useDesignDetail } from "../lib/use-design-detail";
 import { useDictation } from "../lib/use-dictation";
 import { useEditVisit, type MoveToTrash } from "../lib/use-edit-visit";
 import { DesignStatusBadge } from "./design-status-badge";
+import { DiagnosticsStrip } from "./diagnostics-strip";
 import { DictationBand } from "./dictation-band";
 import { DictationControl } from "./dictation-control";
 import { FieldRows } from "./field-rows";
@@ -326,6 +327,16 @@ export function EditDesignScreen({
           </Button>
         ) : null}
       </View>
+
+      {DICTATION_ENABLED ? (
+        <View
+          pointerEvents={listening ? "none" : "auto"}
+          accessibilityElementsHidden={listening}
+          importantForAccessibility={listening ? "no-hide-descendants" : "auto"}
+        >
+          <DiagnosticsStrip state={dictation} send={sendDictation} />
+        </View>
+      ) : null}
 
       {state.trashError ? (
         <View className="px-6 pt-2">

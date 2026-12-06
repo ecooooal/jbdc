@@ -338,6 +338,16 @@ describe("tab change wiring", () => {
   });
 });
 
+describe("the production build", () => {
+  test("the diagnostics strip stays out of it", async () => {
+    const design = newDesign();
+
+    await renderEdit(design.id);
+
+    expect(screen.queryByTestId("diagnostics-strip")).toBeNull();
+  });
+});
+
 describe("edit visit history", () => {
   test("unmounting sends the close fact and records one Event; backgrounding only flushes", async () => {
     const design = newDesign();

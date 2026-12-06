@@ -61,6 +61,14 @@ export type DictationSettings = {
   minAvgLogprob: number | null;
 };
 
+/** The settings a Dictation runs with until the diagnostics strip changes one. */
+export const DEFAULT_DICTATION_SETTINGS: DictationSettings = {
+  drafts: true,
+  maxSliceSeconds: 15,
+  audioSource: 6,
+  minAvgLogprob: null,
+};
+
 /** The diagnostics row: one Dictation as the strip and logcat see it. */
 export type DictationRun = {
   audioMs: number;
@@ -83,6 +91,8 @@ export type SpeechEngineEvent =
   | { type: "provisional"; sliceIndex: number; text: string }
   | { type: "slice-settled"; sliceIndex: number; text: string }
   | { type: "transcript"; transcript: Transcript }
+  /** One Dictation's diagnostics row, emitted once the recording stops. */
+  | { type: "run"; run: DictationRun }
   | { type: "silence" }
   | { type: "limit-reached" }
   | { type: "error"; error: SttError };

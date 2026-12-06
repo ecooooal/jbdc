@@ -5,9 +5,19 @@ import { AudioPcmStreamAdapter } from "whisper.rn/realtime-transcription/adapter
 import {
   RealtimeTranscriber,
   type RealtimeTranscribeEvent,
+  type RealtimeSliceEndReason,
   type RealtimeVadEvent,
 } from "whisper.rn/realtime-transcription/index";
-import { SttError, type SpeechEngine, type SpeechEngineEvent, type Transcript } from "./contracts";
+import {
+  DEFAULT_DICTATION_SETTINGS,
+  SttError,
+  type DictationSettings,
+  type SliceEndReason,
+  type SpeechEngine,
+  type SpeechEngineEvent,
+  type Transcript,
+} from "./contracts";
+import { rawFinalPreview } from "./dictation-run";
 import { SPEECH_MODEL_FILES } from "./model-manifest";
 import { ensureMicrophonePermission, type MicrophoneAnswer } from "./permission";
 import {
@@ -30,6 +40,19 @@ const AUDIO_FAILED = "The microphone could not start.";
 const PERMISSION_DENIED = "Microphone off.";
 
 const [WHISPER_MODEL, VAD_MODEL] = SPEECH_MODEL_FILES;
+const THREADS = 4;
+
+/** whisper's slice reasons as the diagnostics row names them. */
+function sliceEndReason(reason: RealtimeSliceEndReason | undefined): SliceEndReason {
+  switch (reason) {
+    case "pause":
+      return "silence";
+    case "max_duration":
+      return "max_speech";
+    default:
+      return "end_of_stream";
+  }
+}
 
 function permissionAnswer(status: PermissionStatus): MicrophoneAnswer {
   if (status === PermissionsAndroid.RESULTS.GRANTED) return "granted";
@@ -61,8 +84,14 @@ export function createExpoSpeechEngine(): SpeechEngine {
 
   let lastSpeechAt = 0;
   let startedAt = 0;
+  let liveAt = 0;
+  let firstSpeechAt = 0;
+  let activationMs = 0;
+  let draftCount = 0;
   let maxEndSample = 0;
   let heardSpeech = false;
+  let settings: DictationSettings = DEFAULT_DICTATION_SETTINGS;
+  let sliceEndReasons = new Map<number, SliceEndReason>();
   let silenceTimer: ReturnType<typeof setInterval> | null = null;
   let limitTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -127,6 +156,7 @@ export function createExpoSpeechEngine(): SpeechEngine {
     const text = event.data.result;
 
     if (!event.isFinal) {
+      draftCount += 1;
       emit({ type: "provisional", sliceIndex: event.sliceIndex, text: text.trim() });
       return;
     }
@@ -138,6 +168,7 @@ export function createExpoSpeechEngine(): SpeechEngine {
       text,
       segments: event.data.segments,
     });
+    sliceEndReasons.set(event.sliceIndex, sliceEndReason(event.endReason));
 
     // A repeated final of the same slice replaces the collected final quietly.
     if (!known) emit({ type: "slice-settled", sliceIndex: event.sliceIndex, text: text.trim() });
@@ -146,6 +177,7 @@ export function createExpoSpeechEngine(): SpeechEngine {
   function handleVad(event: RealtimeVadEvent): void {
     if (event.type !== "speech_start" && event.type !== "speech_continue") return;
 
+    if (!heardSpeech) firstSpeechAt = Date.now();
     heardSpeech = true;
     lastSpeechAt = Date.now();
   }
@@ -226,20 +258,42 @@ export function createExpoSpeechEngine(): SpeechEngine {
         // final; the finals have already reached handleTranscribe by now.
         await active.stop();
 
-        if (!shouldDiscard) {
-          const transcript: Transcript = buildTranscript([...finals.values()], {
-            language: "en",
-            audioMs: Math.round((capturedSamples || maxEndSample) / SAMPLES_PER_MS),
-            finalizeMs: Date.now() - finalizedAt,
-          });
+        const ordered = [...finals.values()].sort(
+          (left, right) => left.sliceIndex - right.sliceIndex,
+        );
+        const audioMs = Math.round((capturedSamples || maxEndSample) / SAMPLES_PER_MS);
+        const finalizeMs = Date.now() - finalizedAt;
+        const rawText = ordered
+          .map((slice) => slice.text.trim())
+          .filter((text) => text.length > 0)
+          .join(" ");
 
-          // Temporary until #157's diagnostics strip: one line per run in Metro,
-          // enough to tell backlog (settle > audio) from a slow single pass.
-          if (__DEV__) {
-            console.log(
-              `[dictation] audio=${transcript.audioMs}ms settle=${transcript.finalizeMs}ms slices=${finals.size}`,
-            );
-          }
+        // The run lands even when the text is discarded, so a silent press's
+        // raw final text can tune minAvgLogprob from evidence.
+        emit({
+          type: "run",
+          run: {
+            audioMs,
+            activationMs,
+            firstSpeechMs: firstSpeechAt === 0 ? null : Math.max(0, firstSpeechAt - liveAt),
+            finalizeMs,
+            draftCount,
+            sliceCount: ordered.length,
+            sliceEndReasons: ordered.map(
+              (slice) => sliceEndReasons.get(slice.sliceIndex) ?? "end_of_stream",
+            ),
+            rawFinalCharacters: [...rawText].length,
+            rawFinalPreview: rawFinalPreview(rawText),
+            settings,
+          },
+        });
+
+        if (!shouldDiscard) {
+          const transcript: Transcript = buildTranscript(ordered, {
+            language: "en",
+            audioMs,
+            finalizeMs,
+          });
 
           emit({ type: "transcript", transcript });
         }
@@ -247,10 +301,16 @@ export function createExpoSpeechEngine(): SpeechEngine {
         fail("engine", ENGINE_FAILED);
       } finally {
         finals.clear();
+        sliceEndReasons = new Map();
         maxEndSample = 0;
         heardSpeech = false;
         lastSpeechAt = 0;
+        firstSpeechAt = 0;
         startedAt = 0;
+        liveAt = 0;
+        activationMs = 0;
+        draftCount = 0;
+        settings = DEFAULT_DICTATION_SETTINGS;
         transcriber = null;
 
         // A start waits for the previous audio stream to be released.
@@ -298,6 +358,8 @@ export function createExpoSpeechEngine(): SpeechEngine {
     async start() {
       if (recording || stopping !== null) return;
 
+      const requestedAt = Date.now();
+
       if (Platform.OS === "android") {
         const granted = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
 
@@ -319,7 +381,12 @@ export function createExpoSpeechEngine(): SpeechEngine {
           // 'auto' fits the encoder window to each slice. Without it every slice
           // pays the model's full 30 s encode, so a 2 s tail costs as much as a
           // 15 s one.
-          transcribeOptions: { language: "en", maxThreads: 4, suppressNst: true, audioCtx: "auto" },
+          transcribeOptions: {
+            language: "en",
+            maxThreads: THREADS,
+            suppressNst: true,
+            audioCtx: "auto",
+          },
           // Provisional text does not need a final's cost. whisper.rn's docs
           // recommend this set; it keeps the drafts from taking the finals' CPU.
           draftTranscribeOptions: {
@@ -352,9 +419,14 @@ export function createExpoSpeechEngine(): SpeechEngine {
       );
 
       finals.clear();
+      sliceEndReasons = new Map();
       maxEndSample = 0;
       heardSpeech = false;
       discard = false;
+      draftCount = 0;
+      firstSpeechAt = 0;
+      liveAt = 0;
+      activationMs = 0;
       lastSpeechAt = Date.now();
       startedAt = Date.now();
       recording = true;
@@ -364,6 +436,8 @@ export function createExpoSpeechEngine(): SpeechEngine {
         // Resolves only after the audio stream's start call, so the control's
         // "Listening" is the microphone actually being open.
         await next.start();
+        liveAt = Date.now();
+        activationMs = liveAt - requestedAt;
       } catch {
         recording = false;
         transcriber = null;

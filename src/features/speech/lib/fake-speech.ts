@@ -1,4 +1,5 @@
 import {
+  DEFAULT_DICTATION_SETTINGS,
   SttError,
   type Speech,
   type SpeechEngine,
@@ -6,6 +7,7 @@ import {
   type VoiceDelivery,
   type VoiceDeliveryReading,
 } from "./contracts";
+import { rawFinalPreview } from "./dictation-run";
 import { SPEECH_MODEL_TOTAL_BYTES } from "./model-manifest";
 
 /** What a rendered suite wants the fake speech object to start as. */
@@ -71,11 +73,13 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
     options.readiness?.status === "not-downloaded" ? options.readiness.resumableBytes : 0;
   let held: HeldDownload | null = null;
   let recording = false;
+  let draftCount = 0;
 
   function emit(event: SpeechEngineEvent): void {
     // The fake mirrors the engine: facts it reports become the text a stop
     // would settle, so a rendered suite drives one recording end to end.
     if (event.type === "provisional") {
+      draftCount += 1;
       slices.set(event.sliceIndex, { text: event.text, final: false });
     }
 
@@ -106,6 +110,7 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
       }
 
       recording = true;
+      draftCount = 0;
       slices.clear();
     },
 
@@ -123,22 +128,41 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
 
       if (settled.length === 0) return;
 
+      const text = settled.map((slice) => slice.text).join(" ");
+
       emit({
         type: "transcript",
         transcript: {
-          text: settled.map((slice) => slice.text).join(" "),
+          text,
           segments: [],
           language: "en",
           audioMs: 0,
           finalizeMs: 0,
         },
       });
+      emit({
+        type: "run",
+        run: {
+          audioMs: 0,
+          activationMs: 0,
+          firstSpeechMs: null,
+          finalizeMs: 0,
+          draftCount,
+          sliceCount: settled.length,
+          sliceEndReasons: settled.map(() => "end_of_stream"),
+          rawFinalCharacters: [...text].length,
+          rawFinalPreview: rawFinalPreview(text),
+          settings: DEFAULT_DICTATION_SETTINGS,
+        },
+      });
+      draftCount = 0;
       slices.clear();
     },
 
     async cancel() {
       engineCalls.push("cancel");
       recording = false;
+      draftCount = 0;
       slices.clear();
     },
 
@@ -146,6 +170,7 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
       engineCalls.push("release");
       deleteSteps.push("release");
       recording = false;
+      draftCount = 0;
       slices.clear();
     },
 

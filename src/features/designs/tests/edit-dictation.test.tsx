@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { AppState, Dimensions, Linking } from "react-native";
 import { getDesign } from "@/features/designs";
 import { listDesignEvents } from "@/features/history";
-import type { Speech } from "@/features/speech";
+import type { DictationRun, Speech } from "@/features/speech";
 import { createFakeSpeech, type FakeSpeech } from "@/features/speech/testing";
 import {
   database,
@@ -86,6 +86,19 @@ async function hear(speech: FakeSpeech, event: Parameters<FakeSpeech["emit"]>[0]
     speech.emit(event);
   });
 }
+
+const RUN: DictationRun = {
+  audioMs: 15_000,
+  activationMs: 400,
+  firstSpeechMs: 600,
+  finalizeMs: 1_800,
+  draftCount: 3,
+  sliceCount: 2,
+  sliceEndReasons: ["silence", "end_of_stream"],
+  rawFinalCharacters: 16,
+  rawFinalPreview: "Bias cut in silk",
+  settings: { drafts: true, maxSliceSeconds: 15, audioSource: 6, minAvgLogprob: null },
+};
 
 /** Moves the stand-in keyboard and lets every screen listener hear it. */
 async function moveKeyboard(visible: boolean) {
@@ -322,6 +335,42 @@ describe("dictating while Edit is busy elsewhere", () => {
     expect(speech.engineCalls).toContain("release");
     expect(getDesign(database, design.id)).toEqual(before);
     expect(listDesignEvents(database, design.id)).toEqual([]);
+  });
+});
+
+describe("the diagnostics strip", () => {
+  test("the collapsed strip is one mono line for the last run", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+    await hear(speech, { type: "run", run: RUN });
+
+    const summary = screen.getByTestId("diagnostics-summary");
+
+    expect(summary).toHaveTextContent("audio 15.0s · final 1.8s · 3 drafts · 2 slices");
+    expect(summary.props.numberOfLines).toBe(1);
+    expect(summary.props.className).toContain("font-mono");
+  });
+
+  test("the expanded strip shows the last run's timings, counts, ends, raw final, and settings", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+    await hear(speech, { type: "run", run: RUN });
+
+    await userEvent.press(screen.getByTestId("diagnostics-toggle"));
+
+    expect(
+      screen.getByText("audio 15.0s · activation 0.4s · first speech 0.6s · final 1.8s"),
+    ).toBeTruthy();
+    expect(screen.getByText("3 drafts · 2 slices")).toBeTruthy();
+    expect(screen.getByText("slice 0 silence · slice 1 end_of_stream")).toBeTruthy();
+    expect(screen.getByText("raw final 16 chars: Bias cut in silk")).toBeTruthy();
+    expect(
+      screen.getByText("settings: drafts on · slice 15s · source 6 · logprob unset"),
+    ).toBeTruthy();
   });
 });
 

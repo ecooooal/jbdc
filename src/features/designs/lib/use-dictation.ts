@@ -31,6 +31,8 @@ function engineFact(event: EngineEvent): DictationEvent {
       return { type: "slice-settled", sliceIndex: event.sliceIndex, text: event.text };
     case "transcript":
       return { type: "transcript", transcript: event.transcript };
+    case "run":
+      return { type: "run", run: event.run };
     case "silence":
       return { type: "silence", now: Date.now() };
     case "limit-reached":

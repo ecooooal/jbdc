@@ -7,6 +7,7 @@
 export { SttError } from "./lib/contracts";
 export type {
   DictationRun,
+  DictationSettings,
   Speech,
   SpeechEngine,
   Transcript,

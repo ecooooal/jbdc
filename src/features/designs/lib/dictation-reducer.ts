@@ -1,4 +1,4 @@
-import type { SttError, Transcript } from "@/features/speech";
+import type { DictationRun, SttError, Transcript } from "@/features/speech";
 
 /**
  * The Edit screen's dictation slice: the band and the floating control. The
@@ -37,6 +37,10 @@ export type DictationState = {
   slices: DictationSlice[];
   /** The one Transcript this visit settled; memory only. */
   transcript: Transcript | null;
+  /** The diagnostics strip's last run this visit; memory only, one at a time. */
+  lastRun: DictationRun | null;
+  /** Whether the diagnostics strip shows its details. */
+  diagnosticsExpanded: boolean;
   /** The caption slot's transient line after a silent press. */
   notice: "nothing-heard" | null;
   /** When the transient notice goes; the tick that reaches it clears it. */
@@ -63,6 +67,8 @@ export type DictationEvent =
   | { type: "slice-settled"; sliceIndex: number; text: string }
   | { type: "stop-pressed" }
   | { type: "transcript"; transcript: Transcript }
+  | { type: "run"; run: DictationRun }
+  | { type: "diagnostics-toggled" }
   | { type: "silence"; now: number }
   | { type: "limit-reached" }
   | { type: "failed"; error: { stage: SttError["stage"]; message: string } }
@@ -98,6 +104,8 @@ export function createInitialDictationState(): DictationState {
     keyboardVisible: false,
     slices: [],
     transcript: null,
+    lastRun: null,
+    diagnosticsExpanded: false,
     notice: null,
     noticeUntil: null,
     error: null,
@@ -288,6 +296,11 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
         noticeUntil: null,
         error: null,
       });
+    case "run":
+      // Every run lands, including a discarded one: the strip shows the last.
+      return only({ ...state, lastRun: event.run });
+    case "diagnostics-toggled":
+      return only({ ...state, diagnosticsExpanded: !state.diagnosticsExpanded });
     case "silence":
       // A silent press stops with nothing to keep; the caption says so for two
       // seconds, then the tick that reaches the deadline clears it.

@@ -1,4 +1,4 @@
-import type { Transcript } from "@/features/speech";
+import type { DictationRun, Transcript } from "@/features/speech";
 import { createReducerTester } from "@/shared/testing/reducer-tester";
 import {
   createInitialDictationState,
@@ -15,6 +15,28 @@ const TRANSCRIPT: Transcript = {
   finalizeMs: 900,
 };
 
+const RUN: DictationRun = {
+  audioMs: 15_000,
+  activationMs: 400,
+  firstSpeechMs: 600,
+  finalizeMs: 1_800,
+  draftCount: 3,
+  sliceCount: 2,
+  sliceEndReasons: ["silence", "end_of_stream"],
+  rawFinalCharacters: 16,
+  rawFinalPreview: "Bias cut in silk",
+  settings: { drafts: true, maxSliceSeconds: 15, audioSource: 6, minAvgLogprob: null },
+};
+
+const LATER_RUN: DictationRun = {
+  ...RUN,
+  audioMs: 30_000,
+  finalizeMs: 2_100,
+  draftCount: 7,
+  sliceCount: 3,
+  sliceEndReasons: ["max_speech", "silence", "end_of_stream"],
+};
+
 const INITIAL: DictationState = {
   phase: "idle",
   readiness: "unknown",
@@ -22,6 +44,8 @@ const INITIAL: DictationState = {
   keyboardVisible: false,
   slices: [],
   transcript: null,
+  lastRun: null,
+  diagnosticsExpanded: false,
   notice: null,
   noticeUntil: null,
   error: null,
@@ -387,5 +411,53 @@ describe("the keyboard's visibility", () => {
 
     expect(tester.getState()).toEqual(INITIAL);
     expect(tester.getEffects()).toEqual([]);
+  });
+});
+
+describe("the diagnostics strip", () => {
+  test("a run lands in memory and the strip keeps only the last one", () => {
+    const tester = dictation();
+
+    tester.send({ type: "run", run: RUN });
+
+    expect(tester.getState()).toEqual({ ...INITIAL, lastRun: RUN });
+    expect(tester.getEffects()).toEqual([]);
+
+    tester.send({ type: "run", run: LATER_RUN });
+
+    expect(tester.getState()).toEqual({ ...INITIAL, lastRun: LATER_RUN });
+    expect(tester.getEffects()).toEqual([]);
+  });
+
+  test("the strip opens and closes its details without losing the run", () => {
+    const tester = dictation();
+
+    tester.send({ type: "run", run: RUN });
+    tester.send({ type: "diagnostics-toggled" });
+
+    expect(tester.getState()).toEqual({
+      ...INITIAL,
+      lastRun: RUN,
+      diagnosticsExpanded: true,
+    });
+    expect(tester.getEffects()).toEqual([]);
+
+    tester.send({ type: "diagnostics-toggled" });
+
+    expect(tester.getState()).toEqual({ ...INITIAL, lastRun: RUN });
+    expect(tester.getEffects()).toEqual([]);
+  });
+
+  test("a new run leaves the strip open when it was open", () => {
+    const tester = dictation();
+
+    tester.send({ type: "diagnostics-toggled" });
+    tester.send({ type: "run", run: RUN });
+
+    expect(tester.getState()).toEqual({
+      ...INITIAL,
+      lastRun: RUN,
+      diagnosticsExpanded: true,
+    });
   });
 });
