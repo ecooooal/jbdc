@@ -31,6 +31,8 @@ export type DictationState = {
   phase: DictationPhase;
   readiness: DictationReadiness;
   permission: DictationPermission;
+  /** Whether the keyboard is up, as the controller reported it. */
+  keyboardVisible: boolean;
   /** The whole text so far, in slice order: finals in ink, the open draft muted. */
   slices: DictationSlice[];
   /** The one Transcript this visit settled; memory only. */
@@ -54,6 +56,7 @@ export type DictationState = {
 export type DictationEvent =
   | { type: "readiness-changed"; ready: boolean }
   | { type: "permission-changed"; granted: boolean }
+  | { type: "keyboard-changed"; visible: boolean }
   | { type: "start-pressed" }
   | { type: "engine-started"; now: number }
   | { type: "provisional"; sliceIndex: number; text: string }
@@ -92,6 +95,7 @@ export function createInitialDictationState(): DictationState {
     phase: "idle",
     readiness: "unknown",
     permission: "unknown",
+    keyboardVisible: false,
     slices: [],
     transcript: null,
     notice: null,
@@ -215,6 +219,10 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
         error: event.granted ? state.error : null,
       });
     }
+    case "keyboard-changed":
+      // The control and the settled band decide what the keys mean; the fact
+      // itself changes nothing else.
+      return only({ ...state, keyboardVisible: event.visible });
     case "start-pressed": {
       // The two unavailable captions are doors, not dead ends.
       if (state.phase === "unavailable") {

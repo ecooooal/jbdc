@@ -19,6 +19,7 @@ const INITIAL: DictationState = {
   phase: "idle",
   readiness: "unknown",
   permission: "unknown",
+  keyboardVisible: false,
   slices: [],
   transcript: null,
   notice: null,
@@ -370,5 +371,21 @@ describe("dictation clearing", () => {
       { type: "start" },
       { type: "release" },
     ]);
+  });
+});
+
+describe("the keyboard's visibility", () => {
+  test("the keyboard reports one fact and the control and band derive from it", () => {
+    const tester = dictation();
+
+    tester.send({ type: "keyboard-changed", visible: true });
+
+    expect(tester.getState()).toEqual({ ...INITIAL, keyboardVisible: true });
+    expect(tester.getEffects()).toEqual([]);
+
+    tester.send({ type: "keyboard-changed", visible: false });
+
+    expect(tester.getState()).toEqual(INITIAL);
+    expect(tester.getEffects()).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from "expo-router";
 import { ChevronLeft, Trash2 } from "lucide-react-native";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { AppState, Keyboard, Pressable, View, type TextInputInstance } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -76,7 +76,6 @@ export function EditDesignScreen({
   const [state, send] = useEditVisit(designId, moveToTrash);
   const speech = useSpeech();
   const [dictation, sendDictation] = useDictation(speech, DICTATION_ENABLED);
-  const [keyboardUp, setKeyboardUp] = useState(() => KeyboardController.isVisible());
   const nameInput = useRef<TextInputInstance | null>(null);
   const descriptionInput = useRef<TextInputInstance | null>(null);
 
@@ -112,20 +111,27 @@ export function EditDesignScreen({
   );
 
   /**
-   * The stable control hides while the keys are up only when it is idle, and
-   * the settled band hides with them and returns on dismiss. The keyboard
-   * controller announces the lead edge of the move; its settled state is read
-   * once at mount so a screen that opens under the keys starts hidden.
+   * The keyboard's visibility is one dictation fact: the stable control hides
+   * while the keys are up only when it is idle, and the settled band hides
+   * with them and returns on dismiss. The keyboard controller announces the
+   * lead edge of the move; its settled state is read once at mount so a screen
+   * that opens under the keys starts hidden.
    */
   useEffect(() => {
-    const show = KeyboardEvents.addListener("keyboardWillShow", () => setKeyboardUp(true));
-    const hide = KeyboardEvents.addListener("keyboardWillHide", () => setKeyboardUp(false));
+    sendDictation({ type: "keyboard-changed", visible: KeyboardController.isVisible() });
+
+    const show = KeyboardEvents.addListener("keyboardWillShow", () =>
+      sendDictation({ type: "keyboard-changed", visible: true }),
+    );
+    const hide = KeyboardEvents.addListener("keyboardWillHide", () =>
+      sendDictation({ type: "keyboard-changed", visible: false }),
+    );
 
     return () => {
       show.remove();
       hide.remove();
     };
-  }, []);
+  }, [sendDictation]);
 
   /** One control: while the microphone is live the same press is its stop. */
   function pressDictation(): void {
@@ -268,13 +274,14 @@ export function EditDesignScreen({
   const listening = dictationIsListening(dictation);
   const sheetOpen =
     state.editing !== null || state.materialUsePanel !== null || state.confirmingTrash;
-  const dictationShown = DICTATION_ENABLED && state.isSeeded && !sheetOpen;
-  const controlShown = dictationShown && !(keyboardUp && dictation.phase === "idle");
+  const dictationShown = DICTATION_ENABLED && state.isSeeded;
+  const controlShown =
+    dictationShown && !sheetOpen && !(dictation.keyboardVisible && dictation.phase === "idle");
   const bandShown =
     dictationShown &&
     (dictation.phase === "listening" ||
       dictation.phase === "finalizing" ||
-      (dictation.phase === "settled" && !keyboardUp));
+      (dictation.phase === "settled" && !dictation.keyboardVisible));
 
   return (
     <View
@@ -580,7 +587,7 @@ export function EditDesignScreen({
         </>
       )}
 
-      {DICTATION_ENABLED && state.isSeeded ? (
+      {dictationShown ? (
         <View
           testID="dictation-anchor"
           pointerEvents="box-none"

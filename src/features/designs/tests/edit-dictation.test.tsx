@@ -252,22 +252,30 @@ describe("dictating while Edit is busy elsewhere", () => {
     await moveKeyboard(false);
 
     expect(screen.getByTestId("dictation-band")).toBeTruthy();
-    expect(screen.getByText("Bias cut")).toBeTruthy();
+    expect(screen.getByText("Bias cut in silk")).toBeTruthy();
   });
 
-  test("an open sheet hides the control until it closes", async () => {
+  test("an open sheet hides the control while the settled band stays", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
     await openDictation(speech, design.id);
+    await startRecording();
+    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut in silk" });
+    await userEvent.press(screen.getByTestId("dictation-control"));
+    await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
+
     expect(screen.getByTestId("dictation-control")).toBeTruthy();
 
     await openRow("Category and collection");
+
     expect(screen.queryByTestId("dictation-control")).toBeNull();
+    expect(screen.getByTestId("dictation-band")).toBeTruthy();
 
     await userEvent.press(screen.getByRole("button", { name: "Close category and collection" }));
 
     expect(screen.getByTestId("dictation-control")).toBeTruthy();
+    expect(screen.getByTestId("dictation-band")).toBeTruthy();
   });
 
   test("backgrounding settles the transcript in memory", async () => {
