@@ -62,6 +62,8 @@ pnpm device shot /tmp/opencode/menu.png --crop "[310,460][1014,807]"  # one regi
 pnpm device state                       # resumed activity, font scale, density
 pnpm device db backup /tmp/opencode/jbdc.db
 pnpm device db restore /tmp/opencode/jbdc.db
+pnpm device file pull files/voice-feature/ggml-tiny.en-q8_0.bin /tmp/opencode/partial.bin
+pnpm device file push /tmp/opencode/partial.bin files/voice-feature/ggml-tiny.en-q8_0.bin
 ```
 
 `shot` captures the frame as it is now. `tap --shot` waits out the press
@@ -81,6 +83,17 @@ and `-shm` beside the path you give, and relaunches; `db restore` force-stops,
 removes the remote files, copies the snapshot back, and relaunches. Keep the
 three files together. Both need a debug build (`run-as`). Take a snapshot
 before a verification pass that writes, and restore it afterwards.
+
+`file pull` and `file push` move one of the app's own files over `run-as`, with
+remote paths relative to the app's data directory (the database's paths use the
+same base). Both force-stop the app first and relaunch it afterwards, so a
+download cannot write while the bytes move. A pushed file lands owned by the
+app at mode 600. To prove the Voice Feature's checksum check, start its
+download, wait for some bytes, then pull the partial model file — the pull
+stops the app and leaves the file resumable. Change one byte, push it back,
+then open the Voice Feature screen and press Download: the resumed download
+finishes, verifies, deletes the damaged file, and reports Download failed with
+Retry. Both commands need a debug build (`run-as`).
 
 A worktree's code needs its own build: run `pnpm android` in that worktree (it installs over the same app id),
 then `pnpm device state` confirms it. For a JS-only change, start Metro in the worktree (`pnpm start`) and reuse

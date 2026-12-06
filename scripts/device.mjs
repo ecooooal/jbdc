@@ -21,11 +21,15 @@
  *   pnpm device state
  *   pnpm device db backup /tmp/opencode/jbdc.db
  *   pnpm device db restore /tmp/opencode/jbdc.db
+ *   pnpm device file pull files/voice-feature/ggml-tiny.en-q8_0.bin /tmp/opencode/partial.bin
+ *   pnpm device file push /tmp/opencode/partial.bin files/voice-feature/ggml-tiny.en-q8_0.bin
  *
- * `db` needs a debug build: it reads and writes the app's files with `run-as`.
+ * `db` and `file` need a debug build: they read and write the app's files with
+ * `run-as`.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { posix } from "node:path";
 
 const [, , command, ...args] = process.argv;
 let attached;
@@ -57,6 +61,7 @@ const CONTENT_BOTTOM = 0.05;
 const TAP_USAGE =
   'Usage: pnpm device tap "<label>" [--wait <ms>] [--shot <path>] [--crop <region>]';
 const SHOT_USAGE = "Usage: pnpm device shot [path] [--crop x,y,w,h | [x1,y1][x2,y2]]";
+const FILE_USAGE = "Usage: pnpm device file pull <remote> <local> | file push <local> <remote>";
 
 /** The development build's application id, as `app.json` declares it. */
 function appPackage() {
@@ -484,6 +489,57 @@ function restoreDb(path = DEFAULT_DATABASE_BACKUP) {
   console.log(`restored ${DATABASE} from ${path}`);
 }
 
+/**
+ * Copy one of the app's files to the host. The app is stopped first so a
+ * running download or writer cannot change the file mid-read, and relaunched
+ * afterwards.
+ */
+function pullFile(remote, local) {
+  if (!remote || !local) throw new Error(FILE_USAGE);
+  if (!hasAppFile(remote)) throw new Error(`No ${remote} on the device.`);
+
+  stopApp();
+  try {
+    const data = appFile(remote);
+
+    if (data === null) throw new Error(`Could not read ${remote}.`);
+    writeFileSync(local, data);
+  } finally {
+    startApp();
+  }
+
+  console.log(`pulled ${remote} to ${local}`);
+}
+
+/**
+ * Copy a host file over one of the app's files. The app is stopped first, the
+ * bytes are staged under `/data/local/tmp` and copied in as the app's own user,
+ * and the app is relaunched afterwards. This is how a partially downloaded
+ * Voice Feature file is corrupted for the checksum-mismatch check.
+ */
+function pushFile(local, remote) {
+  if (!local || !remote) throw new Error(FILE_USAGE);
+  if (!existsSync(local)) throw new Error(`No file at ${local}.`);
+
+  const staged = "/data/local/tmp/jbdc-file";
+  const parent = posix.dirname(remote);
+
+  adb(["push", local, staged], { stdio: "ignore" });
+  stopApp();
+  try {
+    if (parent !== ".") {
+      adb(["shell", "run-as", appPackage(), "mkdir", "-p", parent], { stdio: "ignore" });
+    }
+    adb(["shell", "run-as", appPackage(), "cp", staged, remote]);
+    adb(["shell", "run-as", appPackage(), "chmod", "600", remote]);
+  } finally {
+    adb(["shell", "rm", "-f", staged], { stdio: "ignore" });
+    startApp();
+  }
+
+  console.log(`pushed ${local} to ${remote}`);
+}
+
 /** Read `args` as a label plus `--wait`, `--shot`, and `--crop`. */
 function tapOptions(args) {
   let label;
@@ -574,7 +630,14 @@ switch (command) {
     else throw new Error("Usage: pnpm device db <backup|restore> [path]");
     break;
   }
+  case "file": {
+    const [action, from, to] = args;
+    if (action === "pull") pullFile(from, to);
+    else if (action === "push") pushFile(from, to);
+    else throw new Error(FILE_USAGE);
+    break;
+  }
   default:
-    console.error("Usage: pnpm device <ui|tap|swipe|text|key|font|shot|state|db> [arguments]");
+    console.error("Usage: pnpm device <ui|tap|swipe|text|key|font|shot|state|db|file> [arguments]");
     process.exit(1);
 }
