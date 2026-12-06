@@ -11,22 +11,22 @@ describe("the speech model manifest", () => {
   test("names both files with their published size, hash, and pinned URL", () => {
     expect(SPEECH_MODEL_FILES).toEqual([
       {
-        fileName: "ggml-tiny.en-q8_0.bin",
-        bytes: 43_550_795,
-        sha256: "968fd6b666c286f956ae34e5365d44ced7413c287a0b54b4b287d758babf96c7",
-        url: `https://huggingface.co/ggerganov/whisper.cpp/resolve/${WHISPER_REVISION}/ggml-tiny.en-q8_0.bin`,
+        fileName: "ggml-base.en-q8_0.bin",
+        bytes: 81_781_811,
+        sha256: "a4d4a0768075e13cfd7e19df3ae2dbc4a68d37d36a7dad45e8410c9a34f8c87e",
+        url: `https://huggingface.co/ggerganov/whisper.cpp/resolve/${WHISPER_REVISION}/ggml-base.en-q8_0.bin`,
       },
       {
         fileName: "ggml-silero-v6.2.0.bin",
         bytes: 885_098,
-        sha256: "b65ad872758ea4ac85ec18aa132b384d91804f52799c70edc80f8fdb0420e1a5",
+        sha256: "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987",
         url: `https://huggingface.co/ggml-org/whisper-vad/resolve/${VAD_REVISION}/ggml-silero-v6.2.0.bin`,
       },
     ]);
   });
 
-  test("the total is both files' bytes, shown as 44.5 MB", () => {
-    expect(SPEECH_MODEL_TOTAL_BYTES).toBe(44_435_893);
-    expect(SPEECH_MODEL_TOTAL_LABEL).toBe("44.5 MB");
+  test("the total is both files' bytes, shown as 82.7 MB", () => {
+    expect(SPEECH_MODEL_TOTAL_BYTES).toBe(82_666_909);
+    expect(SPEECH_MODEL_TOTAL_LABEL).toBe("82.7 MB");
   });
 });

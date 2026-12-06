@@ -62,8 +62,8 @@ pnpm device shot /tmp/opencode/menu.png --crop "[310,460][1014,807]"  # one regi
 pnpm device state                       # resumed activity, font scale, density
 pnpm device db backup /tmp/opencode/jbdc.db
 pnpm device db restore /tmp/opencode/jbdc.db
-pnpm device file pull files/voice-feature/ggml-tiny.en-q8_0.bin /tmp/opencode/partial.bin
-pnpm device file push /tmp/opencode/partial.bin files/voice-feature/ggml-tiny.en-q8_0.bin
+pnpm device file pull files/voice-feature/ggml-base.en-q8_0.bin /tmp/opencode/partial.bin
+pnpm device file push /tmp/opencode/partial.bin files/voice-feature/ggml-base.en-q8_0.bin
 ```
 
 `shot` captures the frame as it is now. `tap --shot` waits out the press

@@ -21,8 +21,8 @@
  *   pnpm device state
  *   pnpm device db backup /tmp/opencode/jbdc.db
  *   pnpm device db restore /tmp/opencode/jbdc.db
- *   pnpm device file pull files/voice-feature/ggml-tiny.en-q8_0.bin /tmp/opencode/partial.bin
- *   pnpm device file push /tmp/opencode/partial.bin files/voice-feature/ggml-tiny.en-q8_0.bin
+ *   pnpm device file pull files/voice-feature/ggml-base.en-q8_0.bin /tmp/opencode/partial.bin
+ *   pnpm device file push /tmp/opencode/partial.bin files/voice-feature/ggml-base.en-q8_0.bin
  *
  * `db` and `file` need a debug build: they read and write the app's files with
  * `run-as`.

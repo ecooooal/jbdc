@@ -20,9 +20,9 @@ import {
 import type { VoiceReadinessState } from "../lib/voice-readiness-reducer";
 
 /**
- * The running bytes as the status line's first amount. The published total is
- * 44.435… MB, which tenths round to 44.4; at the total the amount is the
- * published label's number instead, so a finished download reads 44.5.
+ * The running bytes as the status line's first amount, in tenths of a
+ * megabyte. At the total the amount is the published label's own number, so a
+ * finished download reads exactly the label the block shows.
  */
 function megabytesLabel(bytes: number): string {
   if (bytes >= SPEECH_MODEL_TOTAL_BYTES) return SPEECH_MODEL_TOTAL_LABEL.replace(" MB", "");
@@ -115,7 +115,7 @@ function PrimaryAction({
 
 /**
  * The Voice Feature's one screen, reached from the Library's gear in the flag
- * build: one block naming the feature and its 44.5 MB, the readiness status
+ * build: one block naming the feature and its 82.7 MB, the readiness status
  * line, the determinate download bar and its bytes while downloading, and the
  * one action the state allows. Download and Retry perform the delivery;
  * Delete asks on the shared sheet before it removes anything. The readiness

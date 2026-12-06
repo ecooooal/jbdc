@@ -23,7 +23,7 @@ test("shows the Voice Feature block, its size, and the not-downloaded state", as
 
   expect(await screen.findByText("Not downloaded")).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Voice Feature" })).toBeTruthy();
-  expect(screen.getByText("44.5 MB")).toBeTruthy();
+  expect(screen.getByText("82.7 MB")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Download" })).toBeTruthy();
   expect(screen.queryByRole("progressbar")).toBeNull();
 });
@@ -37,7 +37,7 @@ test("downloads with a determinate bar and bytes, then reads Ready offline", asy
 
   await user.press(screen.getByRole("button", { name: "Download" }));
 
-  expect(screen.getByText("Downloading 0.0 of 44.5 MB")).toBeTruthy();
+  expect(screen.getByText("Downloading 0.0 of 82.7 MB")).toBeTruthy();
   expect(screen.getByRole("progressbar")).toHaveAccessibilityValue({ max: 100, now: 0 });
   expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
 
@@ -45,14 +45,14 @@ test("downloads with a determinate bar and bytes, then reads Ready offline", asy
     speech.reportDownloadProgress(12_400_000);
   });
 
-  expect(screen.getByText("Downloading 12.4 of 44.5 MB")).toBeTruthy();
-  expect(screen.getByRole("progressbar")).toHaveAccessibilityValue({ max: 100, now: 28 });
+  expect(screen.getByText("Downloading 12.4 of 82.7 MB")).toBeTruthy();
+  expect(screen.getByRole("progressbar")).toHaveAccessibilityValue({ max: 100, now: 15 });
 
   await act(async () => {
     speech.reportDownloadProgress(SPEECH_MODEL_TOTAL_BYTES);
   });
 
-  expect(screen.getByText("Downloading 44.5 of 44.5 MB")).toBeTruthy();
+  expect(screen.getByText("Downloading 82.7 of 82.7 MB")).toBeTruthy();
   expect(screen.getByRole("progressbar")).toHaveAccessibilityValue({ max: 100, now: 100 });
 
   await act(async () => {
@@ -75,7 +75,7 @@ test("a failed download offers Retry and resumes at the bytes it kept", async ()
   await screen.findByText("Not downloaded");
 
   await user.press(screen.getByRole("button", { name: "Download" }));
-  expect(screen.getByText("Downloading 12.4 of 44.5 MB")).toBeTruthy();
+  expect(screen.getByText("Downloading 12.4 of 82.7 MB")).toBeTruthy();
 
   await act(async () => {
     speech.failDownload("The Voice Feature download stopped. Try again.");
@@ -86,7 +86,7 @@ test("a failed download offers Retry and resumes at the bytes it kept", async ()
 
   await user.press(screen.getByRole("button", { name: "Retry" }));
 
-  expect(screen.getByText("Downloading 12.4 of 44.5 MB")).toBeTruthy();
+  expect(screen.getByText("Downloading 12.4 of 82.7 MB")).toBeTruthy();
 
   await act(async () => {
     speech.finishDownload();
@@ -124,5 +124,5 @@ test("never names the recognizer or a model file", async () => {
   await renderVoiceFeature(createFakeSpeech());
 
   expect(await screen.findByText("Not downloaded")).toBeTruthy();
-  expect(screen.queryByText(/whisper|silero|tiny\.en|q8_0|ggml/i)).toBeNull();
+  expect(screen.queryByText(/whisper|silero|tiny\.en|base\.en|q8_0|ggml/i)).toBeNull();
 });
