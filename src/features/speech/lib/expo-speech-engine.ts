@@ -20,6 +20,7 @@ import {
   type Transcript,
 } from "./contracts";
 import { rawFinalPreview } from "./dictation-run";
+import { createExpoWavFileWriterFs } from "./expo-wav-file-writer-fs";
 import { SPEECH_BENCH_F16_FILE_NAME, SPEECH_MODEL_FILES } from "./model-manifest";
 import { ensureMicrophonePermission, type MicrophoneAnswer } from "./permission";
 import {
@@ -370,7 +371,7 @@ export function createExpoSpeechEngine(): SpeechEngine {
       }
     },
 
-    async start(nextSettings) {
+    async start(nextSettings, audioOutputPath) {
       if (recording || stopping !== null) return;
 
       const requestedAt = Date.now();
@@ -390,9 +391,17 @@ export function createExpoSpeechEngine(): SpeechEngine {
 
       const audioStream = new AudioPcmStreamAdapter();
       const next = new RealtimeTranscriber(
-        { whisperContext, vadContext, audioStream },
+        {
+          whisperContext,
+          vadContext,
+          audioStream,
+          // The WAV writer exists only when a corpus path is set; whisper's
+          // writer then keeps the captured audio beside the transcript.
+          fs: audioOutputPath === undefined ? undefined : createExpoWavFileWriterFs(),
+        },
         {
           vadPreset: "default",
+          audioOutputPath,
           vadOptions: { maxSpeechDurationS: activeSettings.maxSliceSeconds },
           // 'auto' fits the encoder window to each slice. Without it every slice
           // pays the model's full 30 s encode, so a 2 s tail costs as much as a

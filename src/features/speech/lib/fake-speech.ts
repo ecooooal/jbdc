@@ -69,6 +69,8 @@ export type FakeSpeech = Speech & {
   engineCalls: FakeEngineCall[];
   /** Every `start`'s settings, so a suite can read what the strip asked for. */
   startSettings: DictationSettings[];
+  /** Every `start`'s audio output path, so a suite can read whether a WAV was asked for. */
+  startAudioPaths: (string | undefined)[];
 };
 
 export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
@@ -76,6 +78,7 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
   const deleteSteps: ("release" | "delete")[] = [];
   const engineCalls: FakeEngineCall[] = [];
   const startSettings: DictationSettings[] = [];
+  const startAudioPaths: (string | undefined)[] = [];
   let recordingSettings = DEFAULT_DICTATION_SETTINGS;
   /** The drafts and finals this recording has reported, by slice. */
   const slices = new Map<number, { text: string; final: boolean }>();
@@ -115,9 +118,10 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
       if (permission === "denied") throw new SttError("permission", "Microphone off.");
     },
 
-    async start(settings) {
+    async start(settings, audioOutputPath) {
       engineCalls.push("start");
       startSettings.push(settings);
+      startAudioPaths.push(audioOutputPath);
       recordingSettings = settings;
 
       if (permission === "denied") {
@@ -301,5 +305,6 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
     deleteSteps,
     engineCalls,
     startSettings,
+    startAudioPaths,
   };
 }

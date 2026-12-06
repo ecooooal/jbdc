@@ -126,9 +126,11 @@ export type SpeechEngine = {
   requestPermission(): Promise<void>;
   /**
    * Starts one recording with these settings; resolves after the audio stream
-   * starts. The strip's switches decide the next start.
+   * starts. The strip's switches decide the next start. With an
+   * `audioOutputPath`, the run also writes its captured audio to that WAV; no
+   * path leaves WAV recording off.
    */
-  start(settings: DictationSettings): Promise<void>;
+  start(settings: DictationSettings, audioOutputPath?: string): Promise<void>;
   /**
    * Stops, closes the open slice as `end_of_stream`, emits the settled
    * `transcript` event, and resolves. Idempotent.
