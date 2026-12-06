@@ -22,6 +22,7 @@ Rules:
 
 - **Fix items: six maximum.** More means the ticket was too coarse: split the ticket, do not lengthen the brief.
 - **Each Fix row names the shape, not only the file.** "Read `view.stage`" comes back as `view.stage ?? state.kind`. Name the value whose fallback is dead, so the repairer deletes it instead of keeping it as a guard.
+- **A Fix that changes prose quotes the replacement sentence.** "Correct the count" comes back as a sentence that is still false about what it counts. Quote the sentence to write; when the brief cannot supply it, say so there, and the repairer proposes one in its report instead of writing it into the diff.
 - **An appearance Fix names its surface.** A row that changes the ink on a row with a background or selection fill names the fill token and the `DESIGN.md` pairing it will sit on. No pairing exists: Split to a design ticket, never a Fix.
 - One sentence per cell, and no `|` inside a cell.
 - A Fix that would change an acceptance criterion is a Split or a stop, never a silent repair.

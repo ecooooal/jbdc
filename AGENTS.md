@@ -23,7 +23,7 @@ A design pass commits its own diff when `pnpm check` passes, as `fix (impeccable
 
 ## Expo has changed — do not trust your training data
 
-Before adding or changing an Expo module, an EAS config, a config plugin, or a native API: read the `expo` major in `package.json`, run `npx @expo/agent-cli docs:search <query>` (it prints `file:line`), and fetch `https://docs.expo.dev/versions/v<major>.0.0/` only when the search has no match. For anything else, start at https://docs.expo.dev/llms.txt. Never answer from memory.
+For an API's shape, the installed `node_modules/<pkg>/build/*.d.ts` is the authority — read it, not the docs. Search the docs (`npx @expo/agent-cli docs:search <query>`, which prints `file:line`) when the question is behaviour, a deprecation, or how a config plugin acts on native — the places types cannot answer. Read the `expo` major in `package.json` first, and fetch `https://docs.expo.dev/versions/v<major>.0.0/` only when the search has no match. For anything else, start at https://docs.expo.dev/llms.txt. Never answer from memory.
 
 ## Pointers
 

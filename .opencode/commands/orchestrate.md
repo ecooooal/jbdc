@@ -35,13 +35,21 @@ The integration branch is a fact about the checkout, not a name written in this 
 
 ```
 SLICE=$(git -C /home/echo/workspace/jbdc rev-parse --abbrev-ref HEAD)
-if git -C /home/echo/workspace/jbdc merge-base --is-ancestor "$SLICE" origin/main; then
-  echo "slice $SLICE is already merged into main — which branch is live?" >&2
+TIP=$(git -C /home/echo/workspace/jbdc rev-parse "$SLICE")
+MAIN=$(git -C /home/echo/workspace/jbdc rev-parse origin/main)
+if [ "$SLICE" = "main" ] || [ "$SLICE" = "HEAD" ]; then
+  echo "root: on main or detached — which branch is live?" >&2
+  exit 1
+fi
+if [ "$TIP" = "$MAIN" ]; then
+  echo "slice $SLICE is at main's tip — fresh slice"
+elif git -C /home/echo/workspace/jbdc merge-base --is-ancestor "$TIP" "$MAIN"; then
+  echo "slice $SLICE is behind origin/main — already shipped; which branch is live?" >&2
   exit 1
 fi
 ```
 
-A branch that is an ancestor of `origin/main` has shipped: stop, name it, and ask which branch is live. A detached HEAD, or `main` itself, is also a stop. Carry the resolved name as `<slice>` below — §2 derives the Base from it, §3 hands it to the subagent, §5 refuses to merge anywhere else, and §8 reports it. Never substitute a name from memory, a doc, or this file.
+A branch **behind** `origin/main` has shipped: its base is stale, so stop, name it, and ask which branch is live. A branch **equal** to `origin/main`'s tip is a fresh slice: it has no commits of its own, so nothing has shipped from it and the wave's merges land ahead of main — proceed, and say so once in the report. Testing equality before the ancestor check is what keeps a fresh wave from stopping on its first turn. A detached HEAD, or `main` itself, is also a stop. Carry the resolved name as `<slice>` below — §2 derives the Base from it, §3 hands it to the subagent, §5 refuses to merge anywhere else, and §8 reports it. Never substitute a name from memory, a doc, or this file.
 
 ## 1. Frontier check
 
@@ -58,6 +66,13 @@ When the body carries `## Parent`, fetch the parent's `## Implementation Decisio
 `gh issue view <parent> --json body` and read each acceptance criterion against them. A criterion that
 contradicts a merged decision is a frontier stop: name the criterion and the decision, and ask before
 cutting the worktree. Keep the decisions for §4.2's review prompt.
+
+Every app-verifiable criterion needs a named runner before the worktree is cut: a `pnpm device`
+command, a seed file, or a harness in the tree. A criterion with no runner is a frontier stop — name
+the criterion and the missing runner, and ask whether to add a step for it or drop it. A repo
+criterion whose only runner is a test the ticket cannot add is the same stop. A criterion nobody can
+run still ends the ticket `device-pending` after a full implement/review/repair cycle, so it is
+cheapest to find here.
 
 A ticket with no `## Parent` inherits the `## Decisions` of the ticket it is blocked by, when that
 blocker is itself a ticket (`## Steps` present) rather than a spec: read that section and hold it
@@ -141,6 +156,17 @@ slice <slice>, base <sha>.
 
 Nothing else — the agent file carries the procedure. The `model` is a tool parameter, never prompt text.
 Do not paste skills into the prompt.
+
+Confirm the switch took before the ticket spends its run:
+
+```
+sqlite3 ~/.local/share/opencode/opencode.db \
+  "select model->>'$.variant' from session_v2 where title='Implement #<n>' order by time_created desc limit 1;"
+```
+
+It must read `max` when `deepseek` is selected. A null or `high` means the dispatch dropped the
+switch — the tool call accepting the parameter is not evidence. Redispatch against the same base on
+§7's rejected-override path, and do not count an attempt.
 
 ## 4. Review each report
 
