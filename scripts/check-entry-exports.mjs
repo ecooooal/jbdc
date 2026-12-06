@@ -245,10 +245,13 @@ function main() {
     process.exit(1);
   }
 
-  const baselined = violations.length;
-  console.log(
-    `Entry-point exports OK.${baselined > 0 ? ` ${baselined} pre-existing still unused.` : ""}`,
-  );
+  // At the pass path every violation is baselined, so naming them names the debt.
+  if (violations.length > 0) {
+    console.log(`Entry-point exports OK. ${violations.length} pre-existing still unused:`);
+    for (const { message } of violations) console.log(`  ${message}`);
+  } else {
+    console.log("Entry-point exports OK.");
+  }
 }
 
 const invokedDirectly =
