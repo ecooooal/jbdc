@@ -56,3 +56,4 @@ Repo docs win on architecture, tests, imports, and naming; `DESIGN.md` wins on v
 - Decisions are tested on the reducer; rendered tests cover wiring only. Never cover one rule in both layers.
 - Resolve every colour, type, spacing, and radius through `DESIGN.md` / `src/global.css`; no hardcoded values.
 - If the design needs a new rule, stop and file a ticket; do not smuggle it into the diff.
+- When the impeccable skill is active, route all source-code edits through the `impeccable-worker` subagent; the main thread owns design direction, review, and fix briefs.
