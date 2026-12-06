@@ -10,7 +10,7 @@ import {
   setupEditDesignFixtures,
 } from "./edit-design-screen-fixtures";
 
-jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
+jest.mock("expo-router", () => jest.requireActual("./edit-router-mock"));
 
 setupEditDesignFixtures();
 

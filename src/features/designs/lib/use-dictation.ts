@@ -1,0 +1,146 @@
+import { router } from "expo-router";
+import { useEffect, useRef } from "react";
+import { Linking } from "react-native";
+import type { Speech, SpeechEngine } from "@/features/speech";
+import { useReducerRunner } from "@/shared/hooks/use-reducer-runner";
+import {
+  createInitialDictationState,
+  dictationReducer,
+  type DictationEffect,
+  type DictationEvent,
+  type DictationState,
+} from "./dictation-reducer";
+
+/**
+ * How often the reducer hears the time. The band's clock and the "Nothing
+ * heard" caption are the only readers; the silence and limit rules are engine
+ * facts and never run from here.
+ */
+const TICK_MS = 250;
+
+const START_FAILED = "Speech recognition could not start.";
+
+type EngineEvent = Parameters<Parameters<SpeechEngine["subscribe"]>[0]>[0];
+
+/** The engine's event channel as the reducer's facts; the clock rides the event. */
+function engineFact(event: EngineEvent): DictationEvent {
+  switch (event.type) {
+    case "provisional":
+      return { type: "provisional", sliceIndex: event.sliceIndex, text: event.text };
+    case "slice-settled":
+      return { type: "slice-settled", sliceIndex: event.sliceIndex, text: event.text };
+    case "transcript":
+      return { type: "transcript", transcript: event.transcript };
+    case "silence":
+      return { type: "silence", now: Date.now() };
+    case "limit-reached":
+      return { type: "limit-reached" };
+    case "error":
+      return {
+        type: "failed",
+        error: { stage: event.error.stage, message: event.error.message },
+      };
+  }
+}
+
+/**
+ * Runs Edit's dictation reducer and the speech work it asks for. It is the one
+ * bridge between the pure band and the injected engine: the subscription turns
+ * engine facts into reducer facts, and each declared effect makes one engine
+ * call. A cancellation bumps a generation so a start that resolves after the ✕
+ * never claims the microphone is listening.
+ *
+ * `enabled` is the build-time flag: without it the screen still owns the
+ * reducer (hooks cannot be conditional) but never subscribes to the engine.
+ */
+export function useDictation(
+  speech: Speech,
+  enabled: boolean,
+): readonly [DictationState, (event: DictationEvent) => void] {
+  const generation = useRef(0);
+
+  const perform = (effect: DictationEffect, dispatch: (event: DictationEvent) => void) => {
+    switch (effect.type) {
+      case "request-permission":
+        speech.engine.requestPermission().then(
+          () => dispatch({ type: "permission-changed", granted: true }),
+          () => dispatch({ type: "permission-changed", granted: false }),
+        );
+        return;
+
+      case "prepare":
+        speech.engine.prepare().catch(() => {});
+        return;
+
+      case "start": {
+        const run = generation.current + 1;
+
+        generation.current = run;
+        speech.engine.start().then(
+          () => {
+            if (generation.current !== run) return;
+
+            dispatch({ type: "engine-started", now: Date.now() });
+          },
+          () => {
+            if (generation.current !== run) return;
+
+            dispatch({ type: "failed", error: { stage: "engine", message: START_FAILED } });
+          },
+        );
+        return;
+      }
+
+      case "stop":
+        speech.engine.stop().catch(() => {});
+        return;
+
+      case "cancel":
+        generation.current += 1;
+        speech.engine.cancel().catch(() => {});
+        return;
+
+      case "release":
+        generation.current += 1;
+        speech.engine.release().catch(() => {});
+        return;
+
+      case "open-voice-feature":
+        router.push("/voice-feature");
+        return;
+
+      case "open-settings":
+        Linking.openSettings().catch(() => {});
+        return;
+    }
+  };
+
+  const [state, dispatch] = useReducerRunner(
+    dictationReducer,
+    createInitialDictationState,
+    perform,
+  );
+
+  // One subscription for the visit: every engine fact reaches the reducer, and
+  // unmounting it with the screen leaves no listener behind.
+  useEffect(() => {
+    if (!enabled) return;
+
+    return speech.engine.subscribe((event) => dispatch(engineFact(event)));
+  }, [dispatch, enabled, speech]);
+
+  // The reducer has no clock. While the band shows a running time, or a
+  // "Nothing heard" caption waits out its two seconds, the bridge sends ticks.
+  const ticking =
+    state.phase === "listening" || state.phase === "finalizing" || state.notice !== null;
+
+  useEffect(() => {
+    if (!enabled || !ticking) return;
+
+    const handle = setInterval(() => dispatch({ type: "tick", now: Date.now() }), TICK_MS);
+
+    return () => clearInterval(handle);
+  }, [dispatch, enabled, ticking]);
+
+  return [state, dispatch] as const;
+}

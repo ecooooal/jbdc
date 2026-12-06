@@ -5,4 +5,10 @@
  * or React; the adapters sit behind these contracts and CI uses the fake.
  */
 export { SttError } from "./lib/contracts";
-export type { DictationRun, SpeechEngine, Transcript, VoiceDelivery } from "./lib/contracts";
+export type {
+  DictationRun,
+  Speech,
+  SpeechEngine,
+  Transcript,
+  VoiceDelivery,
+} from "./lib/contracts";

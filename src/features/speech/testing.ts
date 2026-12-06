@@ -4,3 +4,4 @@
  * the network.
  */
 export { createFakeSpeech } from "./lib/fake-speech";
+export type { FakeSpeech } from "./lib/fake-speech";

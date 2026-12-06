@@ -1,13 +1,18 @@
 import { router } from "expo-router";
 import { ChevronLeft, Trash2 } from "lucide-react-native";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppState, Keyboard, Pressable, View, type TextInputInstance } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import {
+  KeyboardAwareScrollView,
+  KeyboardController,
+  KeyboardEvents,
+} from "react-native-keyboard-controller";
 import type { DesignEditableField } from "@/features/designs";
 import { DESIGN_NAME_POLICY } from "../lib/records";
 import { useTaxonomy } from "@/features/taxonomy/react";
+import { useSpeech } from "@/features/speech/react";
 import { FieldError } from "@/shared/components/field-error";
 import { Sheet, SheetBody, SheetFooter } from "@/shared/components/sheet";
 import { SheetHeader } from "@/shared/components/sheet-header";
@@ -16,15 +21,20 @@ import { Icon } from "@/shared/components/ui/icon";
 import { Input } from "@/shared/components/ui/input";
 import { Tabs, TabsContent } from "@/shared/components/ui/tabs";
 import { Text } from "@/shared/components/ui/text";
+import { DICTATION_ENABLED } from "@/shared/lib/dictation-flag";
 import { QUIET_ARRIVAL } from "@/shared/lib/motion";
 import { cn } from "@/shared/lib/utils";
 import type { DesignTextEditableField } from "../lib/fields";
 import type { EditDesignRow } from "../lib/edit-design-reducer";
+import { dictationControlFact, dictationIsListening } from "../lib/dictation-reducer";
 import { DESIGN_SECTIONS, isDesignSectionTab, type DesignSectionTab } from "../lib/sections";
 import { taxonomySelection } from "../lib/taxonomy-selection";
 import { useDesignDetail } from "../lib/use-design-detail";
+import { useDictation } from "../lib/use-dictation";
 import { useEditVisit, type MoveToTrash } from "../lib/use-edit-visit";
 import { DesignStatusBadge } from "./design-status-badge";
+import { DictationBand } from "./dictation-band";
+import { DictationControl } from "./dictation-control";
 import { FieldRows } from "./field-rows";
 import { MaterialUseSheets } from "./material-use-sheets";
 import { MaterialUsesSection } from "./material-uses-section";
@@ -64,8 +74,49 @@ export function EditDesignScreen({
   const { design, error: readError, status: readStatus } = useDesignDetail(designId);
   const { categories, collections, error: taxonomyError, status: taxonomyStatus } = useTaxonomy();
   const [state, send] = useEditVisit(designId, moveToTrash);
+  const speech = useSpeech();
+  const [dictation, sendDictation] = useDictation(speech, DICTATION_ENABLED);
   const nameInput = useRef<TextInputInstance | null>(null);
   const descriptionInput = useRef<TextInputInstance | null>(null);
+
+  /**
+   * The Voice Feature's disk is read once when Edit opens, so its control knows
+   * whether the microphone can be offered before the first tap.
+   */
+  useEffect(() => {
+    if (!DICTATION_ENABLED) return;
+
+    let active = true;
+
+    speech.delivery.read().then(
+      (reading) => {
+        if (!active) return;
+
+        sendDictation({ type: "readiness-changed", ready: reading.status === "ready" });
+      },
+      () => {
+        if (!active) return;
+
+        sendDictation({ type: "readiness-changed", ready: false });
+      },
+    );
+
+    return () => {
+      active = false;
+    };
+  }, [sendDictation, speech]);
+
+  /** One control: while the microphone is live the same press is its stop. */
+  function pressDictation(): void {
+    const fact = dictationControlFact(dictation);
+
+    if (fact.type === "start-pressed") Keyboard.dismiss();
+    sendDictation(fact);
+  }
+
+  function clearDictation(): void {
+    sendDictation({ type: "cleared" });
+  }
 
   useEffect(() => {
     if (!design) return;
@@ -189,6 +240,10 @@ export function EditDesignScreen({
 
   const editingName = state.editing === "name";
   const editingDescription = state.editing === "description";
+  const bandShown =
+    dictation.phase === "listening" ||
+    dictation.phase === "finalizing" ||
+    dictation.phase === "settled";
 
   return (
     <View
@@ -482,6 +537,18 @@ export function EditDesignScreen({
           </Sheet>
         </>
       )}
+
+      {DICTATION_ENABLED && state.isSeeded ? (
+        <View
+          testID="dictation-anchor"
+          pointerEvents="box-none"
+          className="absolute end-6 start-6 z-30 items-end gap-3"
+          style={{ bottom: insets.bottom + 24 }}
+        >
+          {bandShown ? <DictationBand state={dictation} onClear={clearDictation} /> : null}
+          <DictationControl state={dictation} onPress={pressDictation} />
+        </View>
+      ) : null}
     </View>
   );
 }

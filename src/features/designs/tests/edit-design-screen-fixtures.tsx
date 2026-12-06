@@ -13,6 +13,9 @@ import { createSyncSubscribe, createTempDatabase } from "@/features/database/tes
 import { writeDesign } from "@/features/designs";
 import { createStoredDesign } from "@/features/designs/testing";
 import { EditDesignScreen } from "@/features/designs/react";
+import type { Speech } from "@/features/speech";
+import { SpeechProvider } from "@/features/speech/react";
+import { createFakeSpeech } from "@/features/speech/testing";
 import { trashDesign } from "@/features/trash";
 
 /** The sync subscribe the provider uses; a test notifies it after a write. */
@@ -40,16 +43,21 @@ const INITIAL_METRICS = {
 };
 
 /** The Edit surface in the providers it reads through, with the route's trash write. */
-export async function renderEdit(designId: string) {
+export async function renderEdit(
+  designId: string,
+  { speech = createFakeSpeech() }: { speech?: Speech } = {},
+) {
   return render(
     <SafeAreaProvider initialMetrics={INITIAL_METRICS}>
-      <DatabaseProvider database={database} subscribe={live.subscribe}>
-        <EditDesignScreen
-          designId={designId}
-          moveToTrash={(id, now) => trashDesign(database, id, now)}
-        />
-        <PortalHost />
-      </DatabaseProvider>
+      <SpeechProvider speech={speech}>
+        <DatabaseProvider database={database} subscribe={live.subscribe}>
+          <EditDesignScreen
+            designId={designId}
+            moveToTrash={(id, now) => trashDesign(database, id, now)}
+          />
+          <PortalHost />
+        </DatabaseProvider>
+      </SpeechProvider>
     </SafeAreaProvider>,
   );
 }

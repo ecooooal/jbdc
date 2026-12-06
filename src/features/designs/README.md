@@ -6,29 +6,32 @@ uses recorded on it, and the screens that show and edit it. Public entries are
 
 ## Where a rule lives
 
-| Question | File |
-| --- | --- |
-| Which fields are editable, in what order, and their labels | `lib/fields.ts` |
-| The two tab sections Edit and Detail show | `lib/sections.ts` |
-| The Specification and Creative direction field lists | `lib/specification-fields.ts`, `lib/creative-direction-fields.ts` |
-| Reading and writing a Design | `lib/records.ts` |
-| One Design's Material uses, ordered, with Material names resolved | `lib/material-uses.ts` |
-| What a Design is findable by: the stored search text, the names it resolves, and the Library's match condition | `lib/search-text.ts` |
-| A Status move, the one Event a rejection records, and a later decision | `lib/status-writes.ts` |
-| What an edit changed, which drafts a flush owes, and whether a visit records an Event | `lib/design-change.ts` |
-| Role labels, name limits, whitespace-to-null, the one Status label rule | `lib/material-use-role.ts`, `lib/limits.ts`, `lib/optional-text.ts`, `lib/status.ts` |
+| Question                                                                                                       | File                                                                                 |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Which fields are editable, in what order, and their labels                                                     | `lib/fields.ts`                                                                      |
+| The two tab sections Edit and Detail show                                                                      | `lib/sections.ts`                                                                    |
+| The Specification and Creative direction field lists                                                           | `lib/specification-fields.ts`, `lib/creative-direction-fields.ts`                    |
+| Reading and writing a Design                                                                                   | `lib/records.ts`                                                                     |
+| One Design's Material uses, ordered, with Material names resolved                                              | `lib/material-uses.ts`                                                               |
+| What a Design is findable by: the stored search text, the names it resolves, and the Library's match condition | `lib/search-text.ts`                                                                 |
+| A Status move, the one Event a rejection records, and a later decision                                         | `lib/status-writes.ts`                                                               |
+| What an edit changed, which drafts a flush owes, and whether a visit records an Event                          | `lib/design-change.ts`                                                               |
+| Role labels, name limits, whitespace-to-null, the one Status label rule                                        | `lib/material-use-role.ts`, `lib/limits.ts`, `lib/optional-text.ts`, `lib/status.ts` |
 
 ## One reducer per surface
 
-| Surface | Reducer |
-| --- | --- |
-| Edit — the visit: drafts, open row, tabs, Material use panel, close | `lib/edit-design-reducer.ts` |
-| The add-Material-use editor | `lib/add-material-use-reducer.ts` |
-| New Design | `lib/new-design-form-reducer.ts` |
-| Detail — the status sheet: its open state, the checked row, the rejection draft | `lib/design-detail-reducer.ts` |
+| Surface                                                                         | Reducer                           |
+| ------------------------------------------------------------------------------- | --------------------------------- |
+| Edit — the visit: drafts, open row, tabs, Material use panel, close             | `lib/edit-design-reducer.ts`      |
+| Edit — Dictation: the band, the control, and the engine facts                   | `lib/dictation-reducer.ts`        |
+| The add-Material-use editor                                                     | `lib/add-material-use-reducer.ts` |
+| New Design                                                                      | `lib/new-design-form-reducer.ts`  |
+| Detail — the status sheet: its open state, the checked row, the rejection draft | `lib/design-detail-reducer.ts`    |
 
-`use-edit-visit.ts` runs the Edit reducer's effects; `use-design-detail-surface.ts`
-runs Detail's status sheet; `use-design-detail.ts` is Detail's live read.
+`use-edit-visit.ts` runs the Edit reducer's effects; `use-dictation.ts` runs
+the dictation reducer's effects against the injected speech object and
+subscribes to its engine; `use-design-detail-surface.ts` runs Detail's status
+sheet; `use-design-detail.ts` is Detail's live read.
 
 ## The Material use path
 
@@ -55,6 +58,7 @@ at all, so it imports no part of History.
 ## Screens and pieces
 
 - `components/edit-design-screen.tsx`, `components/design-detail-screen.tsx` — the two screens.
+- `components/dictation-control.tsx`, `components/dictation-band.tsx` — Edit's flag-build microphone, its paper band, and the live and settled text.
 - `components/section-tabs.tsx` — Detail's section index: two full-width label halves on the shared Tabs root, the open one inked over a wood rule on the shared hairline; Edit keeps its filled bar.
 - `components/new-design-form.tsx` — create: name, then the one Category and Collection sheet.
 - `components/field-rows.tsx` — one section's read-first rows; `form-field.tsx` is a single labelled input.

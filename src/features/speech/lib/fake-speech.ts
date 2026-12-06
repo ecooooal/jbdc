@@ -32,6 +32,10 @@ type HeldDownload = {
 /** The message a failure uses when the suite names none. */
 const DOWNLOAD_STOPPED = "The Voice Feature download stopped. Try again.";
 
+/** One engine call the surface made, in order; a suite can assert its wiring. */
+export type FakeEngineCall =
+  "prepare" | "request-permission" | "start" | "stop" | "cancel" | "release";
+
 /**
  * The fake the testing entry exports: one speech object whose engine reports
  * facts on demand and whose delivery is an in-memory disk. CI injects it
@@ -49,11 +53,16 @@ export type FakeSpeech = Speech & {
   failDownload(message?: string): void;
   /** The delete flow's calls, in order, so a suite can assert release ran first. */
   deleteSteps: ("release" | "delete")[];
+  /** Every engine call the surface asked for, in order. */
+  engineCalls: FakeEngineCall[];
 };
 
 export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
   const listeners = new Set<(event: SpeechEngineEvent) => void>();
   const deleteSteps: ("release" | "delete")[] = [];
+  const engineCalls: FakeEngineCall[] = [];
+  /** The drafts and finals this recording has reported, by slice. */
+  const slices = new Map<number, { text: string; final: boolean }>();
 
   const permission = options.permission ?? "granted";
   let verified = options.readiness?.status === "ready";
@@ -61,30 +70,83 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
   let resumableBytes =
     options.readiness?.status === "not-downloaded" ? options.readiness.resumableBytes : 0;
   let held: HeldDownload | null = null;
+  let recording = false;
 
   function emit(event: SpeechEngineEvent): void {
+    // The fake mirrors the engine: facts it reports become the text a stop
+    // would settle, so a rendered suite drives one recording end to end.
+    if (event.type === "provisional") {
+      slices.set(event.sliceIndex, { text: event.text, final: false });
+    }
+
+    if (event.type === "slice-settled") {
+      slices.set(event.sliceIndex, { text: event.text, final: true });
+    }
+
     for (const listener of [...listeners]) listener(event);
   }
 
   const engine: SpeechEngine = {
-    async prepare() {},
+    async prepare() {
+      engineCalls.push("prepare");
+    },
 
     async requestPermission() {
+      engineCalls.push("request-permission");
+
       if (permission === "denied") throw new SttError("permission", "Microphone off.");
     },
 
     async start() {
+      engineCalls.push("start");
+
       if (permission === "denied") {
         emit({ type: "error", error: new SttError("permission", "Microphone off.") });
+        return;
       }
+
+      recording = true;
+      slices.clear();
     },
 
-    async stop() {},
+    async stop() {
+      engineCalls.push("stop");
 
-    async cancel() {},
+      if (!recording) return;
+
+      recording = false;
+
+      const settled = [...slices.entries()]
+        .sort(([left], [right]) => left - right)
+        .map(([sliceIndex, slice]) => ({ sliceIndex, text: slice.text.trim() }))
+        .filter((slice) => slice.text.length > 0);
+
+      if (settled.length === 0) return;
+
+      emit({
+        type: "transcript",
+        transcript: {
+          text: settled.map((slice) => slice.text).join(" "),
+          segments: [],
+          language: "en",
+          audioMs: 0,
+          finalizeMs: 0,
+        },
+      });
+      slices.clear();
+    },
+
+    async cancel() {
+      engineCalls.push("cancel");
+      recording = false;
+      slices.clear();
+    },
 
     async release() {
+      engineCalls.push("release");
       deleteSteps.push("release");
+      recording = false;
+      slices.clear();
     },
 
     subscribe(listener) {
@@ -168,5 +230,6 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
     finishDownload,
     failDownload,
     deleteSteps,
+    engineCalls,
   };
 }
