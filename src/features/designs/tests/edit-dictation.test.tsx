@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { AppState, Dimensions, Linking } from "react-native";
 import { getDesign } from "@/features/designs";
 import { listDesignEvents } from "@/features/history";
-import type { BenchmarkRow, DictationRun, Speech } from "@/features/speech";
+import type { DictationRun, Speech } from "@/features/speech";
 import { createFakeSpeech, type FakeSpeech } from "@/features/speech/testing";
 import {
   database,
@@ -90,11 +90,6 @@ async function hear(speech: FakeSpeech, event: Parameters<FakeSpeech["emit"]>[0]
     speech.emit(event);
   });
 }
-
-const BENCH_ROWS: readonly BenchmarkRow[] = [
-  { model: "q8_0", encodeMs: 1_200, decodeMs: 2_400, batchMs: 300, promptMs: 100 },
-  { model: "f16", encodeMs: 1_100, decodeMs: 2_200, batchMs: 300, promptMs: 100 },
-];
 
 const RUN: DictationRun = {
   audioMs: 15_000,
@@ -417,28 +412,6 @@ describe("the diagnostics strip", () => {
     });
   });
 
-  test("Pick f16 benches the sideloaded model beside q8_0", async () => {
-    const design = newDesign();
-    const speech = createFakeSpeech({
-      readiness: { status: "ready" },
-      benchmarkRows: BENCH_ROWS,
-    });
-
-    await openDictation(speech, design.id);
-    await userEvent.press(screen.getByTestId("diagnostics-toggle"));
-    await userEvent.press(screen.getByRole("button", { name: "Pick f16" }));
-
-    await waitFor(() =>
-      expect(
-        screen.getByText("q8_0 encode 1.2s · decode 2.4s · batch 0.3s · prompt 0.1s"),
-      ).toBeTruthy(),
-    );
-    expect(
-      screen.getByText("f16 encode 1.1s · decode 2.2s · batch 0.3s · prompt 0.1s"),
-    ).toBeTruthy();
-    expect(speech.engineCalls).toContain("benchmark-f16");
-  });
-
   test("the expanded strip shows the last run's timings, counts, ends, raw final, and settings", async () => {
     const design = newDesign();
     const speech = readySpeech();
@@ -457,6 +430,7 @@ describe("the diagnostics strip", () => {
     expect(
       screen.getByText("settings: drafts on · slice 15s · source 6 · logprob unset"),
     ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Pick f16" })).toBeNull();
   });
 });
 

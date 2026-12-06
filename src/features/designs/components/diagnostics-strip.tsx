@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronUp } from "lucide-react-native";
 import { Pressable, View } from "react-native";
-import type { BenchmarkRow, DictationRun, DictationSettings } from "@/features/speech";
+import type { DictationRun, DictationSettings } from "@/features/speech";
 import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";
 import { Input } from "@/shared/components/ui/input";
@@ -47,13 +47,6 @@ function rawFinalLine(run: DictationRun): string {
   return `raw final ${run.rawFinalCharacters} chars: ${
     run.rawFinalPreview === "" ? "(empty)" : run.rawFinalPreview
   }`;
-}
-
-/** One benchmark row: the model and its four whisper timings. */
-function benchmarkLine(row: BenchmarkRow): string {
-  return `${row.model} encode ${seconds(row.encodeMs)} · decode ${seconds(
-    row.decodeMs,
-  )} · batch ${seconds(row.batchMs)} · prompt ${seconds(row.promptMs)}`;
 }
 
 /** The settings the run used, not the ones the strip is currently set to. */
@@ -217,37 +210,6 @@ export function DiagnosticsStrip({
             {state.corpusError !== null ? (
               <Text testID="diagnostics-corpus-error" variant="monoSm">
                 {state.corpusError}
-              </Text>
-            ) : null}
-          </View>
-
-          <View className="border-border mt-1 gap-2 border-t pt-2">
-            <Button
-              size="sm"
-              variant="outline"
-              accessibilityLabel="Pick f16"
-              disabled={state.benchmark.status === "running"}
-              onPress={() => send({ type: "benchmark-pressed" })}
-              className="self-start"
-            >
-              <Text variant="monoSm">
-                {state.benchmark.status === "running" ? "Benching…" : "Pick f16"}
-              </Text>
-            </Button>
-
-            {state.benchmark.status === "done" ? (
-              <View testID="diagnostics-benchmark" className="gap-1">
-                {state.benchmark.rows.map((row) => (
-                  <Text key={row.model} variant="monoSm">
-                    {benchmarkLine(row)}
-                  </Text>
-                ))}
-              </View>
-            ) : null}
-
-            {state.benchmark.status === "failed" ? (
-              <Text variant="monoSm" className="text-muted-foreground">
-                {state.benchmark.message}
               </Text>
             ) : null}
           </View>

@@ -30,7 +30,6 @@ export const INITIAL: DictationState = {
   lastRun: null,
   diagnosticsExpanded: false,
   settings: DEFAULT_DICTATION_SETTINGS,
-  benchmark: { status: "idle" },
   notice: null,
   noticeUntil: null,
   error: null,
