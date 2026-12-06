@@ -12,6 +12,11 @@ describe("the A7 corpus", () => {
     path: "file:///storage/corpus/corpus-001.wav",
     fileName: "corpus-001.wav",
   };
+  const SECOND_RECORDING: CorpusRecording = {
+    folder: FOLDER,
+    path: "file:///storage/corpus/corpus-002.wav",
+    fileName: "corpus-002.wav",
+  };
 
   /** A ready surface whose folder has been picked and whose run has a WAV. */
   function corpusListening() {
@@ -19,7 +24,7 @@ describe("the A7 corpus", () => {
 
     tester.send({ type: "corpus-folder-picked", folder: FOLDER });
     tester.send({ type: "start-pressed" });
-    tester.send({ type: "corpus-recording-created", recording: RECORDING });
+    tester.send({ type: "corpus-recording-created", recording: RECORDING, runId: 1 });
     tester.send({ type: "engine-started", now: 1_000 });
 
     return tester;
@@ -53,16 +58,16 @@ describe("the A7 corpus", () => {
       { type: "request-permission" },
       { type: "prepare" },
       { type: "pick-corpus-folder" },
-      { type: "create-corpus-recording", folder: FOLDER },
+      { type: "create-corpus-recording", folder: FOLDER, runId: 1 },
     ]);
 
-    tester.send({ type: "corpus-recording-created", recording: RECORDING });
+    tester.send({ type: "corpus-recording-created", recording: RECORDING, runId: 1 });
 
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
       { type: "pick-corpus-folder" },
-      { type: "create-corpus-recording", folder: FOLDER },
+      { type: "create-corpus-recording", folder: FOLDER, runId: 1 },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: RECORDING.path },
     ]);
   });
@@ -82,9 +87,9 @@ describe("the A7 corpus", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "create-corpus-recording", folder: FOLDER },
+      { type: "create-corpus-recording", folder: FOLDER, runId: 1 },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: RECORDING.path },
-      { type: "corpus-record", recording: RECORDING, text: "Bias cut in raw silk" },
+      { type: "corpus-record", recording: RECORDING, text: "Bias cut in raw silk", runId: 1 },
     ]);
   });
 
@@ -108,7 +113,11 @@ describe("the A7 corpus", () => {
 
     tester.send({ type: "corpus-folder-picked", folder: FOLDER });
     tester.send({ type: "start-pressed" });
-    tester.send({ type: "corpus-failed", message: "The corpus folder could not be written." });
+    tester.send({
+      type: "corpus-failed",
+      message: "The corpus folder could not be written.",
+      runId: 1,
+    });
 
     expect(tester.getState()).toMatchObject({
       phase: "activating",
@@ -117,7 +126,7 @@ describe("the A7 corpus", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "create-corpus-recording", folder: FOLDER },
+      { type: "create-corpus-recording", folder: FOLDER, runId: 1 },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
     ]);
   });
@@ -126,7 +135,11 @@ describe("the A7 corpus", () => {
     const tester = corpusListening();
 
     tester.send({ type: "transcript", transcript: TRANSCRIPT });
-    tester.send({ type: "corpus-failed", message: "The corpus folder could not be written." });
+    tester.send({
+      type: "corpus-failed",
+      message: "The corpus folder could not be written.",
+      runId: 1,
+    });
 
     expect(tester.getState()).toMatchObject({
       phase: "settled",
@@ -153,10 +166,54 @@ describe("the A7 corpus", () => {
     tester.send({ type: "corpus-folder-picked", folder: FOLDER });
     tester.send({ type: "start-pressed" });
     tester.send({ type: "cleared" });
-    tester.send({ type: "corpus-recording-created", recording: RECORDING });
+    tester.send({ type: "corpus-recording-created", recording: RECORDING, runId: 1 });
 
     expect(tester.getState().corpusRecording).toBeNull();
     expect(tester.getEffects()).toContainEqual({ type: "corpus-discard", recording: RECORDING });
+  });
+
+  test("a WAV allocated for the run the ✕ ended is discarded and the new run starts once", () => {
+    const tester = readyToSpeak();
+
+    tester.send({ type: "corpus-folder-picked", folder: FOLDER });
+    tester.send({ type: "start-pressed" });
+    tester.send({ type: "cleared" });
+    tester.send({ type: "start-pressed" });
+    tester.send({ type: "corpus-recording-created", recording: RECORDING, runId: 1 });
+
+    expect(tester.getState().corpusRecording).toBeNull();
+    expect(tester.getEffects()).toContainEqual({ type: "corpus-discard", recording: RECORDING });
+
+    tester.send({
+      type: "corpus-recording-created",
+      recording: SECOND_RECORDING,
+      runId: 2,
+    });
+
+    expect(tester.getState().corpusRecording).toEqual(SECOND_RECORDING);
+    expect(tester.getEffects().filter((effect) => effect.type === "start")).toEqual([
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: SECOND_RECORDING.path },
+    ]);
+  });
+
+  test("a corpus failure for the run the ✕ ended does not start the new run", () => {
+    const tester = readyToSpeak();
+
+    tester.send({ type: "corpus-folder-picked", folder: FOLDER });
+    tester.send({ type: "start-pressed" });
+    tester.send({ type: "cleared" });
+    tester.send({ type: "start-pressed" });
+    tester.send({
+      type: "corpus-failed",
+      message: "The corpus folder could not be written.",
+      runId: 1,
+    });
+
+    expect(tester.getState()).toMatchObject({
+      phase: "activating",
+      corpusError: "The corpus folder could not be written.",
+    });
+    expect(tester.getEffects().filter((effect) => effect.type === "start")).toEqual([]);
   });
 
   test("a WAV allocated after Edit closes is deleted rather than adopted", () => {
@@ -165,7 +222,7 @@ describe("the A7 corpus", () => {
     tester.send({ type: "corpus-folder-picked", folder: FOLDER });
     tester.send({ type: "start-pressed" });
     tester.send({ type: "visit-closed" });
-    tester.send({ type: "corpus-recording-created", recording: RECORDING });
+    tester.send({ type: "corpus-recording-created", recording: RECORDING, runId: 1 });
 
     expect(tester.getState().corpusRecording).toBeNull();
     expect(tester.getState().corpusFolder).toBeNull();
@@ -189,7 +246,7 @@ describe("the A7 corpus", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "create-corpus-recording", folder: FOLDER },
+      { type: "create-corpus-recording", folder: FOLDER, runId: 1 },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: RECORDING.path },
       { type: "cancel" },
       { type: "corpus-discard", recording: RECORDING },
@@ -204,7 +261,7 @@ describe("the A7 corpus", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "create-corpus-recording", folder: FOLDER },
+      { type: "create-corpus-recording", folder: FOLDER, runId: 1 },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: RECORDING.path },
       { type: "cancel" },
       { type: "release" },
@@ -238,7 +295,11 @@ describe("the A7 corpus", () => {
   test("a corpus failure is shown in the strip until the next pick", () => {
     const tester = readyToSpeak();
 
-    tester.send({ type: "corpus-failed", message: "The corpus folder could not be written." });
+    tester.send({
+      type: "corpus-failed",
+      message: "The corpus folder could not be written.",
+      runId: 0,
+    });
 
     expect(tester.getState().corpusError).toBe("The corpus folder could not be written.");
 

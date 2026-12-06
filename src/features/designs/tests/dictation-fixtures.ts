@@ -36,6 +36,7 @@ export const INITIAL: DictationState = {
   error: null,
   startedAt: null,
   elapsedMs: 0,
+  runId: 0,
   corpusFolder: null,
   corpusPicking: false,
   corpusRecording: null,

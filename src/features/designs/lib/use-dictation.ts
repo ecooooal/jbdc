@@ -78,10 +78,12 @@ export function useDictation(
 
       case "create-corpus-recording":
         // The outcome always comes back, even after the ✕ or a leave, so the
-        // reducer can delete a WAV it no longer adopts.
+        // reducer can delete a WAV it no longer adopts; the run id names which
+        // run asked, so a late outcome never starts the run now on screen.
         speech.corpus.createRecording(effect.folder).then(
-          (recording) => dispatch({ type: "corpus-recording-created", recording }),
-          () => dispatch({ type: "corpus-failed", message: CORPUS_FAILED }),
+          (recording) =>
+            dispatch({ type: "corpus-recording-created", recording, runId: effect.runId }),
+          () => dispatch({ type: "corpus-failed", message: CORPUS_FAILED, runId: effect.runId }),
         );
         return;
 
@@ -152,7 +154,7 @@ export function useDictation(
 
       case "corpus-record":
         speech.corpus.record(effect.recording, effect.text).catch(() => {
-          dispatch({ type: "corpus-failed", message: CORPUS_FAILED });
+          dispatch({ type: "corpus-failed", message: CORPUS_FAILED, runId: effect.runId });
         });
         return;
 

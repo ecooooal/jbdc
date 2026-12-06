@@ -45,6 +45,7 @@ function listening() {
 const LISTENING: DictationState = {
   ...INITIAL,
   phase: "listening",
+  runId: 1,
   readiness: "ready",
   permission: "granted",
   startedAt: 1_000,
@@ -129,6 +130,7 @@ describe("dictation recording", () => {
       phase: "activating",
       readiness: "ready",
       permission: "granted",
+      runId: 1,
     });
     expect(dictationCaption(tester.getState())).toBe("Starting…");
     expect(tester.getEffects()).toEqual([
@@ -193,6 +195,7 @@ describe("dictation recording", () => {
       transcript: TRANSCRIPT,
       startedAt: 1_000,
       elapsedMs: 0,
+      runId: 1,
     });
   });
 
@@ -257,6 +260,7 @@ describe("dictation clearing", () => {
       ...INITIAL,
       readiness: "ready",
       permission: "granted",
+      runId: 1,
     });
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
@@ -271,6 +275,7 @@ describe("dictation clearing", () => {
       ...INITIAL,
       readiness: "ready",
       permission: "granted",
+      runId: 1,
     });
   });
 
@@ -285,6 +290,7 @@ describe("dictation clearing", () => {
       ...INITIAL,
       readiness: "ready",
       permission: "granted",
+      runId: 1,
     });
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
@@ -305,6 +311,7 @@ describe("dictation clearing", () => {
       ...INITIAL,
       readiness: "ready",
       permission: "granted",
+      runId: 1,
     });
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },

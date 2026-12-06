@@ -70,6 +70,8 @@ export type DictationState = {
   /** When "Listening" began; elapsed time is a difference of ticks, not a clock read. */
   startedAt: number | null;
   elapsedMs: number;
+  /** The run's identity: bumped on every accepted start so a late outcome can name its run. */
+  runId: number;
   /** The A7 corpus's export folder; null keeps WAV recording off. */
   corpusFolder: CorpusFolder | null;
   /** Whether the SDK's directory picker is open. */
@@ -110,8 +112,8 @@ export type DictationEvent =
   | { type: "corpus-pick-pressed" }
   | { type: "corpus-folder-picked"; folder: CorpusFolder | null }
   | { type: "expected-text-changed"; text: string }
-  | { type: "corpus-recording-created"; recording: CorpusRecording }
-  | { type: "corpus-failed"; message: string }
+  | { type: "corpus-recording-created"; recording: CorpusRecording; runId: number }
+  | { type: "corpus-failed"; message: string; runId: number }
   | { type: "silence"; now: number }
   | { type: "limit-reached" }
   | { type: "failed"; error: { stage: SttError["stage"]; message: string } }
@@ -127,7 +129,7 @@ export type DictationEvent =
 export type DictationEffect =
   | { type: "request-permission" }
   | { type: "prepare" }
-  | { type: "create-corpus-recording"; folder: CorpusFolder }
+  | { type: "create-corpus-recording"; folder: CorpusFolder; runId: number }
   | { type: "start"; settings: DictationSettings; path: string | null }
   | { type: "stop" }
   | { type: "cancel" }
@@ -135,7 +137,7 @@ export type DictationEffect =
   | { type: "log-run"; run: DictationRun }
   | { type: "benchmark-f16" }
   | { type: "pick-corpus-folder" }
-  | { type: "corpus-record"; recording: CorpusRecording; text: string }
+  | { type: "corpus-record"; recording: CorpusRecording; text: string; runId: number }
   | { type: "corpus-discard"; recording: CorpusRecording }
   | { type: "open-voice-feature" }
   | { type: "open-settings" };
@@ -162,6 +164,7 @@ export function createInitialDictationState(): DictationState {
     error: null,
     startedAt: null,
     elapsedMs: 0,
+    runId: 0,
     corpusFolder: null,
     corpusPicking: false,
     corpusRecording: null,
@@ -313,16 +316,19 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       if (state.readiness !== "ready" || state.permission !== "granted") return only(state);
       if (isLive(state.phase)) return only(state);
 
+      const runId = state.runId + 1;
+
       return {
         state: {
           ...withoutText(state),
           phase: "activating",
           error: null,
+          runId,
         },
         effects:
           state.corpusFolder === null
             ? [{ type: "start", settings: state.settings, path: null }]
-            : [{ type: "create-corpus-recording", folder: state.corpusFolder }],
+            : [{ type: "create-corpus-recording", folder: state.corpusFolder, runId }],
       };
     }
     case "engine-started":
@@ -361,7 +367,12 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
           : [
               event.transcript.text.trim() === ""
                 ? { type: "corpus-discard", recording }
-                : { type: "corpus-record", recording, text: state.corpusExpectedText },
+                : {
+                    type: "corpus-record",
+                    recording,
+                    text: state.corpusExpectedText,
+                    runId: state.runId,
+                  },
             ];
 
       return {
@@ -452,9 +463,10 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
     case "expected-text-changed":
       return only({ ...state, corpusExpectedText: event.text });
     case "corpus-recording-created":
-      // A WAV allocated for a run the ✕ or a leave already ended is deleted,
-      // not adopted.
-      if (state.phase !== "activating") {
+      // Only the run the surface is waiting on adopts its WAV: one allocated
+      // for a run the ✕ or a leave ended, or for a run a new start replaced,
+      // is deleted.
+      if (event.runId !== state.runId || state.phase !== "activating") {
         return { state, effects: [{ type: "corpus-discard", recording: event.recording }] };
       }
 
@@ -463,11 +475,12 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
         effects: [{ type: "start", settings: state.settings, path: event.recording.path }],
       };
     case "corpus-failed": {
-      // A failure while the WAV is being created falls back to a start with
-      // no path; one after the run moved on only shows its message.
+      // A failure while the current run's WAV is being created falls back to a
+      // start with no path; one for a run the surface moved on from only shows
+      // its message and never starts the run on screen.
       const failed = { ...state, corpusError: event.message };
 
-      if (state.phase !== "activating") return only(failed);
+      if (event.runId !== state.runId || state.phase !== "activating") return only(failed);
 
       return {
         state: failed,
