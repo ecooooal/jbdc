@@ -42,15 +42,24 @@ function restrictedImports(exempt = [], extra = []) {
   ];
 }
 
-// A reducer test asserts the whole effect list, so an extra or substituted
-// effect fails it (docs/FRONTEND_STATE.md §Testing). Counting the list lets a
-// wrong effect pass, so the count is banned on `getEffects()` itself — a
-// filtered local list may still be counted.
+// A reducer test asserts the whole list of effects declared since the last
+// assertion, so an extra or substituted effect fails it (docs/FRONTEND_STATE.md
+// §Testing). Counting the list lets a wrong effect pass, so the count is banned
+// on `getEffects()` itself. Filtering by type is banned too: it hides an extra
+// effect of another type, and the same list read through a local variable
+// escapes the count rule.
 const effectListAssertion = {
   selector:
     "CallExpression[callee.property.name='toHaveLength'][callee.object.arguments.0.callee.property.name='getEffects']",
   message:
     "Assert the whole effect list with toEqual (docs/FRONTEND_STATE.md §Testing); a length lets a substituted effect pass.",
+};
+
+const filteredEffectList = {
+  selector:
+    "CallExpression[callee.property.name='filter']:matches([callee.object.callee.property.name='getEffects'], [callee.object.callee.name='getEffects'])",
+  message:
+    "Assert the whole effect list with toEqual, or take the delta with slice (docs/FRONTEND_STATE.md §Testing); filtering by type lets a substituted effect pass.",
 };
 
 const negatedEffectListAssertion = {
@@ -114,6 +123,7 @@ module.exports = defineConfig([
       "no-restricted-syntax": [
         "error",
         effectListAssertion,
+        filteredEffectList,
         negatedEffectListAssertion,
         elementShapeAssertion,
       ],

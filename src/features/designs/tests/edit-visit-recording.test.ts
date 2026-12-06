@@ -366,12 +366,12 @@ describe("the visit records one Event", () => {
     });
     tester.send({ type: "choice-chosen", field: "categoryId", value: DRESS, now: NOW });
     tester.send({ type: "drafts-written", design: DESIGN, patch: { categoryId: DRESS } });
+    const before = tester.getEffects().length;
     tester.send({ type: "visit-closed", now: NOW });
 
-    const recording = tester.getEffects().filter((effect) => effect.type === "record-visit");
-
-    expect(recording).toHaveLength(1);
-    expect(recording[0]).toMatchObject({ before: DESIGN, after: DESIGN });
+    expect(tester.getEffects().slice(before)).toEqual([
+      expect.objectContaining({ type: "record-visit", before: DESIGN, after: DESIGN }),
+    ]);
   });
 
   test("two visits in sequence each record their own Event against the row the last stored", () => {

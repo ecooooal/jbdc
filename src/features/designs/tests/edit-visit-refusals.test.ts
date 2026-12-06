@@ -158,13 +158,13 @@ describe("field refusals", () => {
     tester.send({ type: "field-refused", field: "name", message: "A design needs a name." });
     expect(tester.getState().closing).toEqual({ at: NOW, writesOwed: 1 });
 
+    const before = tester.getEffects().length;
     tester.send({ type: "write-settled", designId: DESIGN_ID, stored: false });
 
-    const recording = tester.getEffects().filter((effect) => effect.type === "record-visit");
-
-    expect(recording).toHaveLength(1);
     // Nothing was stored, so the visit's after-state is the row it opened on.
-    expect(recording[0]).toMatchObject({ before: DESIGN, after: DESIGN });
+    expect(tester.getEffects().slice(before)).toEqual([
+      expect.objectContaining({ type: "record-visit", before: DESIGN, after: DESIGN }),
+    ]);
     expect(tester.getState().closing).toEqual({ at: NOW, writesOwed: 0 });
   });
 });

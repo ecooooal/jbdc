@@ -135,6 +135,7 @@ describe("the A7 corpus", () => {
     const tester = corpusListening();
 
     tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    const before = tester.getEffects().length;
     tester.send({
       type: "corpus-failed",
       message: "The corpus folder could not be written.",
@@ -145,7 +146,7 @@ describe("the A7 corpus", () => {
       phase: "settled",
       corpusError: "The corpus folder could not be written.",
     });
-    expect(tester.getEffects().filter((effect) => effect.type === "start")).toHaveLength(1);
+    expect(tester.getEffects().slice(before)).toEqual([]);
   });
 
   test("a stop that heard nothing deletes its WAV instead of pairing an empty text", () => {
@@ -178,11 +179,13 @@ describe("the A7 corpus", () => {
     tester.send({ type: "corpus-folder-picked", folder: FOLDER });
     tester.send({ type: "start-pressed" });
     tester.send({ type: "backgrounded" });
+    const before = tester.getEffects().length;
     tester.send({ type: "corpus-recording-created", recording: RECORDING, runId: 1 });
 
     expect(tester.getState().corpusRecording).toBeNull();
-    expect(tester.getEffects()).toContainEqual({ type: "corpus-discard", recording: RECORDING });
-    expect(tester.getEffects().filter((effect) => effect.type === "start")).toEqual([]);
+    expect(tester.getEffects().slice(before)).toEqual([
+      { type: "corpus-discard", recording: RECORDING },
+    ]);
   });
 
   test("a WAV allocated for the run the ✕ ended is discarded and the new run starts once", () => {
@@ -192,11 +195,15 @@ describe("the A7 corpus", () => {
     tester.send({ type: "start-pressed" });
     tester.send({ type: "cleared" });
     tester.send({ type: "start-pressed" });
+    const beforeStale = tester.getEffects().length;
     tester.send({ type: "corpus-recording-created", recording: RECORDING, runId: 1 });
 
     expect(tester.getState().corpusRecording).toBeNull();
-    expect(tester.getEffects()).toContainEqual({ type: "corpus-discard", recording: RECORDING });
+    expect(tester.getEffects().slice(beforeStale)).toEqual([
+      { type: "corpus-discard", recording: RECORDING },
+    ]);
 
+    const beforeCurrent = tester.getEffects().length;
     tester.send({
       type: "corpus-recording-created",
       recording: SECOND_RECORDING,
@@ -204,7 +211,7 @@ describe("the A7 corpus", () => {
     });
 
     expect(tester.getState().corpusRecording).toEqual(SECOND_RECORDING);
-    expect(tester.getEffects().filter((effect) => effect.type === "start")).toEqual([
+    expect(tester.getEffects().slice(beforeCurrent)).toEqual([
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: SECOND_RECORDING.path },
     ]);
   });
@@ -216,6 +223,7 @@ describe("the A7 corpus", () => {
     tester.send({ type: "start-pressed" });
     tester.send({ type: "cleared" });
     tester.send({ type: "start-pressed" });
+    const before = tester.getEffects().length;
     tester.send({
       type: "corpus-failed",
       message: "The corpus folder could not be written.",
@@ -226,7 +234,7 @@ describe("the A7 corpus", () => {
       phase: "activating",
       corpusError: "The corpus folder could not be written.",
     });
-    expect(tester.getEffects().filter((effect) => effect.type === "start")).toEqual([]);
+    expect(tester.getEffects().slice(before)).toEqual([]);
   });
 
   test("a WAV allocated after Edit closes is deleted rather than adopted", () => {

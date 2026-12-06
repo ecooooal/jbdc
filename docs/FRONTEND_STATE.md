@@ -77,7 +77,7 @@ Two layers. The rule is which layer gets what. Every claim has one home, and own
 
 - A test drives a scenario ("a failed save can be retried"), not one `case` at a time.
 - Until a reducer declares effects, call it directly: `expect(editReducer(state, event)).toEqual({ … })`. No helper is needed.
-- With effects, add `ReducerTester` at `src/shared/testing/reducer-tester.ts`: `send(event)`, `getState()`, `getEffects()`. Assert the whole effect list with `toEqual`, so an extra effect fails the test too. The effects are the reducer's output, not internal collaborators.
+- With effects, add `ReducerTester` at `src/shared/testing/reducer-tester.ts`: `send(event)`, `getState()`, `getEffects()`. Assert the whole list of effects declared since the last assertion with `toEqual`, so an extra effect fails the test too. Take the delta with `slice`; never filter by type, because a substituted effect of another type passes. The effects are the reducer's output, not internal collaborators.
 - Effect handlers are glue and normally have no test. If one grows complicated, extract the pure part and test that.
 
 **Wiring and presentation go to React Native Testing Library** (`@testing-library/react-native`), when a test genuinely has to render. v14 is the React 19 line: `render`, `renderHook`, `fireEvent`, `userEvent` and `act` are async and must be awaited.

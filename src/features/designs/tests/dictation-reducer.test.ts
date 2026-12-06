@@ -255,11 +255,11 @@ describe("dictation recording", () => {
 
     tester.send({ type: "start-pressed" });
     tester.send({ type: "backgrounded" });
+    const before = tester.getEffects().length;
     tester.send({ type: "start-pressed" });
 
     expect(tester.getState()).toMatchObject({ phase: "activating", runId: 3 });
-    expect(tester.getEffects().filter((effect) => effect.type === "start")).toEqual([
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
+    expect(tester.getEffects().slice(before)).toEqual([
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
     ]);
   });

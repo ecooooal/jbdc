@@ -103,11 +103,12 @@ describe("the visit keeps the Material uses its writes store", () => {
     expect(tester.getState().closing).toEqual({ at: LATER, writesOwed: 1 });
     expect(tester.getEffects()).toEqual(declared);
 
+    const before = tester.getEffects().length;
     tester.send({ type: "write-settled", designId: DESIGN_ID, stored: true });
 
-    const recording = tester.getEffects().filter((effect) => effect.type === "record-visit");
-
-    expect(recording).toHaveLength(1);
+    expect(tester.getEffects().slice(before)).toEqual([
+      expect.objectContaining({ type: "record-visit" }),
+    ]);
     expect(tester.getState().closing).toEqual({ at: LATER, writesOwed: 0 });
   });
 });
