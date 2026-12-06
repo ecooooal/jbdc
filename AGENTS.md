@@ -46,7 +46,7 @@ For an API's shape, the installed `node_modules/<pkg>/build/*.d.ts` is the autho
 - `docs/architecture-reviews/` holds throwaway working artifacts (architecture maps and review reports). They describe old commits and go stale. Never read them — read the code, `docs/adr/`, `GLOSSARY.md` and the other `docs/*.md` instead. Writing there is still fine.
 - Git access is read-only: the GitHub token manages issues and PRs but cannot push commits. Hand branch pushes (`git push`) to the user, then open the PR with `gh` once the branch is on the remote.
 - Packages under `src/features` are deep modules — import only through a package's entry points (its root files); everything in `lib/`/`tests/` is private.
-- Reviewing a diff: read `CODING_STANDARDS.md` before approving. It holds the judgement calls CI cannot enforce; types, lint, interface design, import boundaries, frontend state, and tests are checked in CI.
+- Reviewing a diff: read `CODING_STANDARDS.md` before approving. It holds the judgement calls CI cannot enforce; types, lint, imports, and the frontend-state guard are checked in CI. Test quality and interface design are review judgement.
 
 ## Design and state
 

@@ -51,6 +51,8 @@ Issue both sub-agent calls together, in the foreground, and aggregate the report
 
 **Neither reviewer runs the repo's checks.** The implementation agent already ran typecheck, lint, tests, the boundary check, and the frontend-state guard; CI repeats them on push. A reviewer that reruns them spends the review budget producing output it cannot act on. End both prompts with: "Do not run the repo's checks. Assume they pass; if the diff looks like it cannot compile, say so from reading it."
 
+**Verify before calling a finding hard.** A finding that depends on runtime or native behaviour quotes the installed source line that proves it (`node_modules/<pkg>/android/...` or `node_modules/<pkg>/ios/...`); a finding about a value a parent `## Implementation Decisions` names is checked against the current tree, because the slice may have moved since the decision. Otherwise it is a question, not a hard violation.
+
 **Standards sub-agent prompt** should include:
 
 - The full diff command and commit list.

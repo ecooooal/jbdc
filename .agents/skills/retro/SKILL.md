@@ -10,14 +10,20 @@ The user has asked for a **retrospective**. You are suggesting improvements to t
 
 1. Call the Skill tool with `writing-for-agents` for the writing style guide.
 
-2. Read the primary sources for the session the user specifies. If the user doesn't specify a session, default to the current one. OpenCode V2 stores sessions in `~/.local/share/opencode/opencode.db`: `session_v2` holds the session id, title, directory, cost, and token counts; `session_message` holds the transcript as JSON in `data`, ordered by `seq` (`content` parts are `reasoning`, `text`, or `tool`). Query it read-only with `sqlite3`. `~/.local/state/opencode/prompt-history.jsonl` lists the user's prompts.
+2. Read the primary sources for the session the user specifies. If the user doesn't specify a session, default to the current one. The current session id is `$OPENCODE_SESSION_ID`. OpenCode V2 stores sessions in `~/.local/share/opencode/opencode.db`: `session_v2` holds the session id, title, directory, cost, token counts, and `parent_id` (a subagent's parent); `session_message` holds one row per message, and `session_part` holds its parts (`type` is `reasoning`, `text`, or `tool`) joined on `message_id`. A `tool` part carries the tool `name`, `state.input`, and `state.content`. Query read-only with `sqlite3`. `~/.local/state/opencode/prompt-history.jsonl` lists the user's prompts.
 
-   Find the session first:
+   Read the transcript in order:
 
    ```sh
-   sqlite3 -header -column ~/.local/share/opencode/opencode.db \
-     "select id, title, cost, tokens_cache_read from session_v2 order by time_updated desc limit 10;"
+   sqlite3 -json ~/.local/share/opencode/opencode.db "
+   select m.seq, p.ordinal, p.type, p.data
+   from session_message m
+   join session_part p on p.message_id = m.id
+   where m.session_id = '$OPENCODE_SESSION_ID'
+   order by m.seq, p.ordinal;"
    ```
+
+   To see the wave's subagents (implementers, repairers, review axes), query `session_v2 where parent_id = '$OPENCODE_SESSION_ID'`.
 
 3. Look for candidates for improvement in these categories.
 

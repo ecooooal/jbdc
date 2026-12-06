@@ -255,16 +255,15 @@ sqlite3 -column ~/.local/share/opencode/opencode.db \
   "select substr(title,1,34) as session, agent, model->>'$.variant' as variant,
           tokens_reasoning as reasoning, tokens_output as output
      from session_v2
-    where agent in ('ticket-implementer','ticket-repairer')
-      and time_created > strftime('%s','now','-1 day')
-    order by time_created desc limit 20;"
+    where parent_id = '$OPENCODE_SESSION_ID'
+    order by time_created;"
 ```
 
 A requested `#max` answers as `variant = max` with reasoning tokens above zero. A null variant means the
 dispatch dropped the switch, whatever the tool call accepted. The subagent's title is its dispatch
 `description` (§3's prompt fixes that as `Implement #<n>`), so a title filter for `Implement ticket%` matches
-nothing; select on `agent` instead. Review-axis sessions inherit this session's model, so their variant reads
-`high` rather than `max`.
+nothing; read the ticket rows by `agent`. Review-axis sessions are also children of this session and inherit
+its model, so their variant reads `high` rather than `max`.
 
 Held tickets, each with the blocking ticket and the path: `#<n> held behind #<m> (path)`.
 Then: integration branch name and tip, `pnpm check` result, tickets stalled or skipped with reasons, and the open question list.
