@@ -1,5 +1,6 @@
 import { act, screen, userEvent, waitFor } from "@testing-library/react-native";
-import { AppState, Dimensions } from "react-native";
+import { router } from "expo-router";
+import { AppState, Dimensions, Linking } from "react-native";
 import { getDesign } from "@/features/designs";
 import { listDesignEvents } from "@/features/history";
 import type { Speech } from "@/features/speech";
@@ -46,6 +47,10 @@ jest.mock("@/shared/lib/dictation-flag", () => ({ DICTATION_ENABLED: true }));
 jest.mock("expo-router", () => jest.requireActual("./edit-router-mock"));
 
 setupEditDesignFixtures();
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -297,5 +302,46 @@ describe("dictating while Edit is busy elsewhere", () => {
     expect(speech.engineCalls).toContain("release");
     expect(getDesign(database, design.id)).toEqual(before);
     expect(listDesignEvents(database, design.id)).toEqual([]);
+  });
+});
+
+describe("the unavailable captions", () => {
+  test("missing models never ask for the microphone and open the Voice Feature screen", async () => {
+    const design = newDesign();
+    const speech = createFakeSpeech({
+      readiness: { status: "not-downloaded", resumableBytes: 0 },
+    });
+
+    await openDictation(speech, design.id);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Voice not ready" })).toBeTruthy(),
+    );
+
+    expect(speech.engineCalls).not.toContain("request-permission");
+    expect(speech.engineCalls).not.toContain("prepare");
+
+    await userEvent.press(screen.getByRole("button", { name: "Voice not ready" }));
+
+    expect(router.push).toHaveBeenCalledWith("/voice-feature");
+    expect(speech.engineCalls).not.toContain("start");
+  });
+
+  test("a denied microphone says Microphone off and opens the system settings", async () => {
+    const design = newDesign();
+    const speech = createFakeSpeech({
+      readiness: { status: "ready" },
+      permission: "denied",
+    });
+    const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue();
+
+    await openDictation(speech, design.id);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Microphone off" })).toBeTruthy(),
+    );
+
+    await userEvent.press(screen.getByRole("button", { name: "Microphone off" }));
+
+    expect(openSettings).toHaveBeenCalledTimes(1);
+    expect(speech.engineCalls).not.toContain("start");
   });
 });

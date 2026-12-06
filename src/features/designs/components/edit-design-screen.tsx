@@ -1,6 +1,6 @@
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { ChevronLeft, Trash2 } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Keyboard, Pressable, View, type TextInputInstance } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -81,31 +81,35 @@ export function EditDesignScreen({
   const descriptionInput = useRef<TextInputInstance | null>(null);
 
   /**
-   * The Voice Feature's disk is read once when Edit opens, so its control knows
-   * whether the microphone can be offered before the first tap.
+   * The Voice Feature's disk is read whenever Edit gains the focus. The same
+   * read on the way back makes a download started from the missing-model
+   * caption visible before the first tap; readiness is one fact shared by the
+   * two screens, not a copy either one keeps.
    */
-  useEffect(() => {
-    if (!DICTATION_ENABLED) return;
+  useFocusEffect(
+    useCallback(() => {
+      if (!DICTATION_ENABLED) return;
 
-    let active = true;
+      let active = true;
 
-    speech.delivery.read().then(
-      (reading) => {
-        if (!active) return;
+      speech.delivery.read().then(
+        (reading) => {
+          if (!active) return;
 
-        sendDictation({ type: "readiness-changed", ready: reading.status === "ready" });
-      },
-      () => {
-        if (!active) return;
+          sendDictation({ type: "readiness-changed", ready: reading.status === "ready" });
+        },
+        () => {
+          if (!active) return;
 
-        sendDictation({ type: "readiness-changed", ready: false });
-      },
-    );
+          sendDictation({ type: "readiness-changed", ready: false });
+        },
+      );
 
-    return () => {
-      active = false;
-    };
-  }, [sendDictation, speech]);
+      return () => {
+        active = false;
+      };
+    }, [sendDictation, speech]),
+  );
 
   /**
    * The stable control hides while the keys are up only when it is idle, and
