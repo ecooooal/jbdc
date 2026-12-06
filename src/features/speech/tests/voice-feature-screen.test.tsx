@@ -1,5 +1,6 @@
 import { act, render, screen, userEvent } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { SPEECH_MODEL_TOTAL_BYTES } from "../lib/model-manifest";
 import { VoiceFeatureScreen } from "../react";
 import { createFakeSpeech } from "../testing";
 
@@ -48,6 +49,13 @@ test("downloads with a determinate bar and bytes, then reads Ready offline", asy
   expect(screen.getByRole("progressbar")).toHaveAccessibilityValue({ max: 100, now: 28 });
 
   await act(async () => {
+    speech.reportDownloadProgress(SPEECH_MODEL_TOTAL_BYTES);
+  });
+
+  expect(screen.getByText("Downloading 44.5 of 44.5 MB")).toBeTruthy();
+  expect(screen.getByRole("progressbar")).toHaveAccessibilityValue({ max: 100, now: 100 });
+
+  await act(async () => {
     speech.finishDownload();
   });
 
@@ -88,9 +96,10 @@ test("a failed download offers Retry and resumes at the bytes it kept", async ()
 });
 
 test("Delete asks on the shared sheet before it removes the Voice Feature", async () => {
+  const speech = createFakeSpeech({ readiness: { status: "ready" } });
   const user = userEvent.setup();
 
-  await renderVoiceFeature(createFakeSpeech({ readiness: { status: "ready" } }));
+  await renderVoiceFeature(speech);
   await screen.findByText("Ready offline");
 
   await user.press(screen.getByRole("button", { name: "Delete" }));
@@ -108,6 +117,7 @@ test("Delete asks on the shared sheet before it removes the Voice Feature", asyn
 
   expect(await screen.findByText("Not downloaded")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Download" })).toBeTruthy();
+  expect(speech.deleteSteps).toEqual(["release", "delete"]);
 });
 
 test("never names the recognizer or a model file", async () => {

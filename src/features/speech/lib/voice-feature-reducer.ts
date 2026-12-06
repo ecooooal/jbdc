@@ -2,7 +2,8 @@
  * The Voice Feature screen's decisions: the shared readiness slice plus the one
  * delete question. The readiness reducer stays the one owner of download,
  * verification, and deletion; this surface owns the rule that a ready feature
- * asks before it deletes, and that an unconfirmed press declares no work.
+ * asks before it deletes, that an unconfirmed press declares no work, and that
+ * a failed read keeps the state it has.
  */
 
 import {
@@ -21,7 +22,10 @@ export type VoiceFeatureState = {
 
 /** What the screen reports as having happened; readiness facts pass through. */
 export type VoiceFeatureEvent =
-  VoiceReadinessEvent | { type: "delete-requested" } | { type: "delete-dismissed" };
+  | VoiceReadinessEvent
+  | { type: "read-failed" }
+  | { type: "delete-requested" }
+  | { type: "delete-dismissed" };
 
 export type VoiceFeatureEffect = VoiceReadinessEffect;
 
@@ -50,6 +54,11 @@ export function voiceFeatureReducer(
   event: VoiceFeatureEvent,
 ): VoiceFeatureResult {
   switch (event.type) {
+    case "read-failed":
+      // The disk could not be read; the readiness keeps whatever it already
+      // holds and the screen asks the delivery for nothing.
+      return answer(state);
+
     case "delete-requested":
       if (state.readiness.status !== "ready") return answer(state);
 

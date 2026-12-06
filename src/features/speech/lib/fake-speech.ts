@@ -47,10 +47,13 @@ export type FakeSpeech = Speech & {
   finishDownload(): void;
   /** Rejects a held download with the delivery's model-stage failure. */
   failDownload(message?: string): void;
+  /** The delete flow's calls, in order, so a suite can assert release ran first. */
+  deleteSteps: ("release" | "delete")[];
 };
 
 export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
   const listeners = new Set<(event: SpeechEngineEvent) => void>();
+  const deleteSteps: ("release" | "delete")[] = [];
 
   const permission = options.permission ?? "granted";
   let verified = options.readiness?.status === "ready";
@@ -80,7 +83,9 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
 
     async cancel() {},
 
-    async release() {},
+    async release() {
+      deleteSteps.push("release");
+    },
 
     subscribe(listener) {
       listeners.add(listener);
@@ -125,6 +130,7 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
     },
 
     async delete() {
+      deleteSteps.push("delete");
       downloaded = false;
       verified = false;
       resumableBytes = 0;
@@ -154,5 +160,13 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
     pending?.reject(new SttError("model", message));
   }
 
-  return { engine, delivery, emit, reportDownloadProgress, finishDownload, failDownload };
+  return {
+    engine,
+    delivery,
+    emit,
+    reportDownloadProgress,
+    finishDownload,
+    failDownload,
+    deleteSteps,
+  };
 }

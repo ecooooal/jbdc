@@ -86,14 +86,16 @@ before a verification pass that writes, and restore it afterwards.
 
 `file pull` and `file push` move one of the app's own files over `run-as`, with
 remote paths relative to the app's data directory (the database's paths use the
-same base). Both force-stop the app first and relaunch it afterwards, so a
-download cannot write while the bytes move. A pushed file lands owned by the
-app at mode 600. To prove the Voice Feature's checksum check, start its
-download, wait for some bytes, then pull the partial model file — the pull
-stops the app and leaves the file resumable. Change one byte, push it back,
-then open the Voice Feature screen and press Download: the resumed download
-finishes, verifies, deletes the damaged file, and reports Download failed with
-Retry. Both commands need a debug build (`run-as`).
+same base). `pull` force-stops the app before it copies; `push` stages the
+bytes under `/data/local/tmp`, then force-stops and copies them in, so a
+download cannot write while the app's own bytes move. Both relaunch the app
+afterwards. A pushed file lands owned by the app at mode 600. To prove the
+Voice Feature's checksum check, start its download, wait for some bytes, then
+pull the partial model file — the pull stops the app and leaves the file
+resumable. Change one byte, push it back, then open the Voice Feature screen
+and press Download: the resumed download finishes, verifies, deletes the
+damaged file, and reports Download failed with Retry. Both commands need a
+debug build (`run-as`).
 
 A worktree's code needs its own build: run `pnpm android` in that worktree (it installs over the same app id),
 then `pnpm device state` confirms it. For a JS-only change, start Metro in the worktree (`pnpm start`) and reuse

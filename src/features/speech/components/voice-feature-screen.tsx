@@ -19,9 +19,15 @@ import {
 } from "../lib/voice-feature-reducer";
 import type { VoiceReadinessState } from "../lib/voice-readiness-reducer";
 
-/** The bytes below one decimal of a megabyte, as the status line names them. */
-function megabytes(bytes: number): string {
-  return (Math.min(bytes, SPEECH_MODEL_TOTAL_BYTES) / 1_000_000).toFixed(1);
+/**
+ * The running bytes as the status line's first amount. The published total is
+ * 44.435… MB, which tenths round to 44.4; at the total the amount is the
+ * published label's number instead, so a finished download reads 44.5.
+ */
+function megabytesLabel(bytes: number): string {
+  if (bytes >= SPEECH_MODEL_TOTAL_BYTES) return SPEECH_MODEL_TOTAL_LABEL.replace(" MB", "");
+
+  return (bytes / 1_000_000).toFixed(1);
 }
 
 /** The block's one status line, by readiness state. */
@@ -30,7 +36,7 @@ function statusLine(state: VoiceReadinessState): string {
     case "not-downloaded":
       return "Not downloaded";
     case "downloading":
-      return `Downloading ${megabytes(state.bytes)} of ${SPEECH_MODEL_TOTAL_LABEL}`;
+      return `Downloading ${megabytesLabel(state.bytes)} of ${SPEECH_MODEL_TOTAL_LABEL}`;
     case "verifying":
       return "Verifying";
     case "ready":
@@ -140,10 +146,15 @@ export function VoiceFeatureScreen({ speech }: { speech: Speech }) {
         return;
 
       case "delete":
-        speech.delivery.delete().then(
-          () => dispatch({ type: "deleted" }),
-          () => dispatch({ type: "delete-failed" }),
-        );
+        // The resident contexts hold the files open, so they go before the
+        // delivery removes them; one outcome reports both calls.
+        speech.engine
+          .release()
+          .then(() => speech.delivery.delete())
+          .then(
+            () => dispatch({ type: "deleted" }),
+            () => dispatch({ type: "delete-failed" }),
+          );
         return;
     }
   };
@@ -170,8 +181,9 @@ export function VoiceFeatureScreen({ speech }: { speech: Speech }) {
         });
       },
       () => {
-        // A read that rejects is a programming fault, not a download outcome;
-        // the screen keeps its initial not-downloaded state.
+        if (!active) return;
+
+        send({ type: "read-failed" });
       },
     );
 

@@ -48,6 +48,19 @@ describe("the Voice Feature screen", () => {
     });
   });
 
+  test("a failed read keeps the readiness it has and declares nothing", () => {
+    const tester = feature();
+
+    tester.send({ type: "readiness-read", ready: true, resumableBytes: 0 });
+    tester.send({ type: "read-failed" });
+
+    expect(tester.getState()).toEqual({
+      readiness: { status: "ready" },
+      confirmingDelete: false,
+    });
+    expect(tester.getEffects()).toEqual([]);
+  });
+
   test("a delete press with no question open declares nothing", () => {
     const tester = feature();
 

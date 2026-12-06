@@ -28,6 +28,7 @@
  * `run-as`.
  */
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { posix } from "node:path";
 
@@ -521,7 +522,9 @@ function pushFile(local, remote) {
   if (!local || !remote) throw new Error(FILE_USAGE);
   if (!existsSync(local)) throw new Error(`No file at ${local}.`);
 
-  const staged = "/data/local/tmp/jbdc-file";
+  // One staging name per run, so two concurrent pushes cannot overwrite each
+  // other's bytes between the host copy and the run-as copy.
+  const staged = `/data/local/tmp/jbdc-file-${randomUUID()}`;
   const parent = posix.dirname(remote);
 
   adb(["push", local, staged], { stdio: "ignore" });
