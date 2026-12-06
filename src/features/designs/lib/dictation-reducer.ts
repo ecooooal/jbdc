@@ -1,0 +1,381 @@
+import type { SttError, Transcript } from "@/features/speech";
+
+/**
+ * The Edit screen's dictation slice: the band and the floating control. The
+ * visit reducer owns the Design's drafts; this reducer owns everything the
+ * microphone does. It never reads the clock — a tick carries the time — and it
+ * asks for work as effects the bridge performs against the injected speech
+ * engine. Nothing here writes to the database.
+ */
+
+/** How long the caption slot says "Nothing heard" after a silent press. */
+export const NOTHING_HEARD_MS = 2_000;
+
+/** One slice of the band's text: a settled final, or the draft still open. */
+export type DictationSlice = {
+  sliceIndex: number;
+  text: string;
+  final: boolean;
+};
+
+export type DictationPhase =
+  "idle" | "activating" | "listening" | "finalizing" | "settled" | "unavailable" | "error";
+
+/** What the Voice Feature's disk read answered on the last open or focus. */
+export type DictationReadiness = "unknown" | "ready" | "missing";
+
+/** What the microphone request answered on the last open or focus. */
+export type DictationPermission = "unknown" | "granted" | "denied";
+
+export type DictationState = {
+  phase: DictationPhase;
+  readiness: DictationReadiness;
+  permission: DictationPermission;
+  /** The whole text so far, in slice order: finals in ink, the open draft muted. */
+  slices: DictationSlice[];
+  /** The one Transcript this visit settled; memory only. */
+  transcript: Transcript | null;
+  /** The caption slot's transient line after a silent press. */
+  notice: "nothing-heard" | null;
+  /** When the transient notice goes; the tick that reaches it clears it. */
+  noticeUntil: number | null;
+  /** The last engine or model failure, shown in the caption slot. */
+  error: { stage: SttError["stage"]; message: string } | null;
+  /** When "Listening" began; elapsed time is a difference of ticks, not a clock read. */
+  startedAt: number | null;
+  elapsedMs: number;
+};
+
+/**
+ * What the outside world reported. Engine facts arrive through the bridge
+ * subscription; readiness, permission, the keyboard's own surface facts, and
+ * the visit's leave arrive from the screen.
+ */
+export type DictationEvent =
+  | { type: "readiness-changed"; ready: boolean }
+  | { type: "permission-changed"; granted: boolean }
+  | { type: "start-pressed" }
+  | { type: "engine-started"; now: number }
+  | { type: "provisional"; sliceIndex: number; text: string }
+  | { type: "slice-settled"; sliceIndex: number; text: string }
+  | { type: "stop-pressed" }
+  | { type: "transcript"; transcript: Transcript }
+  | { type: "silence"; now: number }
+  | { type: "limit-reached" }
+  | { type: "failed"; error: { stage: SttError["stage"]; message: string } }
+  | { type: "backgrounded" }
+  | { type: "visit-closed" }
+  | { type: "cleared" }
+  | { type: "tick"; now: number };
+
+/**
+ * What the bridge performs. The speech engine owns the microphone; navigation
+ * and the system settings are the two unavailable captions' destinations.
+ */
+export type DictationEffect =
+  | { type: "request-permission" }
+  | { type: "prepare" }
+  | { type: "start" }
+  | { type: "stop" }
+  | { type: "cancel" }
+  | { type: "release" }
+  | { type: "open-voice-feature" }
+  | { type: "open-settings" };
+
+export type DictationResult = {
+  state: DictationState;
+  effects: DictationEffect[];
+};
+
+export function createInitialDictationState(): DictationState {
+  return {
+    phase: "idle",
+    readiness: "unknown",
+    permission: "unknown",
+    slices: [],
+    transcript: null,
+    notice: null,
+    noticeUntil: null,
+    error: null,
+    startedAt: null,
+    elapsedMs: 0,
+  };
+}
+
+function only(state: DictationState): DictationResult {
+  return { state, effects: [] };
+}
+
+function isLive(phase: DictationPhase): boolean {
+  return phase === "activating" || phase === "listening" || phase === "finalizing";
+}
+
+/** The text the band shows is cleared whenever a recording is discarded. */
+function withoutText(state: DictationState): DictationState {
+  return {
+    ...state,
+    slices: [],
+    transcript: null,
+    notice: null,
+    noticeUntil: null,
+    startedAt: null,
+    elapsedMs: 0,
+  };
+}
+
+/**
+ * The speech engine's caption slot reads the latest fact that has one: an
+ * unavailable feature names its two destinations, a transient notice outranks
+ * the resting caption, and the phase names the rest.
+ */
+export function dictationCaption(state: DictationState): string {
+  if (state.phase === "unavailable") {
+    return state.readiness === "missing" ? "Voice not ready" : "Microphone off";
+  }
+
+  if (state.notice === "nothing-heard") return "Nothing heard";
+
+  switch (state.phase) {
+    case "activating":
+      return "Starting…";
+    case "listening":
+      return "Tap to stop";
+    case "finalizing":
+      return "Transcribing…";
+    case "error":
+      return state.error?.message ?? "Speech recognition stopped.";
+    case "idle":
+    case "settled":
+      return "Tap to speak";
+  }
+}
+
+/** True while the microphone is open; the form and band body go inert. */
+export function dictationIsListening(state: DictationState): boolean {
+  return state.phase === "listening";
+}
+
+/**
+ * The same control starts and stops: while the microphone is open it is the
+ * stop control, so the way to stop never disappears (DESIGN.md, Dictation).
+ */
+export function dictationControlFact(state: DictationState): DictationEvent {
+  return state.phase === "listening" ? { type: "stop-pressed" } : { type: "start-pressed" };
+}
+
+/** Replaces or inserts one slice, keeping the band in recording order. */
+function withSlice(
+  slices: readonly DictationSlice[],
+  sliceIndex: number,
+  text: string,
+  final: boolean,
+): DictationSlice[] {
+  const existing = slices.find((slice) => slice.sliceIndex === sliceIndex);
+
+  // A draft never overwrites a slice the engine has already closed.
+  if (existing?.final && !final) return [...slices];
+
+  const next = existing
+    ? slices.map((slice) => (slice.sliceIndex === sliceIndex ? { ...slice, text, final } : slice))
+    : [...slices, { sliceIndex, text, final }];
+
+  return next.sort((left, right) => left.sliceIndex - right.sliceIndex);
+}
+
+export function dictationReducer(state: DictationState, event: DictationEvent): DictationResult {
+  switch (event.type) {
+    case "readiness-changed": {
+      // A read that lands while the microphone is live, or after the text has
+      // settled, must not rewrite the state on screen.
+      if (isLive(state.phase) || state.phase === "settled") return only(state);
+
+      const ready = event.ready;
+      const asks =
+        ready && state.readiness !== "ready"
+          ? ([{ type: "request-permission" }, { type: "prepare" }] as const)
+          : [];
+
+      return {
+        state: {
+          ...(ready ? state : withoutText(state)),
+          readiness: ready ? "ready" : "missing",
+          phase: ready && state.permission !== "denied" ? "idle" : "unavailable",
+          error: ready ? state.error : null,
+        },
+        effects: [...asks],
+      };
+    }
+    case "permission-changed": {
+      if (isLive(state.phase) || state.phase === "settled") return only(state);
+
+      return only({
+        ...(event.granted ? state : withoutText(state)),
+        permission: event.granted ? "granted" : "denied",
+        phase: event.granted && state.readiness !== "missing" ? "idle" : "unavailable",
+        error: event.granted ? state.error : null,
+      });
+    }
+    case "start-pressed": {
+      // The two unavailable captions are doors, not dead ends.
+      if (state.phase === "unavailable") {
+        return {
+          state,
+          effects: [
+            state.readiness === "missing"
+              ? { type: "open-voice-feature" }
+              : { type: "open-settings" },
+          ],
+        };
+      }
+
+      // The microphone is only ever opened after both facts are true; the
+      // request happens on open, so the first tap never prompts.
+      if (state.readiness !== "ready" || state.permission !== "granted") return only(state);
+      if (isLive(state.phase)) return only(state);
+
+      return {
+        state: {
+          ...withoutText(state),
+          phase: "activating",
+          error: null,
+        },
+        effects: [{ type: "start" }],
+      };
+    }
+    case "engine-started":
+      // Start resolves after the audio stream is live; the control says
+      // "Listening" from this fact, never from the request's press.
+      if (state.phase !== "activating") return only(state);
+
+      return only({ ...state, phase: "listening", startedAt: event.now, elapsedMs: 0 });
+    case "provisional":
+      if (state.phase !== "listening") return only(state);
+
+      return only({
+        ...state,
+        slices: withSlice(state.slices, event.sliceIndex, event.text, false),
+      });
+    case "slice-settled":
+      if (state.phase !== "listening" && state.phase !== "finalizing") return only(state);
+
+      return only({
+        ...state,
+        slices: withSlice(state.slices, event.sliceIndex, event.text, true),
+      });
+    case "stop-pressed":
+      if (state.phase !== "listening") return only(state);
+
+      return { state: { ...state, phase: "finalizing" }, effects: [{ type: "stop" }] };
+    case "transcript":
+      // A late final from a recording the ✕ discarded finds an idle band and
+      // is swallowed here.
+      if (state.phase !== "listening" && state.phase !== "finalizing") return only(state);
+
+      return only({
+        ...state,
+        phase: "settled",
+        slices: [],
+        transcript: event.transcript,
+        notice: null,
+        noticeUntil: null,
+        error: null,
+      });
+    case "silence":
+      // A silent press stops with nothing to keep; the caption says so for two
+      // seconds, then the tick that reaches the deadline clears it.
+      if (!isLive(state.phase)) return only(state);
+
+      return only({
+        ...withoutText(state),
+        phase: "idle",
+        error: null,
+        notice: "nothing-heard",
+        noticeUntil: event.now + NOTHING_HEARD_MS,
+      });
+    case "limit-reached":
+      // The engine's own sixty-second fact: it stops and settles itself, so
+      // the reducer only moves the control to "Transcribing…".
+      if (state.phase !== "listening") return only(state);
+
+      return only({ ...state, phase: "finalizing" });
+    case "failed": {
+      if (state.phase === "settled" || state.phase === "unavailable") return only(state);
+
+      // A denied microphone is the unavailable caption, not an error colour.
+      if (event.error.stage === "permission") {
+        return {
+          state: {
+            ...withoutText(state),
+            phase: "unavailable",
+            permission: "denied",
+            error: null,
+          },
+          effects: isLive(state.phase) ? [{ type: "cancel" }] : [],
+        };
+      }
+
+      return {
+        state: {
+          ...withoutText(state),
+          phase: "error",
+          error: event.error,
+        },
+        effects: isLive(state.phase) ? [{ type: "cancel" }] : [],
+      };
+    }
+    case "backgrounded":
+      if (state.phase === "listening") {
+        return { state: { ...state, phase: "finalizing" }, effects: [{ type: "stop" }] };
+      }
+
+      if (state.phase === "activating") {
+        return {
+          state: withoutText(state),
+          effects: [{ type: "cancel" }],
+        };
+      }
+
+      return only(state);
+    case "visit-closed": {
+      const live = isLive(state.phase);
+
+      return {
+        state: createInitialDictationState(),
+        effects: live ? [{ type: "cancel" }, { type: "release" }] : [{ type: "release" }],
+      };
+    }
+    case "cleared": {
+      if (isLive(state.phase)) {
+        return {
+          state: { ...withoutText(state), phase: "idle", error: null },
+          effects: [{ type: "cancel" }],
+        };
+      }
+
+      // The ✕ on a settled band clears the text; the microphone is already
+      // closed, so nothing is stopped.
+      if (state.phase === "settled") {
+        return only({ ...withoutText(state), phase: "idle", error: null });
+      }
+
+      return only(state);
+    }
+    case "tick": {
+      const noticeExpired =
+        state.notice === "nothing-heard" &&
+        state.noticeUntil !== null &&
+        event.now >= state.noticeUntil;
+      const elapsedMs =
+        (state.phase === "listening" || state.phase === "finalizing") && state.startedAt !== null
+          ? Math.max(0, event.now - state.startedAt)
+          : state.elapsedMs;
+
+      return only({
+        ...state,
+        notice: noticeExpired ? null : state.notice,
+        noticeUntil: noticeExpired ? null : state.noticeUntil,
+        elapsedMs,
+      });
+    }
+  }
+}
