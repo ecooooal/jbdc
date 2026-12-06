@@ -10,6 +10,10 @@ import { renderLibraryScreen, seedCollections, seedStream } from "./library-scre
 
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 
+// The production flag is off; the Voice Feature row belongs to the flag build's
+// own suite so this one never depends on the shell that runs it.
+jest.mock("@/shared/lib/dictation-flag", () => ({ DICTATION_ENABLED: false }));
+
 // The native dropdown's portal waits for a trigger measurement Jest never
 // fires. Render its rows inline, inside the real root and items, so the tests
 // reach the grouping radio the way the Detail menu's rows are tested.
@@ -168,6 +172,14 @@ test("the settings menu reaches Trash", async () => {
   await user.press(screen.getByRole("menuitem", { name: "Trash" }));
 
   expect(router.push).toHaveBeenLastCalledWith("/trash");
+});
+
+test("the settings menu hides the Voice Feature without the dictation flag", async () => {
+  await renderLibrary();
+
+  expect(screen.queryByRole("menuitem", { name: "Voice Feature" })).toBeNull();
+  expect(screen.getByRole("menuitem", { name: "Categories and collections" })).toBeTruthy();
+  expect(screen.getByRole("menuitem", { name: "Trash" })).toBeTruthy();
 });
 
 test("the settings menu's dark mode switch applies the scheme and persists it", async () => {

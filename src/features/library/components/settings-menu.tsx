@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import {
   Columns2,
+  Mic,
   Moon,
   RectangleVertical,
   Settings,
@@ -10,6 +11,7 @@ import {
 } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 import type { CardDensity } from "@/features/settings";
+import { DICTATION_ENABLED } from "@/shared/lib/dictation-flag";
 import { Button } from "@/shared/components/ui/button";
 import { TermMark } from "@/shared/components/term-mark";
 import {
@@ -102,7 +104,8 @@ function SettingsSwitch({
  * Owner makes a fixed choice, and is not offered afterwards.
  *
  * Below a separator the menu is the one global door: one row pushes the
- * Categories and collections route and one pushes Trash.
+ * Categories and collections route, the flag build adds its Voice Feature row
+ * between it and Trash, and one row pushes Trash.
  */
 export function SettingsMenu({
   density,
@@ -162,6 +165,12 @@ export function SettingsMenu({
           </View>
           <Text>Categories and collections</Text>
         </DropdownMenuItem>
+        {DICTATION_ENABLED ? (
+          <DropdownMenuItem textValue="Voice Feature" onPress={() => router.push("/voice-feature")}>
+            <Icon as={Mic} aria-hidden className="text-muted-foreground size-3.5" />
+            <Text>Voice Feature</Text>
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem textValue="Trash" onPress={() => router.push("/trash")}>
           <Icon as={Trash2} aria-hidden className="text-muted-foreground size-3.5" />
           <Text>Trash</Text>
