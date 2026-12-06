@@ -267,13 +267,13 @@ The flag build's record of the last Dictation, one `DictationRun`: audio, activa
 _Avoid_: telemetry, analytics, metrics
 
 **corpus**:
-The developer-only A7 export folder and its files — one WAV per Dictation and the `manifest.jsonl` the corpus writer appends — picked in Edit's diagnostics strip (`src/features/designs/components/diagnostics-strip.tsx`) and off until a folder is picked: with none, the engine starts with no audio path and a settled Transcript appends no line. A pick stays for later runs in the visit, a cancelled pick keeps the folder already set, and closing Edit turns WAV recording off again.
+The developer-only A7 folder and its files — one WAV per kept Dictation and the `manifest.jsonl` the corpus writer appends — picked in Edit's diagnostics strip (`src/features/designs/components/diagnostics-strip.tsx`) and off until a folder is picked: with none, the engine starts with no audio path and a settled Transcript appends no line. A pick stays for later runs in the visit, a cancelled pick keeps the folder already set, and closing Edit turns WAV recording off again.
 
 **corpus writer**:
 `src/features/speech/lib/corpus-writer.ts`: the one A7 corpus rule, over a narrow file store that picks a folder, lists its names, creates a WAV, appends manifest lines, and deletes a discarded WAV. It decides the next number — each WAV is `corpus-<n>.wav`, continuing after the highest number the folder holds, so `corpus-001.wav` is first — and what one manifest entry pairs: `record` appends the settled WAV's file name beside the expected text, while `discard` deletes the WAV of a run that produced no Transcript. The Expo adapter at `src/features/speech/lib/expo-corpus-writer.ts` supplies the file mechanics, and CI drives the rule with an in-memory folder.
 
 **manifest**:
-`src/features/speech/lib/expo-corpus-writer.ts`: `manifest.jsonl` in the picked corpus folder, created on the first settled Dictation and appended one JSON line per WAV; each line pairs a WAV's file name as `audio` with its expected text as `text`. It is the corpus's only index — no database row or second file holds the pairing.
+`src/features/speech/lib/expo-corpus-writer.ts`: `manifest.jsonl` in the picked corpus folder, created on the first settled Dictation that appends a line and appended one JSON line per WAV; each line pairs a WAV's file name as `audio` with its expected text as `text`. It is the corpus's only index — no database row or second file holds the pairing.
 
 **expected text**:
 The paragraph the developer types for a recording in Edit's diagnostics strip (`src/features/designs/components/diagnostics-strip.tsx`), saying what that WAV should transcribe to when replayed. The dictation state holds it while a folder is picked, and the manifest line stores it as `text` beside the WAV's file name.
