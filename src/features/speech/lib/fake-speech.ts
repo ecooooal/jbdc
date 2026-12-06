@@ -142,7 +142,29 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
         .map(([sliceIndex, slice]) => ({ sliceIndex, text: slice.text.trim() }))
         .filter((slice) => slice.text.length > 0);
 
-      if (settled.length === 0) return;
+      // A stop with no text is still one measured run: mirror the engine's run
+      // even when the discard leaves no transcript, so the strip keeps it and
+      // logcat records the zero.
+      if (settled.length === 0) {
+        emit({
+          type: "run",
+          run: {
+            audioMs: 0,
+            activationMs: 0,
+            firstSpeechMs: null,
+            finalizeMs: 0,
+            draftCount,
+            sliceCount: 0,
+            sliceEndReasons: [],
+            rawFinalCharacters: 0,
+            rawFinalPreview: "",
+            settings: recordingSettings,
+          },
+        });
+        draftCount = 0;
+        slices.clear();
+        return;
+      }
 
       const text = settled.map((slice) => slice.text).join(" ");
 

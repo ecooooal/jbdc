@@ -511,11 +511,17 @@ export function createExpoSpeechEngine(): SpeechEngine {
       await prepareEngine();
       if (whisperContext === null) throw new SttError("model", MODEL_FAILED);
 
-      let f16: WhisperContext | null = null;
+      let f16: WhisperContext;
 
+      // The picked file is the model stage: a file whisper cannot open rejects
+      // with `model`, the same stage as a failed copy.
       try {
         f16 = await initWhisper({ filePath: destination.uri });
+      } catch {
+        throw new SttError("model", BENCH_FILE_FAILED);
+      }
 
+      try {
         // Sequential, so each model measures the device without the other's
         // thread pool in the way.
         const q8Bench = await whisperContext.bench(THREADS);
@@ -525,7 +531,7 @@ export function createExpoSpeechEngine(): SpeechEngine {
       } catch {
         throw new SttError("engine", BENCH_FAILED);
       } finally {
-        await f16?.release().catch(() => {});
+        await f16.release().catch(() => {});
       }
     },
 

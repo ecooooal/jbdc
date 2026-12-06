@@ -19,6 +19,9 @@ import {
 
 jest.mock("expo-router", () => jest.requireActual("./edit-router-mock"));
 
+// The production flag is off; the flag build's strip has its own suite.
+jest.mock("@/shared/lib/dictation-flag", () => ({ DICTATION_ENABLED: false }));
+
 setupEditDesignFixtures();
 
 describe("edit hero", () => {

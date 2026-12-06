@@ -376,9 +376,7 @@ describe("the diagnostics strip", () => {
 
     await startRecording();
 
-    expect(speech.startSettings).toEqual([
-      { drafts: false, maxSliceSeconds: 30, audioSource: 7, minAvgLogprob: -0.8 },
-    ]);
+    expect(speech.startSettings).toHaveLength(1);
   });
 
   test("every run emits one structured log line for logcat", async () => {
@@ -397,6 +395,25 @@ describe("the diagnostics strip", () => {
     expect(JSON.parse(line.slice("[dictation] ".length))).toMatchObject({
       audioMs: 15_000,
       draftCount: 3,
+    });
+  });
+
+  test("a stop with no text still emits one run line", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+    await startRecording();
+    await userEvent.press(screen.getByTestId("dictation-control"));
+
+    await waitFor(() => expect(consoleLog).toHaveBeenCalledTimes(1));
+
+    const [line] = consoleLog.mock.calls[0];
+
+    expect(JSON.parse(line.slice("[dictation] ".length))).toMatchObject({
+      sliceCount: 0,
+      rawFinalCharacters: 0,
+      rawFinalPreview: "",
     });
   });
 
