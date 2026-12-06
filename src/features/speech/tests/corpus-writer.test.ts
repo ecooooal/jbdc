@@ -1,0 +1,87 @@
+import type { CorpusEntry, CorpusFolder } from "../lib/contracts";
+import { createCorpusWriter, type CorpusFileStore } from "../lib/corpus-writer";
+
+const FOLDER: CorpusFolder = { uri: "file:///storage/corpus", name: "corpus" };
+
+/** An in-memory export folder: names, the manifest lines, and what was deleted. */
+class MemoryCorpus implements CorpusFileStore {
+  names = ["manifest.jsonl"];
+  entries: CorpusEntry[] = [];
+  deleted: string[] = [];
+  answer: CorpusFolder | null = FOLDER;
+
+  async pickFolder(): Promise<CorpusFolder | null> {
+    return this.answer;
+  }
+
+  listNames(): string[] {
+    return [...this.names];
+  }
+
+  async createFile(folder: CorpusFolder, fileName: string): Promise<string> {
+    this.names.push(fileName);
+
+    return `${folder.uri}/${fileName}`;
+  }
+
+  async appendEntry(_folder: CorpusFolder, entry: CorpusEntry): Promise<void> {
+    this.entries.push(entry);
+  }
+
+  async deleteFile(path: string): Promise<void> {
+    this.deleted.push(path);
+  }
+}
+
+function corpusOver(store: MemoryCorpus) {
+  return createCorpusWriter(store);
+}
+
+describe("the A7 corpus writer", () => {
+  test("the first WAV is corpus-001 and the folder's last number decides the next", async () => {
+    const folder = new MemoryCorpus();
+
+    await expect(corpusOver(folder).createRecording(FOLDER)).resolves.toEqual({
+      folder: FOLDER,
+      path: "file:///storage/corpus/corpus-001.wav",
+      fileName: "corpus-001.wav",
+    });
+
+    folder.names.push("corpus-007.wav", "notes.txt");
+
+    await expect(corpusOver(folder).createRecording(FOLDER)).resolves.toEqual({
+      folder: FOLDER,
+      path: "file:///storage/corpus/corpus-008.wav",
+      fileName: "corpus-008.wav",
+    });
+  });
+
+  test("a settled text appends the manifest entry pairing its WAV with that text", async () => {
+    const store = new MemoryCorpus();
+    const corpus = corpusOver(store);
+    const recording = await corpus.createRecording(FOLDER);
+
+    await corpus.record(recording, "Bias cut in silk");
+
+    expect(store.entries).toEqual([{ audio: "corpus-001.wav", text: "Bias cut in silk" }]);
+  });
+
+  test("a run that produced no transcript deletes its WAV and writes no entry", async () => {
+    const store = new MemoryCorpus();
+    const corpus = corpusOver(store);
+    const recording = await corpus.createRecording(FOLDER);
+
+    await corpus.discard(recording);
+
+    expect(store.deleted).toEqual(["file:///storage/corpus/corpus-001.wav"]);
+    expect(store.entries).toEqual([]);
+  });
+
+  test("a cancelled directory pick answers no folder", async () => {
+    const store = new MemoryCorpus();
+
+    store.answer = null;
+
+    await expect(corpusOver(store).pickFolder()).resolves.toBeNull();
+  });
+});

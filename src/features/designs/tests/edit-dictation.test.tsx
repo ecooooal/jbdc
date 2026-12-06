@@ -500,3 +500,77 @@ describe("the unavailable captions", () => {
     expect(speech.engineCalls).not.toContain("start");
   });
 });
+
+describe("the A7 corpus in the flag build", () => {
+  const FOLDER = { uri: "file:///storage/corpus", name: "corpus" };
+
+  /** Picks the fake's corpus folder from the expanded diagnostics strip. */
+  async function pickCorpusFolder() {
+    await userEvent.press(screen.getByTestId("diagnostics-toggle"));
+    await userEvent.press(screen.getByRole("button", { name: "Pick corpus folder" }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("diagnostics-corpus")).toHaveTextContent("corpus: corpus"),
+    );
+  }
+
+  test("a picked folder writes the settled run's WAV and pairs it with its text", async () => {
+    const design = newDesign();
+    const speech = createFakeSpeech({
+      readiness: { status: "ready" },
+      corpusFolder: FOLDER,
+    });
+
+    await openDictation(speech, design.id);
+
+    await pickCorpusFolder();
+    await startRecording();
+
+    expect(speech.corpusCalls).toEqual(["pick", "create"]);
+    expect(speech.startAudioPaths).toEqual(["file:///storage/corpus/corpus-001.wav"]);
+
+    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut in silk" });
+    await userEvent.press(screen.getByTestId("dictation-control"));
+
+    await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
+    expect(speech.corpusEntries).toEqual([{ audio: "corpus-001.wav", text: "Bias cut in silk" }]);
+  });
+
+  test("with no folder picked the run asks for no WAV and lands no manifest entry", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+    await userEvent.press(screen.getByTestId("diagnostics-toggle"));
+
+    expect(screen.getByTestId("diagnostics-corpus")).toHaveTextContent("corpus off");
+
+    await startRecording();
+
+    expect(speech.startAudioPaths).toEqual([undefined]);
+
+    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut in silk" });
+    await userEvent.press(screen.getByTestId("dictation-control"));
+    await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
+
+    expect(speech.corpusCalls).toEqual([]);
+    expect(speech.corpusEntries).toEqual([]);
+  });
+
+  test("a silent press deletes the WAV its run wrote", async () => {
+    const design = newDesign();
+    const speech = createFakeSpeech({
+      readiness: { status: "ready" },
+      corpusFolder: FOLDER,
+    });
+
+    await openDictation(speech, design.id);
+    await pickCorpusFolder();
+    await startRecording();
+
+    await hear(speech, { type: "silence" });
+
+    expect(speech.corpusDiscards).toEqual(["file:///storage/corpus/corpus-001.wav"]);
+    expect(speech.corpusEntries).toEqual([]);
+  });
+});

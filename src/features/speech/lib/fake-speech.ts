@@ -2,6 +2,9 @@ import {
   DEFAULT_DICTATION_SETTINGS,
   SttError,
   type BenchmarkRow,
+  type CorpusEntry,
+  type CorpusFolder,
+  type CorpusWriter,
   type DictationSettings,
   type Speech,
   type SpeechEngine,
@@ -26,6 +29,8 @@ export type FakeSpeechOptions = {
   holdDownload?: boolean;
   /** What the f16 benchmark answers; the strip names both models it is given. */
   benchmarkRows?: readonly BenchmarkRow[];
+  /** The folder the corpus picker answers; null or absent cancels it. */
+  corpusFolder?: CorpusFolder | null;
 };
 
 /** One download the suite is holding open, with the way to settle it. */
@@ -41,6 +46,9 @@ const DOWNLOAD_STOPPED = "The Voice Feature download stopped. Try again.";
 /** One engine call the surface made, in order; a suite can assert its wiring. */
 export type FakeEngineCall =
   "prepare" | "request-permission" | "start" | "stop" | "cancel" | "release" | "benchmark-f16";
+
+/** One corpus call the surface made, in order; a suite can assert its wiring. */
+export type FakeCorpusCall = "pick" | "create" | "record" | "discard";
 
 /** The rows the fake answers when a suite does not name its own. */
 const DEFAULT_BENCHMARK_ROWS: readonly BenchmarkRow[] = [
@@ -71,6 +79,14 @@ export type FakeSpeech = Speech & {
   startSettings: DictationSettings[];
   /** Every `start`'s audio output path, so a suite can read whether a WAV was asked for. */
   startAudioPaths: (string | undefined)[];
+  /** Every corpus call the surface made, in order. */
+  corpusCalls: FakeCorpusCall[];
+  /** The manifest entries the corpus wrote, in order. */
+  corpusEntries: CorpusEntry[];
+  /** The WAV paths the corpus created, in order. */
+  corpusPaths: string[];
+  /** The WAV paths a discarded run deleted, in order. */
+  corpusDiscards: string[];
 };
 
 export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
@@ -272,6 +288,42 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
     },
   };
 
+  const corpusCalls: FakeCorpusCall[] = [];
+  const corpusEntries: CorpusEntry[] = [];
+  const corpusPaths: string[] = [];
+  const corpusDiscards: string[] = [];
+  let corpusRecordings = 0;
+
+  const corpus: CorpusWriter = {
+    async pickFolder() {
+      corpusCalls.push("pick");
+
+      return options.corpusFolder ?? null;
+    },
+
+    async createRecording(folder) {
+      corpusCalls.push("create");
+      corpusRecordings += 1;
+
+      const fileName = `corpus-${String(corpusRecordings).padStart(3, "0")}.wav`;
+      const recording = { folder, fileName, path: `${folder.uri}/${fileName}` };
+
+      corpusPaths.push(recording.path);
+
+      return recording;
+    },
+
+    async record(recording, text) {
+      corpusCalls.push("record");
+      corpusEntries.push({ audio: recording.fileName, text });
+    },
+
+    async discard(recording) {
+      corpusCalls.push("discard");
+      corpusDiscards.push(recording.path);
+    },
+  };
+
   function reportDownloadProgress(bytes: number): void {
     held?.onProgress(Math.min(Math.max(bytes, 0), SPEECH_MODEL_TOTAL_BYTES));
   }
@@ -298,6 +350,7 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
   return {
     engine,
     delivery,
+    corpus,
     emit,
     reportDownloadProgress,
     finishDownload,
@@ -306,5 +359,9 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
     engineCalls,
     startSettings,
     startAudioPaths,
+    corpusCalls,
+    corpusEntries,
+    corpusPaths,
+    corpusDiscards,
   };
 }

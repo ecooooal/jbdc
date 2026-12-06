@@ -1,0 +1,56 @@
+/**
+ * Fixtures shared by the dictation reducer suites. The band's recording
+ * scenarios and the A7 corpus scenarios drive the same reducer from the same
+ * ready surface, so they share one initial state, one Transcript, and the two
+ * helpers that reach a ready or listening surface.
+ */
+import { DEFAULT_DICTATION_SETTINGS, type Transcript } from "@/features/speech";
+import { createReducerTester } from "@/shared/testing/reducer-tester";
+import {
+  createInitialDictationState,
+  dictationReducer,
+  type DictationState,
+} from "../lib/dictation-reducer";
+
+export const TRANSCRIPT: Transcript = {
+  text: "Bias cut in silk",
+  segments: [{ text: "Bias cut in silk", t0: 0, t1: 1_200, sliceIndex: 0 }],
+  language: "en",
+  audioMs: 15_000,
+  finalizeMs: 900,
+};
+
+export const INITIAL: DictationState = {
+  phase: "idle",
+  readiness: "unknown",
+  permission: "unknown",
+  keyboardVisible: false,
+  slices: [],
+  transcript: null,
+  lastRun: null,
+  diagnosticsExpanded: false,
+  settings: DEFAULT_DICTATION_SETTINGS,
+  benchmark: { status: "idle" },
+  notice: null,
+  noticeUntil: null,
+  error: null,
+  startedAt: null,
+  elapsedMs: 0,
+  corpusFolder: null,
+  corpusPicking: false,
+  corpusRecording: null,
+  corpusError: null,
+};
+
+export function dictation() {
+  return createReducerTester(dictationReducer, createInitialDictationState());
+}
+
+export function readyToSpeak() {
+  const tester = dictation();
+
+  tester.send({ type: "readiness-changed", ready: true });
+  tester.send({ type: "permission-changed", granted: true });
+
+  return tester;
+}

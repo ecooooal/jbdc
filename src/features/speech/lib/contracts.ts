@@ -175,8 +175,53 @@ export type VoiceDelivery = {
   delete(): Promise<void>;
 };
 
+/** The folder the A7 corpus writes to, picked with the SDK's directory picker. */
+export type CorpusFolder = {
+  /** The folder's URI; an Android pick answers a content URI. */
+  uri: string;
+  /** The folder's display name, for the diagnostics strip. */
+  name: string;
+};
+
+/** One corpus Dictation's WAV inside the export folder. */
+export type CorpusRecording = {
+  folder: CorpusFolder;
+  /** The WAV's URI, handed to the engine as its audio output path. */
+  path: string;
+  /** The WAV's file name, as the manifest names it. */
+  fileName: string;
+};
+
+/**
+ * One manifest line: a corpus WAV and the text it is expected to produce when
+ * replayed. The settled Transcript of the recording is that stored expectation.
+ */
+export type CorpusEntry = {
+  audio: string;
+  text: string;
+};
+
+/**
+ * The developer-only A7 corpus. WAV recording is off until a folder is picked:
+ * each recording then writes one WAV into it, and a settled Transcript appends
+ * the manifest entry pairing that WAV with its text. A discarded run's WAV is
+ * deleted instead. Failures reject with a plain Error; the diagnostics strip
+ * shows its message.
+ */
+export type CorpusWriter = {
+  /** Opens the SDK's directory picker; resolves null when it is cancelled. */
+  pickFolder(): Promise<CorpusFolder | null>;
+  /** Creates the next WAV in the folder and answers the path the engine writes. */
+  createRecording(folder: CorpusFolder): Promise<CorpusRecording>;
+  /** Appends the manifest entry pairing the settled WAV with its text. */
+  record(recording: CorpusRecording, text: string): Promise<void>;
+  /** Deletes a WAV whose run produced no Transcript. */
+  discard(recording: CorpusRecording): Promise<void>;
+};
+
 /** The one object a provider injects into the Edit and Voice Feature screens. */
 export type Speech = {
   engine: SpeechEngine;
   delivery: VoiceDelivery;
+  corpus: CorpusWriter;
 };

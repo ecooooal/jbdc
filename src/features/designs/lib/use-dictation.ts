@@ -1,7 +1,13 @@
 import { router } from "expo-router";
 import { useEffect, useRef } from "react";
 import { Linking } from "react-native";
-import { formatDictationRun, SttError, type Speech, type SpeechEngine } from "@/features/speech";
+import {
+  formatDictationRun,
+  SttError,
+  type CorpusRecording,
+  type Speech,
+  type SpeechEngine,
+} from "@/features/speech";
 import { useReducerRunner } from "@/shared/hooks/use-reducer-runner";
 import {
   createInitialDictationState,
@@ -20,6 +26,7 @@ const TICK_MS = 250;
 
 const START_FAILED = "Speech recognition could not start.";
 const BENCH_FAILED = "The benchmark could not run.";
+const CORPUS_FAILED = "The corpus folder could not be written.";
 
 type EngineEvent = Parameters<Parameters<SpeechEngine["subscribe"]>[0]>[0];
 
@@ -79,18 +86,38 @@ export function useDictation(
         const run = generation.current + 1;
 
         generation.current = run;
-        speech.engine.start(effect.settings).then(
-          () => {
-            if (generation.current !== run) return;
 
-            dispatch({ type: "engine-started", now: Date.now() });
-          },
-          () => {
-            if (generation.current !== run) return;
+        const begin = async () => {
+          let recording: CorpusRecording | null = null;
+          let failed = false;
 
-            dispatch({ type: "failed", error: { stage: "engine", message: START_FAILED } });
-          },
-        );
+          // The WAV is created before the microphone opens, so the engine
+          // always has a path when its one start call runs.
+          if (effect.folder !== null) {
+            try {
+              recording = await speech.corpus.createRecording(effect.folder);
+            } catch {
+              failed = true;
+            }
+
+            if (generation.current !== run) return;
+            if (failed) dispatch({ type: "corpus-failed", message: CORPUS_FAILED });
+            if (recording !== null) {
+              dispatch({ type: "corpus-recording-created", recording });
+            }
+          }
+
+          await speech.engine.start(effect.settings, recording?.path);
+          if (generation.current !== run) return;
+
+          dispatch({ type: "engine-started", now: Date.now() });
+        };
+
+        begin().catch(() => {
+          if (generation.current !== run) return;
+
+          dispatch({ type: "failed", error: { stage: "engine", message: START_FAILED } });
+        });
         return;
       }
 
@@ -130,6 +157,23 @@ export function useDictation(
             });
           },
         );
+        return;
+
+      case "pick-corpus-folder":
+        speech.corpus.pickFolder().then(
+          (folder) => dispatch({ type: "corpus-folder-picked", folder }),
+          () => dispatch({ type: "corpus-folder-picked", folder: null }),
+        );
+        return;
+
+      case "corpus-record":
+        speech.corpus.record(effect.recording, effect.text).catch(() => {
+          dispatch({ type: "corpus-failed", message: CORPUS_FAILED });
+        });
+        return;
+
+      case "corpus-discard":
+        speech.corpus.discard(effect.recording).catch(() => {});
         return;
 
       case "open-voice-feature":

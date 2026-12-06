@@ -2,23 +2,9 @@ import {
   DEFAULT_DICTATION_SETTINGS,
   type BenchmarkRow,
   type DictationRun,
-  type Transcript,
 } from "@/features/speech";
-import { createReducerTester } from "@/shared/testing/reducer-tester";
-import {
-  createInitialDictationState,
-  dictationCaption,
-  dictationReducer,
-  type DictationState,
-} from "../lib/dictation-reducer";
-
-const TRANSCRIPT: Transcript = {
-  text: "Bias cut in silk",
-  segments: [{ text: "Bias cut in silk", t0: 0, t1: 1_200, sliceIndex: 0 }],
-  language: "en",
-  audioMs: 15_000,
-  finalizeMs: 900,
-};
+import { dictationCaption, type DictationState } from "../lib/dictation-reducer";
+import { INITIAL, TRANSCRIPT, dictation, readyToSpeak } from "./dictation-fixtures";
 
 const RUN: DictationRun = {
   audioMs: 15_000,
@@ -46,37 +32,6 @@ const BENCH_ROWS: readonly BenchmarkRow[] = [
   { model: "q8_0", encodeMs: 1_200, decodeMs: 2_400, batchMs: 300, promptMs: 100 },
   { model: "f16", encodeMs: 1_100, decodeMs: 2_200, batchMs: 320, promptMs: 120 },
 ];
-
-const INITIAL: DictationState = {
-  phase: "idle",
-  readiness: "unknown",
-  permission: "unknown",
-  keyboardVisible: false,
-  slices: [],
-  transcript: null,
-  lastRun: null,
-  diagnosticsExpanded: false,
-  settings: DEFAULT_DICTATION_SETTINGS,
-  benchmark: { status: "idle" },
-  notice: null,
-  noticeUntil: null,
-  error: null,
-  startedAt: null,
-  elapsedMs: 0,
-};
-
-function dictation() {
-  return createReducerTester(dictationReducer, createInitialDictationState());
-}
-
-function readyToSpeak() {
-  const tester = dictation();
-
-  tester.send({ type: "readiness-changed", ready: true });
-  tester.send({ type: "permission-changed", granted: true });
-
-  return tester;
-}
 
 function listening() {
   const tester = readyToSpeak();
@@ -179,7 +134,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
     ]);
 
     tester.send({ type: "engine-started", now: 1_000 });
@@ -189,7 +144,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
     ]);
   });
 
@@ -208,7 +163,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
     ]);
   });
 
@@ -223,7 +178,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
       { type: "stop" },
     ]);
 
@@ -263,7 +218,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
     ]);
 
     tester.send({ type: "transcript", transcript: TRANSCRIPT });
@@ -281,7 +236,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
       { type: "stop" },
     ]);
 
@@ -306,7 +261,7 @@ describe("dictation clearing", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
       { type: "cancel" },
     ]);
 
@@ -334,7 +289,7 @@ describe("dictation clearing", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
       { type: "stop" },
       { type: "cancel" },
     ]);
@@ -354,7 +309,7 @@ describe("dictation clearing", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
     ]);
   });
 
@@ -390,7 +345,7 @@ describe("dictation clearing", () => {
     expect(live.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
       { type: "cancel" },
       { type: "release" },
     ]);
@@ -404,7 +359,7 @@ describe("dictation clearing", () => {
     expect(settled.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, folder: null },
       { type: "release" },
     ]);
   });
@@ -526,6 +481,7 @@ describe("the diagnostics settings", () => {
           audioSource: 7,
           minAvgLogprob: -0.8,
         },
+        folder: null,
       },
     ]);
   });

@@ -4,3 +4,4 @@
  */
 export { createExpoSpeechEngine } from "./lib/expo-speech-engine";
 export { createExpoVoiceDelivery } from "./lib/expo-voice-delivery";
+export { createExpoCorpusWriter } from "./lib/expo-corpus-writer";

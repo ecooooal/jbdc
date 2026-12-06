@@ -1,6 +1,8 @@
 import {
   DEFAULT_DICTATION_SETTINGS,
   type BenchmarkRow,
+  type CorpusFolder,
+  type CorpusRecording,
   type DictationRun,
   type DictationSettings,
   type SttError,
@@ -68,6 +70,14 @@ export type DictationState = {
   /** When "Listening" began; elapsed time is a difference of ticks, not a clock read. */
   startedAt: number | null;
   elapsedMs: number;
+  /** The A7 corpus's export folder; null keeps WAV recording off. */
+  corpusFolder: CorpusFolder | null;
+  /** Whether the SDK's directory picker is open. */
+  corpusPicking: boolean;
+  /** The WAV the live run is writing, or null when no corpus is on. */
+  corpusRecording: CorpusRecording | null;
+  /** The last corpus failure, shown in the strip; the next pick clears it. */
+  corpusError: string | null;
 };
 
 /**
@@ -95,6 +105,10 @@ export type DictationEvent =
   | { type: "benchmark-finished"; rows: readonly BenchmarkRow[] }
   | { type: "benchmark-cancelled" }
   | { type: "benchmark-failed"; message: string }
+  | { type: "corpus-pick-pressed" }
+  | { type: "corpus-folder-picked"; folder: CorpusFolder | null }
+  | { type: "corpus-recording-created"; recording: CorpusRecording }
+  | { type: "corpus-failed"; message: string }
   | { type: "silence"; now: number }
   | { type: "limit-reached" }
   | { type: "failed"; error: { stage: SttError["stage"]; message: string } }
@@ -110,12 +124,15 @@ export type DictationEvent =
 export type DictationEffect =
   | { type: "request-permission" }
   | { type: "prepare" }
-  | { type: "start"; settings: DictationSettings }
+  | { type: "start"; settings: DictationSettings; folder: CorpusFolder | null }
   | { type: "stop" }
   | { type: "cancel" }
   | { type: "release" }
   | { type: "log-run"; run: DictationRun }
   | { type: "benchmark-f16" }
+  | { type: "pick-corpus-folder" }
+  | { type: "corpus-record"; recording: CorpusRecording; text: string }
+  | { type: "corpus-discard"; recording: CorpusRecording }
   | { type: "open-voice-feature" }
   | { type: "open-settings" };
 
@@ -141,6 +158,10 @@ export function createInitialDictationState(): DictationState {
     error: null,
     startedAt: null,
     elapsedMs: 0,
+    corpusFolder: null,
+    corpusPicking: false,
+    corpusRecording: null,
+    corpusError: null,
   };
 }
 
@@ -162,7 +183,15 @@ function withoutText(state: DictationState): DictationState {
     noticeUntil: null,
     startedAt: null,
     elapsedMs: 0,
+    corpusRecording: null,
   };
+}
+
+/** The delete a discarded run owes its WAV, or no effect when none was written. */
+function corpusDiscard(state: DictationState): DictationEffect[] {
+  return state.corpusRecording === null
+    ? []
+    : [{ type: "corpus-discard", recording: state.corpusRecording }];
 }
 
 /**
@@ -285,7 +314,7 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
           phase: "activating",
           error: null,
         },
-        effects: [{ type: "start", settings: state.settings }],
+        effects: [{ type: "start", settings: state.settings, folder: state.corpusFolder }],
       };
     }
     case "engine-started":
@@ -312,20 +341,35 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       if (state.phase !== "listening") return only(state);
 
       return { state: { ...state, phase: "finalizing" }, effects: [{ type: "stop" }] };
-    case "transcript":
+    case "transcript": {
       // A late final from a recording the ✕ discarded finds an idle band and
       // is swallowed here.
       if (state.phase !== "listening" && state.phase !== "finalizing") return only(state);
 
-      return only({
-        ...state,
-        phase: "settled",
-        slices: [],
-        transcript: event.transcript,
-        notice: null,
-        noticeUntil: null,
-        error: null,
-      });
+      const recording = state.corpusRecording;
+      const effects: DictationEffect[] =
+        recording === null
+          ? []
+          : [
+              event.transcript.text.trim() === ""
+                ? { type: "corpus-discard", recording }
+                : { type: "corpus-record", recording, text: event.transcript.text },
+            ];
+
+      return {
+        state: {
+          ...state,
+          phase: "settled",
+          slices: [],
+          transcript: event.transcript,
+          notice: null,
+          noticeUntil: null,
+          error: null,
+          corpusRecording: null,
+        },
+        effects,
+      };
+    }
     case "run":
       // Every run lands, including a discarded one: the strip shows the last
       // and one structured log line keeps the A5 table in logcat.
@@ -380,18 +424,45 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       if (state.benchmark.status !== "running") return only(state);
 
       return only({ ...state, benchmark: { status: "failed", message: event.message } });
+    case "corpus-pick-pressed":
+      // The picker pauses the app, so it never opens over a live microphone.
+      if (isLive(state.phase) || state.corpusPicking) return only(state);
+
+      return {
+        state: { ...state, corpusPicking: true, corpusError: null },
+        effects: [{ type: "pick-corpus-folder" }],
+      };
+    case "corpus-folder-picked":
+      // A cancelled pick is not "turn WAV mode off"; the folder already set
+      // stays until the picker answers with another one.
+      return only({
+        ...state,
+        corpusPicking: false,
+        corpusFolder: event.folder ?? state.corpusFolder,
+        corpusError: null,
+      });
+    case "corpus-recording-created":
+      // A WAV allocated for a run the ✕ already canceled is not adopted.
+      if (state.phase !== "activating") return only(state);
+
+      return only({ ...state, corpusRecording: event.recording });
+    case "corpus-failed":
+      return only({ ...state, corpusError: event.message });
     case "silence":
       // A silent press stops with nothing to keep; the caption says so for two
       // seconds, then the tick that reaches the deadline clears it.
       if (!isLive(state.phase)) return only(state);
 
-      return only({
-        ...withoutText(state),
-        phase: "idle",
-        error: null,
-        notice: "nothing-heard",
-        noticeUntil: event.now + NOTHING_HEARD_MS,
-      });
+      return {
+        state: {
+          ...withoutText(state),
+          phase: "idle",
+          error: null,
+          notice: "nothing-heard",
+          noticeUntil: event.now + NOTHING_HEARD_MS,
+        },
+        effects: corpusDiscard(state),
+      };
     case "limit-reached":
       // The engine's own sixty-second fact: it stops and settles itself, so
       // the reducer only moves the control to "Transcribing…".
@@ -410,7 +481,7 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
             permission: "denied",
             error: null,
           },
-          effects: isLive(state.phase) ? [{ type: "cancel" }] : [],
+          effects: isLive(state.phase) ? [{ type: "cancel" }, ...corpusDiscard(state)] : [],
         };
       }
 
@@ -420,7 +491,7 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
           phase: "error",
           error: event.error,
         },
-        effects: isLive(state.phase) ? [{ type: "cancel" }] : [],
+        effects: isLive(state.phase) ? [{ type: "cancel" }, ...corpusDiscard(state)] : [],
       };
     }
     case "backgrounded":
@@ -431,7 +502,7 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       if (state.phase === "activating") {
         return {
           state: withoutText(state),
-          effects: [{ type: "cancel" }],
+          effects: [{ type: "cancel" }, ...corpusDiscard(state)],
         };
       }
 
@@ -441,14 +512,18 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
 
       return {
         state: createInitialDictationState(),
-        effects: live ? [{ type: "cancel" }, { type: "release" }] : [{ type: "release" }],
+        effects: [
+          ...(live ? [{ type: "cancel" } as const] : []),
+          { type: "release" },
+          ...corpusDiscard(state),
+        ],
       };
     }
     case "cleared": {
       if (isLive(state.phase)) {
         return {
           state: { ...withoutText(state), phase: "idle", error: null },
-          effects: [{ type: "cancel" }],
+          effects: [{ type: "cancel" }, ...corpusDiscard(state)],
         };
       }
 

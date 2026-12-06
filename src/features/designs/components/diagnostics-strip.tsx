@@ -98,7 +98,9 @@ function SettingRow({
  * Edit's flag-build diagnostics: a collapsible strip pinned under the header.
  * Collapsed, it is one mono line for the last Dictation; expanded, it shows
  * that run's times, counts, per-slice ends, raw final text, and the settings it
- * used. It keeps the last run in memory and writes no file or database row.
+ * used. The run strip keeps the last run in memory and writes no file or
+ * database row. Its corpus section picks the A7 export folder; once picked,
+ * later runs write their WAVs and manifest lines there.
  */
 export function DiagnosticsStrip({
   state,
@@ -177,6 +179,31 @@ export function DiagnosticsStrip({
               checked={state.settings.minAvgLogprob !== null}
               onToggle={() => send({ type: "min-avg-logprob-toggled" })}
             />
+          </View>
+
+          <View className="border-border mt-1 gap-2 border-t pt-2">
+            <Button
+              size="sm"
+              variant="outline"
+              accessibilityLabel="Pick corpus folder"
+              disabled={state.corpusPicking}
+              onPress={() => send({ type: "corpus-pick-pressed" })}
+              className="self-start"
+            >
+              <Text variant="monoSm">
+                {state.corpusPicking ? "Picking…" : "Pick corpus folder"}
+              </Text>
+            </Button>
+
+            <Text testID="diagnostics-corpus" variant="monoSm" className="text-muted-foreground">
+              {state.corpusFolder === null ? "corpus off" : `corpus: ${state.corpusFolder.name}`}
+            </Text>
+
+            {state.corpusError !== null ? (
+              <Text testID="diagnostics-corpus-error" variant="monoSm">
+                {state.corpusError}
+              </Text>
+            ) : null}
           </View>
 
           <View className="border-border mt-1 gap-2 border-t pt-2">

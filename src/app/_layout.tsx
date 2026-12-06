@@ -15,7 +15,11 @@ import { DatabaseProvider } from "@/features/database/react";
 import { createExpoImagePicker, createExpoImageStore } from "@/features/images/expo";
 import { ImagePickerProvider, ImageStoreProvider } from "@/features/images/react";
 import { ThemeChoiceProvider, useAppTheme } from "@/features/settings/react";
-import { createExpoSpeechEngine, createExpoVoiceDelivery } from "@/features/speech/expo";
+import {
+  createExpoCorpusWriter,
+  createExpoSpeechEngine,
+  createExpoVoiceDelivery,
+} from "@/features/speech/expo";
 import { SpeechProvider } from "@/features/speech/react";
 import { DETAIL_ARRIVAL } from "@/shared/lib/motion";
 import { NAV_THEME } from "@/shared/lib/theme";
@@ -66,6 +70,7 @@ export default function RootLayout() {
   const [speech] = useState(() => ({
     engine: createExpoSpeechEngine(),
     delivery: createExpoVoiceDelivery(),
+    corpus: createExpoCorpusWriter(),
   }));
 
   // The ledger's three voices: Cormorant Garamond titles, DM Sans text, DM Mono data.
