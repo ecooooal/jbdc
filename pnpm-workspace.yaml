@@ -13,3 +13,6 @@ permissions:
     skills: true
   expo-sqlite:
     skills: true
+
+patchedDependencies:
+  '@fugood/react-native-audio-pcm-stream@1.1.4': patches/@fugood__react-native-audio-pcm-stream@1.1.4.patch

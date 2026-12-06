@@ -1,0 +1,18 @@
+diff --git a/index.js b/index.js
+index d11088e59ef6f6feb3a878101bbf5355297a68ee..f8d83cfcdf008ee20978390e3edd69cb7b918f9b 100644
+--- a/index.js
++++ b/index.js
+@@ -1,6 +1,11 @@
+-import { NativeModules, NativeEventEmitter } from 'react-native';
++import { NativeModules, NativeEventEmitter, Platform } from 'react-native';
+ const { RNLiveAudioStream } = NativeModules;
+-const EventEmitter = RNLiveAudioStream && new NativeEventEmitter(RNLiveAudioStream);
++// The Android module is not an RCTEventEmitter, so it has no addListener or
++// removeListeners and React Native warns when it is passed. Android emits on the
++// global device emitter, so only iOS needs the module argument.
++const EventEmitter = RNLiveAudioStream && new NativeEventEmitter(
++  Platform.OS === 'ios' ? RNLiveAudioStream : null
++);
+ 
+ const AudioRecord = {};
+ 
