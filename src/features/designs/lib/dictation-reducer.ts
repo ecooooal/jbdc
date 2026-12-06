@@ -539,8 +539,11 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       }
 
       if (state.phase === "activating") {
+        // The start is cancelled, so the band returns to idle and the run's
+        // identity moves on: a corpus WAV the ended run allocated is deleted
+        // instead of adopted, and the next press is accepted.
         return {
-          state: withoutText(state),
+          state: { ...withoutText(state), phase: "idle", runId: state.runId + 1 },
           effects: [{ type: "cancel" }, ...corpusDiscard(state)],
         };
       }

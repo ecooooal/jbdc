@@ -229,6 +229,41 @@ describe("dictation recording", () => {
     expect(tester.getState()).toMatchObject({ phase: "settled", transcript: TRANSCRIPT });
   });
 
+  test("backgrounding while the microphone opens returns the band to idle", () => {
+    const tester = readyToSpeak();
+
+    tester.send({ type: "start-pressed" });
+    tester.send({ type: "backgrounded" });
+
+    expect(tester.getState()).toEqual({
+      ...INITIAL,
+      readiness: "ready",
+      permission: "granted",
+      runId: 2,
+    });
+    expect(dictationCaption(tester.getState())).toBe("Tap to speak");
+    expect(tester.getEffects()).toEqual([
+      { type: "request-permission" },
+      { type: "prepare" },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
+      { type: "cancel" },
+    ]);
+  });
+
+  test("a start pressed after backgrounding while activating is accepted", () => {
+    const tester = readyToSpeak();
+
+    tester.send({ type: "start-pressed" });
+    tester.send({ type: "backgrounded" });
+    tester.send({ type: "start-pressed" });
+
+    expect(tester.getState()).toMatchObject({ phase: "activating", runId: 3 });
+    expect(tester.getEffects().filter((effect) => effect.type === "start")).toEqual([
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
+    ]);
+  });
+
   test("backgrounding stops and settles the text it heard", () => {
     const tester = listening();
 

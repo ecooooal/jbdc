@@ -172,6 +172,19 @@ describe("the A7 corpus", () => {
     expect(tester.getEffects()).toContainEqual({ type: "corpus-discard", recording: RECORDING });
   });
 
+  test("a WAV allocated for the run the background ended is deleted rather than adopted", () => {
+    const tester = readyToSpeak();
+
+    tester.send({ type: "corpus-folder-picked", folder: FOLDER });
+    tester.send({ type: "start-pressed" });
+    tester.send({ type: "backgrounded" });
+    tester.send({ type: "corpus-recording-created", recording: RECORDING, runId: 1 });
+
+    expect(tester.getState().corpusRecording).toBeNull();
+    expect(tester.getEffects()).toContainEqual({ type: "corpus-discard", recording: RECORDING });
+    expect(tester.getEffects().filter((effect) => effect.type === "start")).toEqual([]);
+  });
+
   test("a WAV allocated for the run the ✕ ended is discarded and the new run starts once", () => {
     const tester = readyToSpeak();
 
