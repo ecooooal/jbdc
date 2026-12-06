@@ -1,8 +1,4 @@
-import {
-  DEFAULT_DICTATION_SETTINGS,
-  type BenchmarkRow,
-  type DictationRun,
-} from "@/features/speech";
+import { DEFAULT_DICTATION_SETTINGS, type DictationRun } from "@/features/speech";
 import { dictationCaption, type DictationState } from "../lib/dictation-reducer";
 import { INITIAL, TRANSCRIPT, dictation, readyToSpeak } from "./dictation-fixtures";
 
@@ -27,11 +23,6 @@ const LATER_RUN: DictationRun = {
   sliceCount: 3,
   sliceEndReasons: ["max_speech", "silence", "end_of_stream"],
 };
-
-const BENCH_ROWS: readonly BenchmarkRow[] = [
-  { model: "q8_0", encodeMs: 1_200, decodeMs: 2_400, batchMs: 300, promptMs: 100 },
-  { model: "f16", encodeMs: 1_100, decodeMs: 2_200, batchMs: 320, promptMs: 120 },
-];
 
 function listening() {
   const tester = readyToSpeak();
@@ -526,46 +517,5 @@ describe("the diagnostics settings", () => {
         path: null,
       },
     ]);
-  });
-});
-
-describe("the f16 benchmark", () => {
-  test("Pick f16 runs one benchmark and its rows land in the strip", () => {
-    const tester = dictation();
-
-    tester.send({ type: "benchmark-pressed" });
-
-    expect(tester.getState().benchmark).toEqual({ status: "running" });
-    expect(tester.getEffects()).toEqual([{ type: "benchmark-f16" }]);
-
-    tester.send({ type: "benchmark-finished", rows: BENCH_ROWS });
-
-    expect(tester.getState().benchmark).toEqual({ status: "done", rows: BENCH_ROWS });
-    expect(tester.getEffects()).toEqual([{ type: "benchmark-f16" }]);
-  });
-
-  test("cancelling the picker leaves the action ready to try again", () => {
-    const tester = dictation();
-
-    tester.send({ type: "benchmark-pressed" });
-    tester.send({ type: "benchmark-cancelled" });
-
-    expect(tester.getState().benchmark).toEqual({ status: "idle" });
-  });
-
-  test("a failed benchmark names its message and a press starts over", () => {
-    const tester = dictation();
-
-    tester.send({ type: "benchmark-pressed" });
-    tester.send({ type: "benchmark-failed", message: "The benchmark could not run." });
-
-    expect(tester.getState().benchmark).toEqual({
-      status: "failed",
-      message: "The benchmark could not run.",
-    });
-
-    tester.send({ type: "benchmark-pressed" });
-
-    expect(tester.getState().benchmark).toEqual({ status: "running" });
   });
 });

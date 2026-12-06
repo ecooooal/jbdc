@@ -1,6 +1,5 @@
 import {
   DEFAULT_DICTATION_SETTINGS,
-  type BenchmarkRow,
   type CorpusFolder,
   type CorpusRecording,
   type DictationRun,
@@ -36,13 +35,6 @@ export type DictationReadiness = "unknown" | "ready" | "missing";
 /** What the microphone request answered on the last open or focus. */
 export type DictationPermission = "unknown" | "granted" | "denied";
 
-/** The A2 benchmark's one action: idle, running, its rows, or its failure. */
-export type DictationBenchmark =
-  | { status: "idle" }
-  | { status: "running" }
-  | { status: "done"; rows: readonly BenchmarkRow[] }
-  | { status: "failed"; message: string };
-
 export type DictationState = {
   phase: DictationPhase;
   readiness: DictationReadiness;
@@ -59,8 +51,6 @@ export type DictationState = {
   diagnosticsExpanded: boolean;
   /** The settings the next recording starts with; the strip's four switches. */
   settings: DictationSettings;
-  /** The strip's f16 benchmark. */
-  benchmark: DictationBenchmark;
   /** The caption slot's transient line after a silent press. */
   notice: "nothing-heard" | null;
   /** When the transient notice goes; the tick that reaches it clears it. */
@@ -105,10 +95,6 @@ export type DictationEvent =
   | { type: "max-slice-toggled" }
   | { type: "audio-source-toggled" }
   | { type: "min-avg-logprob-toggled" }
-  | { type: "benchmark-pressed" }
-  | { type: "benchmark-finished"; rows: readonly BenchmarkRow[] }
-  | { type: "benchmark-cancelled" }
-  | { type: "benchmark-failed"; message: string }
   | { type: "corpus-pick-pressed" }
   | { type: "corpus-folder-picked"; folder: CorpusFolder | null }
   | { type: "expected-text-changed"; text: string }
@@ -135,7 +121,6 @@ export type DictationEffect =
   | { type: "cancel" }
   | { type: "release" }
   | { type: "log-run"; run: DictationRun }
-  | { type: "benchmark-f16" }
   | { type: "pick-corpus-folder" }
   | { type: "corpus-record"; recording: CorpusRecording; text: string; runId: number }
   | { type: "corpus-discard"; recording: CorpusRecording }
@@ -158,7 +143,6 @@ export function createInitialDictationState(): DictationState {
     lastRun: null,
     diagnosticsExpanded: false,
     settings: DEFAULT_DICTATION_SETTINGS,
-    benchmark: { status: "idle" },
     notice: null,
     noticeUntil: null,
     error: null,
@@ -424,25 +408,6 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
           minAvgLogprob: state.settings.minAvgLogprob === null ? -0.8 : null,
         },
       });
-    case "benchmark-pressed":
-      if (state.benchmark.status === "running") return only(state);
-
-      return {
-        state: { ...state, benchmark: { status: "running" } },
-        effects: [{ type: "benchmark-f16" }],
-      };
-    case "benchmark-finished":
-      if (state.benchmark.status !== "running") return only(state);
-
-      return only({ ...state, benchmark: { status: "done", rows: event.rows } });
-    case "benchmark-cancelled":
-      if (state.benchmark.status !== "running") return only(state);
-
-      return only({ ...state, benchmark: { status: "idle" } });
-    case "benchmark-failed":
-      if (state.benchmark.status !== "running") return only(state);
-
-      return only({ ...state, benchmark: { status: "failed", message: event.message } });
     case "corpus-pick-pressed":
       // The picker pauses the app, so it never opens over a live microphone.
       if (isLive(state.phase) || state.corpusPicking) return only(state);
