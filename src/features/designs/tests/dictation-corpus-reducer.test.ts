@@ -18,11 +18,22 @@ describe("the A7 corpus", () => {
     fileName: "corpus-002.wav",
   };
 
-  /** A ready surface whose folder has been picked and whose run has a WAV. */
-  function corpusListening() {
+  const EXPECTED_TEXT = "Bias cut in raw silk";
+
+  /** A ready surface with the folder picked and the next run's expected text typed. */
+  function corpusReady() {
     const tester = readyToSpeak();
 
     tester.send({ type: "corpus-folder-picked", folder: FOLDER });
+    tester.send({ type: "expected-text-changed", text: EXPECTED_TEXT });
+
+    return tester;
+  }
+
+  /** A corpus-ready surface whose run has a WAV and a live microphone. */
+  function corpusListening() {
+    const tester = corpusReady();
+
     tester.send({ type: "start-pressed" });
     tester.send({ type: "corpus-recording-created", recording: RECORDING, runId: 1 });
     tester.send({ type: "engine-started", now: 1_000 });
@@ -52,6 +63,7 @@ describe("the A7 corpus", () => {
       corpusFolder: FOLDER,
     });
 
+    tester.send({ type: "expected-text-changed", text: EXPECTED_TEXT });
     tester.send({ type: "start-pressed" });
 
     expect(tester.getEffects()).toEqual([
@@ -69,6 +81,41 @@ describe("the A7 corpus", () => {
       { type: "pick-corpus-folder" },
       { type: "create-corpus-recording", folder: FOLDER, runId: 1 },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: RECORDING.path },
+    ]);
+  });
+
+  test("a start with a picked folder and no expected text records nothing and asks for the text", () => {
+    const tester = readyToSpeak();
+
+    tester.send({ type: "corpus-folder-picked", folder: FOLDER });
+    tester.send({ type: "start-pressed" });
+
+    expect(tester.getState()).toMatchObject({
+      phase: "idle",
+      corpusFolder: FOLDER,
+      corpusError: "Type the expected text before recording.",
+    });
+    expect(tester.getEffects()).toEqual([{ type: "request-permission" }, { type: "prepare" }]);
+  });
+
+  test("typing the expected text clears the request and lets the next start record", () => {
+    const tester = readyToSpeak();
+
+    tester.send({ type: "corpus-folder-picked", folder: FOLDER });
+    tester.send({ type: "start-pressed" });
+    tester.send({ type: "expected-text-changed", text: EXPECTED_TEXT });
+
+    expect(tester.getState()).toMatchObject({
+      corpusExpectedText: EXPECTED_TEXT,
+      corpusError: null,
+    });
+
+    tester.send({ type: "start-pressed" });
+
+    expect(tester.getEffects()).toEqual([
+      { type: "request-permission" },
+      { type: "prepare" },
+      { type: "create-corpus-recording", folder: FOLDER, runId: 1 },
     ]);
   });
 
@@ -109,9 +156,8 @@ describe("the A7 corpus", () => {
   });
 
   test("a WAV that cannot be created starts the engine without one", () => {
-    const tester = readyToSpeak();
+    const tester = corpusReady();
 
-    tester.send({ type: "corpus-folder-picked", folder: FOLDER });
     tester.send({ type: "start-pressed" });
     tester.send({
       type: "corpus-failed",
@@ -162,9 +208,8 @@ describe("the A7 corpus", () => {
   });
 
   test("a WAV allocated after the ✕ is deleted rather than adopted", () => {
-    const tester = readyToSpeak();
+    const tester = corpusReady();
 
-    tester.send({ type: "corpus-folder-picked", folder: FOLDER });
     tester.send({ type: "start-pressed" });
     tester.send({ type: "cleared" });
     tester.send({ type: "corpus-recording-created", recording: RECORDING, runId: 1 });
@@ -174,9 +219,8 @@ describe("the A7 corpus", () => {
   });
 
   test("a WAV allocated for the run the background ended is deleted rather than adopted", () => {
-    const tester = readyToSpeak();
+    const tester = corpusReady();
 
-    tester.send({ type: "corpus-folder-picked", folder: FOLDER });
     tester.send({ type: "start-pressed" });
     tester.send({ type: "backgrounded" });
     const before = tester.getEffects().length;
@@ -189,9 +233,8 @@ describe("the A7 corpus", () => {
   });
 
   test("a WAV allocated for the run the ✕ ended is discarded and the new run starts once", () => {
-    const tester = readyToSpeak();
+    const tester = corpusReady();
 
-    tester.send({ type: "corpus-folder-picked", folder: FOLDER });
     tester.send({ type: "start-pressed" });
     tester.send({ type: "cleared" });
     tester.send({ type: "start-pressed" });
@@ -217,9 +260,8 @@ describe("the A7 corpus", () => {
   });
 
   test("a corpus failure for the run the ✕ ended does not start the new run", () => {
-    const tester = readyToSpeak();
+    const tester = corpusReady();
 
-    tester.send({ type: "corpus-folder-picked", folder: FOLDER });
     tester.send({ type: "start-pressed" });
     tester.send({ type: "cleared" });
     tester.send({ type: "start-pressed" });
@@ -238,9 +280,8 @@ describe("the A7 corpus", () => {
   });
 
   test("a WAV allocated after Edit closes is deleted rather than adopted", () => {
-    const tester = readyToSpeak();
+    const tester = corpusReady();
 
-    tester.send({ type: "corpus-folder-picked", folder: FOLDER });
     tester.send({ type: "start-pressed" });
     tester.send({ type: "visit-closed" });
     tester.send({ type: "corpus-recording-created", recording: RECORDING, runId: 1 });

@@ -550,6 +550,7 @@ describe("the A7 corpus in the flag build", () => {
 
     await openDictation(speech, design.id);
     await pickCorpusFolder();
+    await userEvent.type(screen.getByLabelText("Expected text"), "Bias cut in raw silk");
     await startRecording();
 
     await hear(speech, { type: "silence" });

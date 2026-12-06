@@ -19,6 +19,9 @@ import {
 /** How long the caption slot says "Nothing heard" after a silent press. */
 export const NOTHING_HEARD_MS = 2_000;
 
+/** What the strip says when a corpus start has no expected text to pair the WAV with. */
+const CORPUS_TEXT_REQUIRED = "Type the expected text before recording.";
+
 /** One slice of the band's text: a settled final, or the draft still open. */
 export type DictationSlice = {
   sliceIndex: number;
@@ -70,7 +73,7 @@ export type DictationState = {
   corpusRecording: CorpusRecording | null;
   /** The text the developer typed as the next WAV's expected text. */
   corpusExpectedText: string;
-  /** The last corpus failure, shown in the strip; the next pick clears it. */
+  /** The last corpus failure or refusal, shown in the strip; the next pick or text change clears it. */
   corpusError: string | null;
 };
 
@@ -300,6 +303,13 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       if (state.readiness !== "ready" || state.permission !== "granted") return only(state);
       if (isLive(state.phase)) return only(state);
 
+      // A picked folder makes every Dictation a corpus run, and a run with no
+      // expected text has no manifest line to pair. Refuse before the WAV
+      // exists, so nothing needs deleting.
+      if (state.corpusFolder !== null && state.corpusExpectedText.trim() === "") {
+        return only({ ...state, corpusError: CORPUS_TEXT_REQUIRED });
+      }
+
       const runId = state.runId + 1;
 
       return {
@@ -426,7 +436,8 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
         corpusError: null,
       });
     case "expected-text-changed":
-      return only({ ...state, corpusExpectedText: event.text });
+      // Typing the expectation clears the refusal the last start left.
+      return only({ ...state, corpusExpectedText: event.text, corpusError: null });
     case "corpus-recording-created":
       // Only the run the surface is waiting on adopts its WAV: one allocated
       // for a run the ✕ or a leave ended, or for a run a new start replaced,
