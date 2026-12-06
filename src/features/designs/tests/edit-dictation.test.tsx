@@ -235,6 +235,18 @@ describe("dictating while Edit is busy elsewhere", () => {
     expect(screen.getByTestId("dictation-control")).toBeTruthy();
   });
 
+  test("the mount read hides the resting control when the keys are already up", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    // The effect's timing is not observable here: this covers the reading,
+    // not the painted frame.
+    mockKeyboard.visible = true;
+    await openDictation(speech, design.id);
+
+    expect(screen.queryByTestId("dictation-control")).toBeNull();
+  });
+
   test("the settled band hides with the keyboard and returns on dismiss", async () => {
     const design = newDesign();
     const speech = readySpeech();

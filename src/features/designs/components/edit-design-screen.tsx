@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from "expo-router";
 import { ChevronLeft, Trash2 } from "lucide-react-native";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { AppState, Keyboard, Pressable, View, type TextInputInstance } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -113,11 +113,11 @@ export function EditDesignScreen({
   /**
    * The keyboard's visibility is one dictation fact: the stable control hides
    * while the keys are up only when it is idle, and the settled band hides
-   * with them and returns on dismiss. The keyboard controller announces the
-   * lead edge of the move; its settled state is read once at mount so a screen
-   * that opens under the keys starts hidden.
+   * with them and returns on dismiss. The controller's settled state is read
+   * before paint so the first painted frame already carries it; its two
+   * lead-edge events report later moves.
    */
-  useEffect(() => {
+  useLayoutEffect(() => {
     sendDictation({ type: "keyboard-changed", visible: KeyboardController.isVisible() });
 
     const show = KeyboardEvents.addListener("keyboardWillShow", () =>
