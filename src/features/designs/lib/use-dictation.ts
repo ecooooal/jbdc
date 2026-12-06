@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useEffect, useRef } from "react";
 import { Linking } from "react-native";
-import type { Speech, SpeechEngine } from "@/features/speech";
+import { formatDictationRun, type Speech, type SpeechEngine } from "@/features/speech";
 import { useReducerRunner } from "@/shared/hooks/use-reducer-runner";
 import {
   createInitialDictationState,
@@ -78,7 +78,7 @@ export function useDictation(
         const run = generation.current + 1;
 
         generation.current = run;
-        speech.engine.start().then(
+        speech.engine.start(effect.settings).then(
           () => {
             if (generation.current !== run) return;
 
@@ -105,6 +105,11 @@ export function useDictation(
       case "release":
         generation.current += 1;
         speech.engine.release().catch(() => {});
+        return;
+
+      case "log-run":
+        // The A5 table is assembled from logcat; the strip only keeps one run.
+        console.log(formatDictationRun(effect.run));
         return;
 
       case "open-voice-feature":

@@ -1,4 +1,4 @@
-import type { DictationRun, Transcript } from "@/features/speech";
+import { DEFAULT_DICTATION_SETTINGS, type DictationRun, type Transcript } from "@/features/speech";
 import { createReducerTester } from "@/shared/testing/reducer-tester";
 import {
   createInitialDictationState,
@@ -46,6 +46,7 @@ const INITIAL: DictationState = {
   transcript: null,
   lastRun: null,
   diagnosticsExpanded: false,
+  settings: DEFAULT_DICTATION_SETTINGS,
   notice: null,
   noticeUntil: null,
   error: null,
@@ -167,7 +168,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start" },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
     ]);
 
     tester.send({ type: "engine-started", now: 1_000 });
@@ -177,7 +178,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start" },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
     ]);
   });
 
@@ -196,7 +197,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start" },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
     ]);
   });
 
@@ -211,7 +212,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start" },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
       { type: "stop" },
     ]);
 
@@ -251,7 +252,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start" },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
     ]);
 
     tester.send({ type: "transcript", transcript: TRANSCRIPT });
@@ -269,7 +270,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start" },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
       { type: "stop" },
     ]);
 
@@ -294,7 +295,7 @@ describe("dictation clearing", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start" },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
       { type: "cancel" },
     ]);
 
@@ -322,7 +323,7 @@ describe("dictation clearing", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start" },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
       { type: "stop" },
       { type: "cancel" },
     ]);
@@ -342,7 +343,7 @@ describe("dictation clearing", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start" },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
     ]);
   });
 
@@ -378,7 +379,7 @@ describe("dictation clearing", () => {
     expect(live.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start" },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
       { type: "cancel" },
       { type: "release" },
     ]);
@@ -392,7 +393,7 @@ describe("dictation clearing", () => {
     expect(settled.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
-      { type: "start" },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS },
       { type: "release" },
     ]);
   });
@@ -421,12 +422,22 @@ describe("the diagnostics strip", () => {
     tester.send({ type: "run", run: RUN });
 
     expect(tester.getState()).toEqual({ ...INITIAL, lastRun: RUN });
-    expect(tester.getEffects()).toEqual([]);
 
     tester.send({ type: "run", run: LATER_RUN });
 
     expect(tester.getState()).toEqual({ ...INITIAL, lastRun: LATER_RUN });
-    expect(tester.getEffects()).toEqual([]);
+  });
+
+  test("every run asks for exactly one log line, even when the strip replaces it", () => {
+    const tester = dictation();
+
+    tester.send({ type: "run", run: RUN });
+    tester.send({ type: "run", run: LATER_RUN });
+
+    expect(tester.getEffects()).toEqual([
+      { type: "log-run", run: RUN },
+      { type: "log-run", run: LATER_RUN },
+    ]);
   });
 
   test("the strip opens and closes its details without losing the run", () => {
@@ -440,12 +451,10 @@ describe("the diagnostics strip", () => {
       lastRun: RUN,
       diagnosticsExpanded: true,
     });
-    expect(tester.getEffects()).toEqual([]);
 
     tester.send({ type: "diagnostics-toggled" });
 
     expect(tester.getState()).toEqual({ ...INITIAL, lastRun: RUN });
-    expect(tester.getEffects()).toEqual([]);
   });
 
   test("a new run leaves the strip open when it was open", () => {
@@ -459,5 +468,54 @@ describe("the diagnostics strip", () => {
       lastRun: RUN,
       diagnosticsExpanded: true,
     });
+  });
+});
+
+describe("the diagnostics settings", () => {
+  test("each switch flips its one setting", () => {
+    const tester = dictation();
+
+    tester.send({ type: "drafts-toggled" });
+    tester.send({ type: "max-slice-toggled" });
+    tester.send({ type: "audio-source-toggled" });
+    tester.send({ type: "min-avg-logprob-toggled" });
+
+    expect(tester.getState().settings).toEqual({
+      drafts: false,
+      maxSliceSeconds: 30,
+      audioSource: 7,
+      minAvgLogprob: -0.8,
+    });
+
+    tester.send({ type: "drafts-toggled" });
+    tester.send({ type: "max-slice-toggled" });
+    tester.send({ type: "audio-source-toggled" });
+    tester.send({ type: "min-avg-logprob-toggled" });
+
+    expect(tester.getState().settings).toEqual(DEFAULT_DICTATION_SETTINGS);
+  });
+
+  test("a recording starts with the settings the strip shows", () => {
+    const tester = readyToSpeak();
+
+    tester.send({ type: "drafts-toggled" });
+    tester.send({ type: "max-slice-toggled" });
+    tester.send({ type: "audio-source-toggled" });
+    tester.send({ type: "min-avg-logprob-toggled" });
+    tester.send({ type: "start-pressed" });
+
+    expect(tester.getEffects()).toEqual([
+      { type: "request-permission" },
+      { type: "prepare" },
+      {
+        type: "start",
+        settings: {
+          drafts: false,
+          maxSliceSeconds: 30,
+          audioSource: 7,
+          minAvgLogprob: -0.8,
+        },
+      },
+    ]);
   });
 });

@@ -112,8 +112,11 @@ export type SpeechEngine = {
    * the first tap.
    */
   requestPermission(): Promise<void>;
-  /** Starts one recording; resolves after the audio stream starts. */
-  start(): Promise<void>;
+  /**
+   * Starts one recording with these settings; resolves after the audio stream
+   * starts. The strip's switches decide the next start.
+   */
+  start(settings: DictationSettings): Promise<void>;
   /**
    * Stops, closes the open slice as `end_of_stream`, emits the settled
    * `transcript` event, and resolves. Idempotent.

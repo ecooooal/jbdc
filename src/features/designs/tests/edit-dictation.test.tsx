@@ -48,8 +48,12 @@ jest.mock("expo-router", () => jest.requireActual("./edit-router-mock"));
 
 setupEditDesignFixtures();
 
+let consoleLog: jest.SpyInstance;
+
 beforeEach(() => {
   jest.clearAllMocks();
+  // Every run logs one structured line; suites read it from this spy.
+  consoleLog = jest.spyOn(console, "log").mockImplementation();
 });
 
 afterEach(() => {
@@ -351,6 +355,44 @@ describe("the diagnostics strip", () => {
     expect(summary).toHaveTextContent("audio 15.0s · final 1.8s · 3 drafts · 2 slices");
     expect(summary.props.numberOfLines).toBe(1);
     expect(summary.props.className).toContain("font-mono");
+  });
+
+  test("each switch carries its setting into the next run", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+    await userEvent.press(screen.getByTestId("diagnostics-toggle"));
+
+    await userEvent.press(screen.getByRole("switch", { name: "Drafts" }));
+    await userEvent.press(screen.getByRole("switch", { name: "Max slice" }));
+    await userEvent.press(screen.getByRole("switch", { name: "Audio source" }));
+    await userEvent.press(screen.getByRole("switch", { name: "Min avg logprob" }));
+
+    await startRecording();
+
+    expect(speech.startSettings).toEqual([
+      { drafts: false, maxSliceSeconds: 30, audioSource: 7, minAvgLogprob: -0.8 },
+    ]);
+  });
+
+  test("every run emits one structured log line for logcat", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+    await hear(speech, { type: "run", run: RUN });
+    await hear(speech, { type: "run", run: { ...RUN, audioMs: 30_000 } });
+
+    expect(consoleLog).toHaveBeenCalledTimes(2);
+
+    const [line] = consoleLog.mock.calls[0];
+
+    expect(line.startsWith("[dictation] ")).toBe(true);
+    expect(JSON.parse(line.slice("[dictation] ".length))).toMatchObject({
+      audioMs: 15_000,
+      draftCount: 3,
+    });
   });
 
   test("the expanded strip shows the last run's timings, counts, ends, raw final, and settings", async () => {

@@ -1,10 +1,12 @@
 /**
  * Speech — the offline dictation capability. It owns the `SpeechEngine` and
  * `VoiceDelivery` contracts, the Voice Feature's model manifest and readiness,
- * and the transcript builder. It imports no recognizer, file system, database,
- * or React; the adapters sit behind these contracts and CI uses the fake.
+ * the transcript builder, and the one structured line every run logs. It
+ * imports no recognizer, file system, database, or React; the adapters sit
+ * behind these contracts and CI uses the fake.
  */
-export { SttError } from "./lib/contracts";
+export { DEFAULT_DICTATION_SETTINGS, SttError } from "./lib/contracts";
+export { formatDictationRun } from "./lib/dictation-run";
 export type {
   DictationRun,
   DictationSettings,

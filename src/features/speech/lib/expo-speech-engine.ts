@@ -355,10 +355,11 @@ export function createExpoSpeechEngine(): SpeechEngine {
       }
     },
 
-    async start() {
+    async start(nextSettings) {
       if (recording || stopping !== null) return;
 
       const requestedAt = Date.now();
+      const activeSettings = nextSettings;
 
       if (Platform.OS === "android") {
         const granted = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
@@ -377,7 +378,7 @@ export function createExpoSpeechEngine(): SpeechEngine {
         { whisperContext, vadContext, audioStream },
         {
           vadPreset: "default",
-          vadOptions: { maxSpeechDurationS: 15 },
+          vadOptions: { maxSpeechDurationS: activeSettings.maxSliceSeconds },
           // 'auto' fits the encoder window to each slice. Without it every slice
           // pays the model's full 30 s encode, so a 2 s tail costs as much as a
           // 15 s one.
@@ -397,13 +398,14 @@ export function createExpoSpeechEngine(): SpeechEngine {
             singleSegment: true,
             temperatureInc: 0,
           },
+          minAvgLogprob: activeSettings.minAvgLogprob ?? undefined,
           realtimeProcessingPauseMs: 400,
           promptPreviousSlices: true,
           audioStreamConfig: {
             sampleRate: 16_000,
             channels: 1,
             bitsPerSample: 16,
-            audioSource: 6,
+            audioSource: activeSettings.audioSource,
             // 100 ms at 16 kHz mono 16-bit. The stream drops its first two
             // buffers to shed the click, so the 16 KB default lost 1.02 s of
             // speech on every start; this bounds the loss to 200 ms.
@@ -411,13 +413,15 @@ export function createExpoSpeechEngine(): SpeechEngine {
           },
         },
         {
-          onBeginTranscribe: async () => true,
+          // Drafts off skips every provisional decode but keeps the finals.
+          onBeginTranscribe: async ({ isFinal }) => activeSettings.drafts || isFinal,
           onTranscribe: handleTranscribe,
           onVad: handleVad,
           onError: handleError,
         },
       );
 
+      settings = activeSettings;
       finals.clear();
       sliceEndReasons = new Map();
       maxEndSample = 0;

@@ -1,6 +1,7 @@
 import {
   DEFAULT_DICTATION_SETTINGS,
   SttError,
+  type DictationSettings,
   type Speech,
   type SpeechEngine,
   type SpeechEngineEvent,
@@ -57,12 +58,16 @@ export type FakeSpeech = Speech & {
   deleteSteps: ("release" | "delete")[];
   /** Every engine call the surface asked for, in order. */
   engineCalls: FakeEngineCall[];
+  /** Every `start`'s settings, so a suite can read what the strip asked for. */
+  startSettings: DictationSettings[];
 };
 
 export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
   const listeners = new Set<(event: SpeechEngineEvent) => void>();
   const deleteSteps: ("release" | "delete")[] = [];
   const engineCalls: FakeEngineCall[] = [];
+  const startSettings: DictationSettings[] = [];
+  let recordingSettings = DEFAULT_DICTATION_SETTINGS;
   /** The drafts and finals this recording has reported, by slice. */
   const slices = new Map<number, { text: string; final: boolean }>();
 
@@ -101,8 +106,10 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
       if (permission === "denied") throw new SttError("permission", "Microphone off.");
     },
 
-    async start() {
+    async start(settings) {
       engineCalls.push("start");
+      startSettings.push(settings);
+      recordingSettings = settings;
 
       if (permission === "denied") {
         emit({ type: "error", error: new SttError("permission", "Microphone off.") });
@@ -152,7 +159,7 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
           sliceEndReasons: settled.map(() => "end_of_stream"),
           rawFinalCharacters: [...text].length,
           rawFinalPreview: rawFinalPreview(text),
-          settings: DEFAULT_DICTATION_SETTINGS,
+          settings: recordingSettings,
         },
       });
       draftCount = 0;
@@ -256,5 +263,6 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
     failDownload,
     deleteSteps,
     engineCalls,
+    startSettings,
   };
 }

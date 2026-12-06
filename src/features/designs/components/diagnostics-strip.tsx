@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 import type { DictationRun, DictationSettings } from "@/features/speech";
 import { Icon } from "@/shared/components/ui/icon";
+import { Switch } from "@/shared/components/ui/switch";
 import { Text } from "@/shared/components/ui/text";
 import type { DictationEvent, DictationState } from "../lib/dictation-reducer";
 
@@ -53,6 +54,36 @@ function settingsLine(settings: DictationSettings): string {
   return `settings: drafts ${settings.drafts ? "on" : "off"} · slice ${
     settings.maxSliceSeconds
   }s · source ${settings.audioSource} · logprob ${logprob}`;
+}
+
+/** One diagnostics setting: its name, its current value, and the switch that flips it. */
+function SettingRow({
+  label,
+  value,
+  checked,
+  onToggle,
+}: {
+  label: string;
+  value: string;
+  checked: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <View className="flex-row items-center gap-2">
+      <Text variant="monoSm" className="flex-1">
+        {label}
+      </Text>
+      <Text variant="monoSm" className="text-muted-foreground">
+        {value}
+      </Text>
+      <Switch
+        accessibilityRole="switch"
+        accessibilityLabel={label}
+        checked={checked}
+        onCheckedChange={onToggle}
+      />
+    </View>
+  );
 }
 
 /**
@@ -112,6 +143,33 @@ export function DiagnosticsStrip({
               No run yet
             </Text>
           )}
+
+          <View className="border-border mt-1 gap-1 border-t pt-2">
+            <SettingRow
+              label="Drafts"
+              value={state.settings.drafts ? "on" : "off"}
+              checked={state.settings.drafts}
+              onToggle={() => send({ type: "drafts-toggled" })}
+            />
+            <SettingRow
+              label="Max slice"
+              value={`${state.settings.maxSliceSeconds}s`}
+              checked={state.settings.maxSliceSeconds === 30}
+              onToggle={() => send({ type: "max-slice-toggled" })}
+            />
+            <SettingRow
+              label="Audio source"
+              value={String(state.settings.audioSource)}
+              checked={state.settings.audioSource === 7}
+              onToggle={() => send({ type: "audio-source-toggled" })}
+            />
+            <SettingRow
+              label="Min avg logprob"
+              value={state.settings.minAvgLogprob === null ? "unset" : "-0.8"}
+              checked={state.settings.minAvgLogprob !== null}
+              onToggle={() => send({ type: "min-avg-logprob-toggled" })}
+            />
+          </View>
         </View>
       ) : null}
     </View>

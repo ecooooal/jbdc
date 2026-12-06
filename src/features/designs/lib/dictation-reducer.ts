@@ -1,4 +1,10 @@
-import type { DictationRun, SttError, Transcript } from "@/features/speech";
+import {
+  DEFAULT_DICTATION_SETTINGS,
+  type DictationRun,
+  type DictationSettings,
+  type SttError,
+  type Transcript,
+} from "@/features/speech";
 
 /**
  * The Edit screen's dictation slice: the band and the floating control. The
@@ -41,6 +47,8 @@ export type DictationState = {
   lastRun: DictationRun | null;
   /** Whether the diagnostics strip shows its details. */
   diagnosticsExpanded: boolean;
+  /** The settings the next recording starts with; the strip's four switches. */
+  settings: DictationSettings;
   /** The caption slot's transient line after a silent press. */
   notice: "nothing-heard" | null;
   /** When the transient notice goes; the tick that reaches it clears it. */
@@ -69,6 +77,10 @@ export type DictationEvent =
   | { type: "transcript"; transcript: Transcript }
   | { type: "run"; run: DictationRun }
   | { type: "diagnostics-toggled" }
+  | { type: "drafts-toggled" }
+  | { type: "max-slice-toggled" }
+  | { type: "audio-source-toggled" }
+  | { type: "min-avg-logprob-toggled" }
   | { type: "silence"; now: number }
   | { type: "limit-reached" }
   | { type: "failed"; error: { stage: SttError["stage"]; message: string } }
@@ -84,10 +96,11 @@ export type DictationEvent =
 export type DictationEffect =
   | { type: "request-permission" }
   | { type: "prepare" }
-  | { type: "start" }
+  | { type: "start"; settings: DictationSettings }
   | { type: "stop" }
   | { type: "cancel" }
   | { type: "release" }
+  | { type: "log-run"; run: DictationRun }
   | { type: "open-voice-feature" }
   | { type: "open-settings" };
 
@@ -106,6 +119,7 @@ export function createInitialDictationState(): DictationState {
     transcript: null,
     lastRun: null,
     diagnosticsExpanded: false,
+    settings: DEFAULT_DICTATION_SETTINGS,
     notice: null,
     noticeUntil: null,
     error: null,
@@ -255,7 +269,7 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
           phase: "activating",
           error: null,
         },
-        effects: [{ type: "start" }],
+        effects: [{ type: "start", settings: state.settings }],
       };
     }
     case "engine-started":
@@ -297,10 +311,40 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
         error: null,
       });
     case "run":
-      // Every run lands, including a discarded one: the strip shows the last.
-      return only({ ...state, lastRun: event.run });
+      // Every run lands, including a discarded one: the strip shows the last
+      // and one structured log line keeps the A5 table in logcat.
+      return {
+        state: { ...state, lastRun: event.run },
+        effects: [{ type: "log-run", run: event.run }],
+      };
     case "diagnostics-toggled":
       return only({ ...state, diagnosticsExpanded: !state.diagnosticsExpanded });
+    case "drafts-toggled":
+      return only({ ...state, settings: { ...state.settings, drafts: !state.settings.drafts } });
+    case "max-slice-toggled":
+      return only({
+        ...state,
+        settings: {
+          ...state.settings,
+          maxSliceSeconds: state.settings.maxSliceSeconds === 15 ? 30 : 15,
+        },
+      });
+    case "audio-source-toggled":
+      return only({
+        ...state,
+        settings: {
+          ...state.settings,
+          audioSource: state.settings.audioSource === 6 ? 7 : 6,
+        },
+      });
+    case "min-avg-logprob-toggled":
+      return only({
+        ...state,
+        settings: {
+          ...state.settings,
+          minAvgLogprob: state.settings.minAvgLogprob === null ? -0.8 : null,
+        },
+      });
     case "silence":
       // A silent press stops with nothing to keep; the caption says so for two
       // seconds, then the tick that reaches the deadline clears it.
