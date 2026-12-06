@@ -53,6 +53,7 @@ function AppNavigator() {
         <Stack.Screen name="designs/[id]/history" />
         <Stack.Screen name="taxonomy" />
         <Stack.Screen name="trash" />
+        <Stack.Screen name="voice-feature" />
       </Stack>
       <PortalHost />
     </ThemeProvider>

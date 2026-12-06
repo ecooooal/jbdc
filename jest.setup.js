@@ -38,6 +38,26 @@ jest.mock("react-native-reanimated", () => {
     // Animated styles are worked out in a worklet; running the factory once
     // against the stand-in's values keeps it callable.
     useAnimatedStyle: (factory) => factory(),
+    // A derived value is only a snapshot in the stand-in: the worklet reads a
+    // plain number, as the progress bar's width does.
+    useDerivedValue: (factory) => {
+      const value = factory();
+
+      return { value, get: () => value };
+    },
+    // The progress bar interpolates its percentage into a width; the stand-in
+    // answers the same linear stop, clamped like the real Extrapolation.CLAMP.
+    interpolate: (value, input, output) => {
+      if (value <= input[0]) return output[0];
+      if (value >= input[input.length - 1]) return output[output.length - 1];
+      const index = input.findIndex((stop, at) => at > 0 && value <= stop);
+      const start = input[index - 1];
+      const end = input[index];
+      const fraction = (value - start) / (end - start);
+      return output[index - 1] + fraction * (output[index] - output[index - 1]);
+    },
+    withSpring: (toValue) => toValue,
+    Extrapolation: { CLAMP: "clamp" },
     // The stage tabs' fill and press share one value each; the stand-in keeps
     // the get/set surface and resolves each timing to its target value.
     useSharedValue: (initial) => {
