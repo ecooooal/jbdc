@@ -233,6 +233,14 @@ export function createExpoSpeechEngine(): SpeechEngine {
             finalizeMs: Date.now() - finalizedAt,
           });
 
+          // Temporary until #157's diagnostics strip: one line per run in Metro,
+          // enough to tell backlog (settle > audio) from a slow single pass.
+          if (__DEV__) {
+            console.log(
+              `[dictation] audio=${transcript.audioMs}ms settle=${transcript.finalizeMs}ms slices=${finals.size}`,
+            );
+          }
+
           emit({ type: "transcript", transcript });
         }
       } catch {
@@ -308,8 +316,20 @@ export function createExpoSpeechEngine(): SpeechEngine {
         {
           vadPreset: "default",
           vadOptions: { maxSpeechDurationS: 15 },
-          transcribeOptions: { language: "en", maxThreads: 4, suppressNst: true },
-          draftTranscribeOptions: { language: "en", maxThreads: 2 },
+          // 'auto' fits the encoder window to each slice. Without it every slice
+          // pays the model's full 30 s encode, so a 2 s tail costs as much as a
+          // 15 s one.
+          transcribeOptions: { language: "en", maxThreads: 4, suppressNst: true, audioCtx: "auto" },
+          // Provisional text does not need a final's cost. whisper.rn's docs
+          // recommend this set; it keeps the drafts from taking the finals' CPU.
+          draftTranscribeOptions: {
+            language: "en",
+            maxThreads: 2,
+            audioCtx: "auto",
+            maxTokens: 64,
+            singleSegment: true,
+            temperatureInc: 0,
+          },
           realtimeProcessingPauseMs: 400,
           promptPreviousSlices: true,
           audioStreamConfig: {
@@ -317,6 +337,10 @@ export function createExpoSpeechEngine(): SpeechEngine {
             channels: 1,
             bitsPerSample: 16,
             audioSource: 6,
+            // 100 ms at 16 kHz mono 16-bit. The stream drops its first two
+            // buffers to shed the click, so the 16 KB default lost 1.02 s of
+            // speech on every start; this bounds the loss to 200 ms.
+            bufferSize: 3_200,
           },
         },
         {
