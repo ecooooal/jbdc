@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-05T09:30:00Z",
+  "generatedAt": "2026-12-06T11:42:41Z",
   "title": "Design System: JBDC — The Atelier Ledger",
   "extensions": {
     "colorMeta": {
@@ -140,7 +140,7 @@
     "typographyMeta": {
       "display": { "displayName": "Display", "purpose": "A Design's name on the single-view empty plate." },
       "title": { "displayName": "Title", "purpose": "History and New design titles, a Design's name on Detail and in the single view's panel, and a Library tile's name." },
-      "subtitle": { "displayName": "Subtitle", "purpose": "The Detail and Edit headers, empty-state headings, second-order titles." },
+      "subtitle": { "displayName": "Subtitle", "purpose": "The Detail and Edit headers, empty-state headings, second-order titles, and the Voice Feature block's name on its screen." },
       "title-sm": { "displayName": "Title small", "purpose": "Sheet and dialog titles." },
       "body": { "displayName": "Body", "purpose": "Descriptions, recorded values, notes, prose." },
       "body-sm": { "displayName": "Body small", "purpose": "Meta lines, secondary copy, muted values." },
@@ -168,7 +168,8 @@
       { "name": "section-switch", "value": "cross-fade 200ms", "purpose": "The incoming section when a Detail or Edit section tab is chosen, inside the Quiet Turn budget; honors Reduce Motion." },
       { "name": "sheet-settle", "value": "200ms", "purpose": "The floating sheet card settling at its content detent, inside the Quiet Turn budget." },
       { "name": "detail-arrival", "value": "fade + 0.96 to 1 zoom, 200ms ease-out", "purpose": "The Library's Detail route only; every other route keeps its default transition. Honors Reduce Motion." },
-      { "name": "stage-word", "value": "200ms fade with a 6px downward settle", "purpose": "The journey counter's stage name when the pager crosses into another stage. Honors Reduce Motion." }
+      { "name": "stage-word", "value": "200ms fade with a 6px downward settle", "purpose": "The journey counter's stage name when the pager crosses into another stage. Honors Reduce Motion." },
+      { "name": "download-fill", "value": "width spring, overshoot clamped", "purpose": "The Voice Feature's determinate download bar travelling as the bytes arrive; the fill never bounces past its own percent, and Reduce Motion resolves it on the spot." }
     ]
   },
   "components": [
@@ -320,9 +321,17 @@
     {
       "name": "Dictation Control",
       "kind": "custom",
-      "description": "Edit's one voice path, behind the build-time flag: a 56px circle with a 24px microphone glyph and a caption beneath it. Deep Wood at rest (Tap to speak), Muslin Sage while listening (Tap to stop), 50% Deep Wood while unavailable or finalizing (Voice not ready, Microphone off, Transcribing…), with Starting… while the microphone opens. It is the stop control while listening. The band 12px above is one paper plate with one index line (Listening, Transcribing…, Heard), the elapsed time in mono, and a ghost X; the body beneath holds four lines while listening, turns each finished slice to ink in 150ms, and on settle grows to an eight-line cap and scrolls from its first word. Neither unavailable caption takes Rejection Red: Voice not ready opens the Voice Feature screen, Microphone off opens the system settings.",
+      "description": "Edit's one voice path, behind the build-time flag: a 56px circle with a 24px microphone glyph and a caption beneath it. Deep Wood at rest (Tap to speak), Muslin Sage while listening (Tap to stop), 50% Deep Wood while unavailable or finalizing (Voice not ready, Microphone off, Transcribing…), with Starting… while the microphone opens, Nothing heard for two seconds after a silent press, and a failed run's own sentence — Speech recognition could not start., or the engine's message. It is the stop control while listening. The band 12px above is one paper plate with one index line (Listening, Transcribing…, Heard), the elapsed time in mono, and a ghost X; the body beneath holds four lines while listening, turns each finished slice to ink in 150ms, and on settle grows to an eight-line cap and scrolls from its first word. No caption takes Rejection Red: Voice not ready opens the Voice Feature screen, Microphone off opens the system settings, and a failure stays in the same muted voice.",
       "html": "<div class='ds-dictation'><div class='ds-dictation-band'><div class='ds-dictation-head'><span class='ds-dictation-phase'>Listening</span><span class='ds-dictation-time'>0:12</span><button class='ds-dictation-x' aria-label='Clear transcript'>×</button></div><p class='ds-dictation-body'>The bias makes the silk fall from the shoulder and hold its line through the waist. <span class='ds-dictation-draft'>A narrow facing</span></p></div><div class='ds-dictation-control'><span class='ds-dictation-circle'><svg width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z'/><path d='M19 10v2a7 7 0 0 1-14 0v-2'/><path d='M12 19v3'/></svg></span><span class='ds-dictation-caption'>Tap to stop</span></div></div>",
       "css": ".ds-dictation { display:flex; flex-direction:column; align-items:center; gap:12px; width:340px; font-family:'DM Sans',sans-serif; } .ds-dictation-band { box-sizing:border-box; width:100%; padding:10px 12px; border:1px solid #E8E5DF; border-radius:14px; background:#F8F6F2; color:#292724; } .ds-dictation-head { display:flex; align-items:center; gap:8px; font:400 12px/1.33 'DM Mono',monospace; } .ds-dictation-phase { flex:1; color:#292724; } .ds-dictation-time { color:#6E6A63; } .ds-dictation-x { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; margin:-6px -6px -6px 0; border:0; border-radius:8px; background:transparent; color:#6E6A63; font:400 18px/1 'DM Sans',sans-serif; cursor:pointer; } .ds-dictation-x:active { background:#F2EBDD; } .ds-dictation-body { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; margin:6px 0 0; color:#292724; font:400 14px/1.43 'DM Sans',sans-serif; } .ds-dictation-draft { color:#6E6A63; } .ds-dictation-control { display:flex; flex-direction:column; align-items:center; gap:6px; } .ds-dictation-circle { display:flex; align-items:center; justify-content:center; width:56px; height:56px; border-radius:9999px; background:#687C68; color:#FFFFFF; } .ds-dictation-caption { color:#6E6A63; font:500 12px/1.33 'DM Sans',sans-serif; white-space:nowrap; }"
+    },
+    {
+      "name": "Voice Feature Screen",
+      "kind": "custom",
+      "refersTo": "voice-feature-block",
+      "description": "The Voice Feature's one screen, reached from the Library's gear in the flag build: a header row with only the back chevron, then one Thread Line box laid on Warm Paper naming the feature in the serif voice, its 82.7 MB total in mono, one readiness status line, and the one action the state allows — Download or Retry as the primary, Delete as an outline that opens the shared confirm sheet; a transition in flight offers no action, and no model name reaches the screen.",
+      "html": "<div class='ds-vf'><button class='ds-vf-back' aria-label='Back to library'><svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m15 18-6-6 6-6'/></svg></button><div class='ds-vf-block'><h2 class='ds-vf-name'>Voice Feature</h2><span class='ds-vf-total'>82.7 MB</span><span class='ds-vf-status'>Downloading 40.1 of 82.7 MB</span><div class='ds-vf-bar' role='progressbar' aria-label='Voice Feature download progress' aria-valuenow='48' aria-valuemin='0' aria-valuemax='100'><div class='ds-vf-fill' style='width:48%'></div></div><button class='ds-vf-download'>Download</button></div></div>",
+      "css": ".ds-vf { width:320px; font-family:'DM Sans',sans-serif; background:#FFFFFF; } .ds-vf-back { display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; border:0; border-radius:8px; background:transparent; color:#292724; cursor:pointer; } .ds-vf-back:active { background:#F2EBDD; } .ds-vf-back:focus-visible { outline:2px solid #687C68; outline-offset:2px; } .ds-vf-block { display:flex; flex-direction:column; gap:12px; margin:8px 24px 0; padding:16px; border:1px solid #E8E5DF; border-radius:14px; } .ds-vf-name { margin:0; color:#292724; font:600 20px/1.25 'Cormorant Garamond',Georgia,serif; letter-spacing:-0.025em; } .ds-vf-total { color:#6E6A63; font:400 14px/1.43 'DM Mono',monospace; } .ds-vf-status { color:#292724; font:400 16px/1.5 'DM Sans',sans-serif; } .ds-vf-bar { height:8px; overflow:hidden; border-radius:9999px; background:rgba(179,138,100,0.2); } .ds-vf-fill { height:100%; border-radius:9999px; background:#292724; transition:width 300ms cubic-bezier(0.23,1,0.32,1); } .ds-vf-download { align-self:flex-start; height:40px; padding:0 16px; border:0; border-radius:8px; background:#8A6642; color:#F8F6F2; font:500 14px/1.4 'DM Sans',sans-serif; cursor:pointer; } .ds-vf-download:active { background:rgba(138,102,66,0.9); } .ds-vf-download:focus-visible { outline:2px solid #687C68; outline-offset:2px; }"
     }
   ],
   "narrative": {
@@ -353,7 +362,7 @@
       { "name": "The Press Beat Rule", "body": "Every press answers on press-in, inside 120ms: a 0.98 dip with a Kraft wash. A full-width row takes the wash alone, and over photography the wash is a 5% ink veil. Reduced motion keeps the wash and drops the dip.", "section": "motion" },
       { "name": "The Separate Exit Rule", "body": "The one Status that ends a Design never shares a box with the Statuses that move it onward. Its own row opens the why; a press meant for Produced must not land on the ending.", "section": "components" },
       { "name": "The Term-Mark Rule", "body": "A mark names a noun, and the noun is always spelled out beside it. Scissors, layers, spool, ruler, and compass belong to Category, Collection, Material, Specification, and Creative direction — never to a Status, an action, or decoration.", "section": "components" },
-      { "name": "The No-Error-Colour Rule", "body": "A missing Voice Feature and a denied microphone are absences, not failures. \"Voice not ready\" opens the Voice Feature screen and \"Microphone off\" opens the system settings, and neither caption — nor a silent recording's \"Nothing heard\" — takes Rejection Red.", "section": "components" }
+      { "name": "The No-Error-Colour Rule", "body": "A missing Voice Feature and a denied microphone are absences, not failures. \"Voice not ready\" opens the Voice Feature screen and \"Microphone off\" opens the system settings, and neither caption — nor a silent recording's \"Nothing heard\", nor a failed run's own sentence — takes Rejection Red: the caption slot keeps one muted voice.", "section": "components" }
     ],
     "dos": [
       "Do resolve every color through the slot table in Colors — wood is primary, sage is secondary, Kraft is muted/accent.",
@@ -378,7 +387,8 @@
       "Don't turn the filter's Statuses into a list; they are five named pills, and the ending Status takes its own line below the four that move a Design on.",
       "Don't fill an empty stage with illustration or icon decoration; the dashed frame is the empty state.",
       "Don't place persistent paper chrome on a photograph; use the translucent-black pill. Only a menu or sheet the Owner opens may be paper over an image.",
-      "Don't colour a missing Voice Feature, a denied microphone, or a silent recording as an error; the unavailable captions open the way out and stay in the muted voice.",
+      "Don't colour a missing Voice Feature, a denied microphone, a silent recording, or a failed engine run as an error; the caption slot keeps one muted voice, and the unavailable captions open the way out.",
+      "Don't fold the flag build's diagnostics strip into the Owner's grammar, or imitate it on an Owner-facing screen; it is developer tooling in the mono voice and stays that way.",
       "Don't announce a save with a toast or a banner; History is a screen the Owner opens.",
       "Don't animate an entrance longer than 200ms, or with a spring that bounces.",
       "Don't add a second pure white or a near-black fill to the paper world; Warm Paper is its one white. The near-black ground belongs to photography, and the scrim behind a sheet or dialog is the only black over paper."

@@ -315,6 +315,11 @@ components:
     textColor: "{colors.foreground}"
     typography: "{typography.body-sm}"
     rounded: "{rounded.xl}"
+  voice-feature-block:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.foreground}"
+    rounded: "{rounded.xl}"
+    padding: "16px"
 ---
 
 # Design System: JBDC — The Atelier Ledger
@@ -338,7 +343,7 @@ Rules:
 - The Press Beat Rule. Every press answers on press-in in 120ms: a 0.98 dip under its Kraft wash; a full-width row takes the wash alone and photography takes an ink veil.
 - The Separate Exit Rule. The one Status that ends a Design never shares a box with the Statuses that move it onward.
 - The Term-Mark Rule. A mark names a noun, and the noun is always spelled out beside it — scissors for Category, layers for Collection, a spool for Material, a ruler for Specification, a compass for Creative direction; never a Status, an action, or decoration.
-- The No-Error-Colour Rule. A missing Voice Feature and a denied microphone are absences, not failures — "Voice not ready" opens the Voice Feature screen and "Microphone off" opens the system settings, and neither caption takes Rejection Red.
+- The No-Error-Colour Rule. A missing Voice Feature and a denied microphone are absences, not failures — "Voice not ready" opens the Voice Feature screen and "Microphone off" opens the system settings; the caption slot keeps one muted voice, and no caption — a failed run's included — takes Rejection Red.
 Elevation:
 - Whisper: 0 1px 3px 0 rgba(0,0,0,0.05), 0 1px 2px -1px rgba(0,0,0,0.05)
 - Dialog: 0 10px 15px -3px rgba(0,0,0,0.05), 0 4px 6px -4px rgba(0,0,0,0.05)
@@ -351,7 +356,7 @@ Don't:
 - Don't turn the filter's Statuses into a list; they are five named pills, and the ending Status takes its own line below the four that move a Design on.
 - Don't fill an empty stage with illustration or icon decoration; the dashed frame is the empty state.
 - Don't place persistent paper chrome on a photograph; use the translucent-black pill.
-- Don't colour a missing Voice Feature, a denied microphone, or a silent recording as an error; the unavailable captions open the way out and stay in the muted voice.
+- Don't colour a missing Voice Feature, a denied microphone, a silent recording, or a failed engine run as an error; the caption slot keeps one muted voice.
 - Don't announce a save with a toast or a banner; History is a screen the Owner opens.
 - Don't animate an entrance longer than 200ms, or with a spring that bounces.
 - Don't add a second pure white or a near-black fill to the paper world; Warm Paper is its one white.
