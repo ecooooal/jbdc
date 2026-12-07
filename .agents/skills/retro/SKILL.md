@@ -37,6 +37,12 @@ The user has asked for a **retrospective**. You are suggesting improvements to t
 
 4. Present these candidates to the user, in order of severity.
 
+5. When you apply the accepted candidates, land every environment change they
+   touch in one commit: `retro (<files or surfaces>): <what changed>`. Stage
+   only those paths and commit with `ALLOW_MIXED_STEERING=1`. A retro
+   deliberately mixes steering, standards, docs, and scripts, and its changes
+   stay in one commit rather than one per file.
+
 ## Reference
 
 ### Implementation vs Review

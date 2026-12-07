@@ -30,6 +30,12 @@ checked is not a source.
   work, and never give a one-line prose change its own commit. A phrase you
   rename gets a row in `scripts/check-retired-terms.mjs` naming its
   replacement, so a copy left behind fails `pnpm check`, not a reviewer.
+- **A retro is one commit.** Every environment change a retro applies —
+  steering, standards, docs, scripts — lands in a single
+  `retro (<files or surfaces>): <what changed>` commit. It names the surfaces
+  it touches, never a ticket, and stages only those paths. Commit it with
+  `ALLOW_MIXED_STEERING=1`: the commit deliberately mixes steering with docs,
+  so the one-change-per-commit rules above do not split it.
 - **Generated files travel alone.** `snapshot.json`, `migration.sql`, and
   `migrations.js` share a commit with their schema change and nothing else.
   Their hundreds of lines hide every file beside them. When the step's content is

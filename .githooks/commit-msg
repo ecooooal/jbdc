@@ -4,7 +4,8 @@
 # `git log --oneline` shows feature work from review work without a diff. A
 # ticket phase runs on the ticket's branch or the feature branch carrying it;
 # work with no ticket names the skill and surfaces it touches and keeps the
-# content type. Every subject
+# content type. A retro is one commit that names the surfaces it changed.
+# Every subject
 # names what changed: a bare `fix (#50)` hides the repair.
 set -e
 
@@ -22,10 +23,12 @@ Commit subject must read `<type> (<ticket|files|surfaces>): <what changed>`.
   implement (#50): attach the picked files to the active stage
   review (#50): keep the chosen empty stage across an images read
   chore (CODING_STANDARDS, AGENTS): say where a step's prose lands
+  retro (skills, AGENTS, scripts): read the session tree and verify findings
   fix (impeccable, library screen, fab): the FAB's actions shut on every exit
 
 A ticket commit is typed by the skill that produced it: `implement` for a
-step, `review` for a repair, on the ticket's or feature branch. Work with no
+step, `review` for a repair, on the ticket's or feature branch. A retro is
+one commit, typed `retro`, naming the surfaces it changed. Work with no
 ticket names the skill and surfaces it touches and keeps the content type:
 feat, fix, refactor, test, docs, chore.
 EOF
@@ -33,7 +36,7 @@ EOF
 }
 
 printf '%s\n' "$subject" |
-  grep -Eq '^(implement|review|feat|fix|refactor|test|docs|chore) \((#[0-9]+|[^)]+)\): .+' || fail
+  grep -Eq '^(implement|review|retro|feat|fix|refactor|test|docs|chore) \((#[0-9]+|[^)]+)\): .+' || fail
 
 # `implement` and `review` are phases of a ticket; both need its number.
 case "$subject" in
