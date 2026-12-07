@@ -32,7 +32,7 @@ const SAMPLES_PER_SEGMENT_UNIT = 160;
  * Puts every slice's segments on the one recording timeline — `startSample /
  * 160 + t0` — records the slice each came from, and joins the finals by slice
  * index with one space. A blank final or segment is dropped, so no double
- * space reaches the band.
+ * space reaches the dictation sheet.
  */
 export function buildTranscript(
   slices: readonly TranscriptSlice[],

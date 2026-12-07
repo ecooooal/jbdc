@@ -5,11 +5,11 @@
  * or the database.
  */
 
-/** The stage a speech failure belongs to; the band's caption shows the message. */
+/** The stage a speech failure belongs to; the dictation surface's caption shows the message. */
 export type SttErrorStage = "permission" | "model" | "engine" | "audio";
 
 /**
- * A speech failure as the band receives it: the stage that failed and one
+ * A speech failure as the dictation reducer receives it: the stage that failed and one
  * sentence for the caption slot. The engine reports these through its error
  * channel; `stop()` and `cancel()` never throw one.
  */
@@ -51,7 +51,7 @@ export type SliceEndReason =
 
 /** The settings a Dictation ran with; the diagnostics strip shows them. */
 export type DictationSettings = {
-  /** Drafts rewrite the open slice in place; off, the band shows finals only. */
+  /** Whether the engine emits drafts; they feed only the waveform's beat, never the sheet. */
   drafts: boolean;
   /** The VAD's maximum speech duration for one slice. */
   maxSliceSeconds: 15 | 30;

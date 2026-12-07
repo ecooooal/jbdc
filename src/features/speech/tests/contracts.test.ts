@@ -12,7 +12,7 @@ export type EntryContracts = {
 };
 
 describe("the speech contracts", () => {
-  test("an SttError carries the stage that failed and the sentence the band shows", () => {
+  test("an SttError carries the stage that failed and the sentence the dictation surface shows", () => {
     const error = new SttError("permission", "Microphone off.");
 
     expect(error).toBeInstanceOf(Error);

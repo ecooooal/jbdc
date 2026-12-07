@@ -119,10 +119,10 @@ export function EditDesignScreen({
   );
 
   /**
-   * The keyboard's visibility is one dictation fact: the stable control hides
-   * while the keys are up only when it is idle, and the settled sheet hides
-   * with them and returns on dismiss. The controller's settled state is read
-   * before paint so the first painted frame already carries it; its two
+   * The keyboard's visibility is one dictation fact: the mic hides while the
+   * keys are up with no run live, and returns on dismiss; the sheet's own
+   * detent is not touched by the keyboard. The controller's settled state is
+   * read before paint so the first painted frame already carries it; its two
    * lead-edge events report later moves.
    */
   useLayoutEffect(() => {

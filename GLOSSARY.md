@@ -117,11 +117,11 @@ The text one Dictation produced: its segments on the recording's timeline, each 
 _Avoid_: transcription, live text, caption, result
 
 **pre-speech text**:
-What a Dictation shows while the Owner is still speaking: every earlier slice's final in ink and the open slice's draft in the muted voice, revising as she speaks. It is shown, never stored.
+What a Dictation shows while the Owner is still speaking: the finalized slices alone, in ink in arrival order, with a short Sage waveform holding the slot the next sentence will take; a draft is never shown, because the engine rewrites the open slice on every draft and only a final enters the sheet. It is shown, never stored.
 _Avoid_: interim transcript, partial text, live transcript
 
 **post-speech text**:
-What a Dictation shows once the Owner stops: the whole Transcript, settled in ink from its first word under the dictation sheet's "Heard" line.
+What a Dictation shows once the Owner stops: the whole Transcript, settled in ink from its first word under the dictation sheet's "Heard" line, the waveform gone, up to eight lines before it scrolls.
 _Avoid_: final transcript, settled text, result text
 
 **Voice Feature**:

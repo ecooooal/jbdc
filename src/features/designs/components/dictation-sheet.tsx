@@ -54,19 +54,18 @@ function formatCountdown(ms: number): string {
 }
 
 /**
- * The dictation sheet: the recording's home on Edit's flag build. It replaces
- * the old paper band and is hosted by the shared wrapper's inline peek host,
- * because a recording is chrome over the Owner's own screen, never a modal
- * decision. Its strip is the index line — "Listening" with the Sage live
- * glyph, "Transcribing…", or "Heard" — with the run's countdown and draining
- * bar while a run is live, a chevron that only peeks, and a tap that expands
- * it. The body carries the finals so far and nothing else: an appending run's
- * new words continue beneath the kept text, every finalized slice in ink,
- * never a draft, four lines while live with a tail follow that a manual scroll
- * up suspends, and the Sage waveform holding the next sentence's slot while the
- * run is live. Each final arrives in a fade and a short rise; at settle the
- * whole post-speech text is ink, eight lines and the first word at settle, and
- * scrolls from that first word.
+ * The dictation sheet: the recording's home on Edit's flag build. It is hosted
+ * by the shared wrapper's inline peek host, because a recording is chrome over
+ * the Owner's own screen, never a modal decision. Its strip is the index line —
+ * "Listening" with the Sage live glyph, "Transcribing…", or "Heard" — with the
+ * run's countdown and draining bar while a run is live, a chevron that only
+ * peeks, and a tap that expands it. The body carries the finals so far and
+ * nothing else: an appending run's new words continue beneath the kept text,
+ * every finalized slice in ink, never a draft, four lines while live with a
+ * tail follow that a manual scroll up suspends, and the Sage waveform holding
+ * the next sentence's slot while the run is live. Each final arrives in a
+ * fade and a short rise; at settle the whole post-speech text is ink, eight
+ * lines and the first word at settle, and scrolls from that first word.
  *
  * The footer's composition is a selector over the phase: Stop alone while a
  * live run holds a final or kept text, Continue and Clear once the run has

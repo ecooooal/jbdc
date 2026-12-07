@@ -23,7 +23,7 @@ uses recorded on it, and the screens that show and edit it. Public entries are
 | Surface                                                                         | Reducer                           |
 | ------------------------------------------------------------------------------- | --------------------------------- |
 | Edit — the visit: drafts, open row, tabs, Material use panel, close             | `lib/edit-design-reducer.ts`      |
-| Edit — Dictation: the band, the control, and the engine facts                   | `lib/dictation-reducer.ts`        |
+| Edit — Dictation: the sheet, the control, and the engine facts                  | `lib/dictation-reducer.ts`        |
 | The add-Material-use editor                                                     | `lib/add-material-use-reducer.ts` |
 | New Design                                                                      | `lib/new-design-form-reducer.ts`  |
 | Detail — the status sheet: its open state, the checked row, the rejection draft | `lib/design-detail-reducer.ts`    |

@@ -5,7 +5,7 @@ export type MicrophoneAnswer = "granted" | "denied" | "never-ask-again";
 
 /**
  * The engine's microphone rule: only a granted answer opens the microphone.
- * A denial is the `permission` stage error the band's caption shows, never a
+ * A denial is the `permission` stage error the dictation surface's caption shows, never a
  * platform exception; the real adapter asks the OS through React Native and
  * this rule gives that answer the one meaning the surface knows.
  */

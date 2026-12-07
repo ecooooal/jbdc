@@ -12,7 +12,7 @@ import {
 } from "./dictation-reducer";
 
 /**
- * How often the reducer hears the time. The band's clock and the "Nothing
+ * How often the reducer hears the time. The sheet's clock and the "Nothing
  * heard" caption are the only readers; the silence and limit rules are engine
  * facts and never run from here.
  */
@@ -49,7 +49,7 @@ function engineFact(event: EngineEvent): DictationEvent {
 
 /**
  * Runs Edit's dictation reducer and the speech work it asks for. It is the one
- * bridge between the pure band and the injected engine: the subscription turns
+ * bridge between the pure reducer and the injected engine: the subscription turns
  * engine facts into reducer facts, and each declared effect makes one call. A
  * cancellation bumps a generation so a start that resolves after a cancel never
  * claims the microphone is listening.
@@ -167,7 +167,7 @@ export function useDictation(
     return speech.engine.subscribe((event) => dispatch(engineFact(event)));
   }, [dispatch, enabled, speech]);
 
-  // The reducer has no clock. While the band shows a running time, or a
+  // The reducer has no clock. While the sheet shows a running time, or a
   // "Nothing heard" caption waits out its two seconds, the bridge sends ticks.
   const ticking =
     state.phase === "listening" || state.phase === "finalizing" || state.notice !== null;
