@@ -19,6 +19,7 @@ import {
 } from "./contracts";
 import { rawFinalPreview } from "./dictation-run";
 import { createExpoWavFileWriterFs } from "./expo-wav-file-writer-fs";
+import { recordFinal } from "./final-rule";
 import { SPEECH_MODEL_FILES } from "./model-manifest";
 import { ensureMicrophonePermission, type MicrophoneAnswer } from "./permission";
 import {
@@ -72,7 +73,7 @@ function permissionAnswer(status: PermissionStatus): MicrophoneAnswer {
  */
 export function createExpoSpeechEngine(): SpeechEngine {
   const listeners = new Set<(event: SpeechEngineEvent) => void>();
-  const finals = new Map<number, TranscriptSlice>();
+  let finals: ReadonlyMap<number, TranscriptSlice> = new Map();
 
   let whisperContext: WhisperContext | null = null;
   let vadContext: WhisperVadContext | null = null;
@@ -162,17 +163,21 @@ export function createExpoSpeechEngine(): SpeechEngine {
       return;
     }
 
-    const known = finals.has(event.sliceIndex);
-    finals.set(event.sliceIndex, {
+    sliceEndReasons.set(event.sliceIndex, sliceEndReason(event.endReason));
+
+    const settled = recordFinal(finals, {
       sliceIndex: event.sliceIndex,
       startSample: event.startSample ?? 0,
       text,
       segments: event.data.segments,
     });
-    sliceEndReasons.set(event.sliceIndex, sliceEndReason(event.endReason));
+    finals = settled.finals;
 
-    // A repeated final of the same slice replaces the collected final quietly.
-    if (!known) emit({ type: "slice-settled", sliceIndex: event.sliceIndex, text: text.trim() });
+    // A repeated final for a settled slice is heard and ignored: the first
+    // final stays authoritative, so the sheet and the Transcript agree.
+    if (!settled.known) {
+      emit({ type: "slice-settled", sliceIndex: event.sliceIndex, text: text.trim() });
+    }
   }
 
   function handleVad(event: RealtimeVadEvent): void {
@@ -301,7 +306,7 @@ export function createExpoSpeechEngine(): SpeechEngine {
       } catch {
         fail("engine", ENGINE_FAILED);
       } finally {
-        finals.clear();
+        finals = new Map();
         sliceEndReasons = new Map();
         maxEndSample = 0;
         heardSpeech = false;
@@ -431,7 +436,7 @@ export function createExpoSpeechEngine(): SpeechEngine {
       );
 
       settings = activeSettings;
-      finals.clear();
+      finals = new Map();
       sliceEndReasons = new Map();
       maxEndSample = 0;
       heardSpeech = false;
