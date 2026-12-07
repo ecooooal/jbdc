@@ -4,16 +4,10 @@ import { Mic } from "lucide-react-native";
 import { type ComponentRef, type RefObject } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, {
-  css,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { Icon } from "@/shared/components/ui/icon";
 import { Text } from "@/shared/components/ui/text";
 import { usePressFeedback } from "@/shared/hooks/use-press-feedback";
-import { EASE_OUT_CSS } from "@/shared/lib/motion";
 import { cn } from "@/shared/lib/utils";
 import { dictationCaption, type DictationState } from "../lib/dictation-reducer";
 
@@ -40,27 +34,6 @@ const BOUNCE_MOTION_MS = 120;
 const BOUNCE_DAMPING_RATIO = 0.6;
 
 /**
- * The microphone's one announcement, on a 1.2s loop. One ring only, so the
- * control never pulses.
- */
-const WAVE_MOTION_MS = 1_200;
-const WAVE_BASE_OPACITY = 0.45;
-// The ring lands inside the bar's 12px shoulder: 1.4 × 56 extends 11.2, so a
-// pulse never crosses the Thread Line.
-const WAVE_END_SCALE = 1.4;
-
-/**
- * The one keyframes rule the control owns: a Sage ring leaves the 56px circle
- * and fades before it has travelled far — quiet, not an announcement. It is
- * declared at module scope so the loop registers one rule rather than one per
- * render.
- */
-const WAVE = css.keyframes({
-  from: { transform: [{ scale: 1 }], opacity: WAVE_BASE_OPACITY },
-  to: { transform: [{ scale: WAVE_END_SCALE }], opacity: 0 },
-});
-
-/**
  * The form's clearance: the circle peeks 28 above a 40px bar, so the dock tops
  * out 68 above the safe-area line; a field's 16px gap sits above that.
  */
@@ -72,19 +45,18 @@ export const DICTATION_SCROLL_CLEARANCE = 84;
  * its top edge, centred on the Thread Line. Its background is the form's own
  * blur under an 80% Unbleached Paper veil — square, edge to edge, no shadow —
  * and it absorbs touches, so the form behind it can never be hit through the
- * bar. Deep Wood at rest, Sage while the microphone is open, and half-strength
- * while the feature is unavailable or the finals settle. It is the stop control
- * while listening, so the way to stop never disappears. The state caption rides
- * above the dock only when it has words, in a full-round Unbleached Paper
+ * bar. Deep Wood at rest, and half-strength while the feature is unavailable.
+ * The tap only ever opens a run: the sheet rises full from the same press, so
+ * the control carries no listening state, no ring, and no waveform; the sheet's
+ * countdown and progress bar are the whole live indication. The state caption
+ * rides above the dock only when it has words, in a full-round Unbleached Paper
  * capsule with one Thread Line edge that absorbs touches; the resting dock is
  * the mic alone. No caption takes an error colour.
  *
  * Its press answers on press-in with the shared press beat — the 0.98 dip under
  * the chosen row's ink veil — one light haptic, and one small overshoot, all
- * unchanged. While the microphone opens or listens with no text yet, one Sage
- * ring leaves the circle and fades, and the bar does not clip it. Reduced
- * motion keeps every tonal change, the blur and veil included, and drops the
- * dip, the overshoot, and the ring.
+ * unchanged. Reduced motion keeps every tonal change, the blur and veil
+ * included, and drops the dip and the overshoot.
  */
 export function DictationControl({
   state,
@@ -99,9 +71,7 @@ export function DictationControl({
   const insets = useSafeAreaInsets();
   const press = usePressFeedback();
   const reduced = press.reduced;
-  const listening = state.phase === "listening";
   const unavailable = state.phase === "unavailable";
-  const settling = state.phase === "finalizing";
   const caption = dictationCaption(state);
   // The two unavailable captions are doors; the hint names the destination.
   const hint =
@@ -114,15 +84,6 @@ export function DictationControl({
   // has words beyond the resting invitation.
   const showCaption = state.phase !== "idle" || state.notice !== null;
   const bounce = useSharedValue(1);
-
-  // The mic renders only before the first text: no final and no kept text, so
-  // the sheet is hidden and these waves are the whole live indication. A hidden
-  // sheet is exactly that pre-text window; once a final hands the run to the
-  // sheet the mic is gone, and at settled only Clear brings it back.
-  const showingWaves =
-    !reduced &&
-    state.sheet === "hidden" &&
-    (state.phase === "activating" || (listening && state.slices.length === 0));
 
   // Reduced motion declares no bounce at all: the style carries no transform
   // and the shared value is never moved.
@@ -199,23 +160,6 @@ export function DictationControl({
         style={{ height: insets.bottom + BAR_HEIGHT + PEEK }}
       >
         <View pointerEvents="box-none" style={{ width: CIRCLE_SIZE, height: CIRCLE_SIZE }}>
-          {showingWaves ? (
-            <View testID="dictation-waves" pointerEvents="none" className="absolute inset-0">
-              <Animated.View
-                testID="dictation-wave"
-                className="border-secondary absolute inset-0 rounded-full border-2 opacity-0"
-                style={{
-                  animationName: WAVE,
-                  animationDuration: `${WAVE_MOTION_MS}ms`,
-                  animationIterationCount: "infinite",
-                  // The ring answers at the circle and eases into its edge,
-                  // the world's one curve for an arrival.
-                  animationTimingFunction: EASE_OUT_CSS,
-                }}
-              />
-            </View>
-          ) : null}
-
           <Pressable
             testID="dictation-control"
             accessibilityRole="button"
@@ -237,11 +181,7 @@ export function DictationControl({
                 style={bounceStyle}
                 className={cn(
                   "h-14 w-14 items-center justify-center rounded-full",
-                  listening
-                    ? "bg-secondary"
-                    : unavailable || settling
-                      ? "bg-selection/50"
-                      : "bg-selection",
+                  unavailable ? "bg-selection/50" : "bg-selection",
                 )}
               >
                 {/* The filled circle takes the chosen row's ink veil, not the
@@ -253,13 +193,7 @@ export function DictationControl({
                   style={press.wash}
                   className="bg-foreground/10 absolute inset-0 rounded-full"
                 />
-                <Icon
-                  as={Mic}
-                  className={cn(
-                    "size-6",
-                    listening ? "text-secondary-foreground" : "text-selection-foreground",
-                  )}
-                />
+                <Icon as={Mic} className="size-6 text-selection-foreground" />
               </Animated.View>
             </Animated.View>
           </Pressable>

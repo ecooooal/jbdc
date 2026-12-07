@@ -103,25 +103,26 @@ function expectLive(): void {
   expect(form).toHaveProp("accessibilityElementsHidden", false);
 }
 
-describe("the handoff at the first final", () => {
-  test("the first final hands the mic to the sheet at full", async () => {
+describe("the tap's handoff", () => {
+  test("the tap opens the sheet full and Listening, and the first final keeps it there", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
     await openDictation(speech, design.id);
-    await startRecording();
 
-    expect(screen.getByTestId("dictation-control")).toBeTruthy();
-    expect(hostIndex()).toBe(0);
-    expect(screen.getByTestId("dictation-waves")).toBeTruthy();
-
-    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
+    await userEvent.press(screen.getByTestId("dictation-control"));
     await waitFor(() => expect(screen.getByTestId("dictation-sheet")).toBeTruthy());
 
-    expect(screen.queryByTestId("dictation-control")).toBeNull();
     expect(hostIndex()).toBe(2);
     expect(screen.getByText("Listening")).toBeTruthy();
     expect(screen.getByText("0:60")).toBeTruthy();
+    expect(screen.queryByTestId("dictation-control")).toBeNull();
+    expect(screen.queryByTestId("dictation-waves")).toBeNull();
+
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
+
+    expect(hostIndex()).toBe(2);
+    expect(screen.getByText("Listening")).toBeTruthy();
     expect(screen.getByTestId("dictation-lines")).toHaveTextContent("Bias cut");
   });
 });
@@ -133,6 +134,10 @@ describe("the footer's composition", () => {
 
     await openDictation(speech, design.id);
     await startRecording();
+
+    // The tap's run already carries its Stop, before any final arrives.
+    expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
+
     await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
     await waitFor(() => expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy());
 
@@ -330,19 +335,40 @@ describe("the strip's moves", () => {
   });
 });
 
-describe("the live glyph", () => {
-  test("the Sage mic marks Listening, including after a peek, and no other line", async () => {
+describe("the listening glyph", () => {
+  test("the Sage mic rides Listening from the tap through the peek, and no other line", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
     await openDictation(speech, design.id);
-    await startRecording();
-    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
-    await waitFor(() =>
-      expect(
-        screen.getByTestId("dictation-live-glyph", { includeHiddenElements: true }),
-      ).toBeTruthy(),
+
+    // Hold the engine's start open so the activating frame is observable.
+    let openMicrophone!: () => void;
+    jest.spyOn(speech.engine, "start").mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          openMicrophone = resolve;
+        }),
     );
+
+    await userEvent.press(screen.getByTestId("dictation-control"));
+    await waitFor(() => expect(screen.getByTestId("dictation-sheet")).toBeTruthy());
+
+    // The glyph rides the head's Listening at once, before the engine reports
+    // the microphone open.
+    expect(screen.getByText("Listening")).toBeTruthy();
+    expect(
+      screen.getByTestId("dictation-live-glyph", { includeHiddenElements: true }),
+    ).toBeTruthy();
+
+    await act(async () => openMicrophone());
+
+    expect(
+      screen.getByTestId("dictation-live-glyph", { includeHiddenElements: true }),
+    ).toBeTruthy();
+
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
+    await waitFor(() => expect(screen.getByTestId("dictation-final")).toBeTruthy());
 
     expect(screen.getByText("Listening")).toBeTruthy();
 
@@ -388,12 +414,22 @@ describe("the widened inertness", () => {
 
     await userEvent.press(screen.getByTestId("dictation-control"));
 
-    expect(screen.getByText("Starting…", { includeHiddenElements: true })).toBeTruthy();
+    // The tap opens the sheet at full before the engine reports open, so the
+    // head already says Listening, the footer already carries Stop, and the mic
+    // caption has no "Starting…" or "Tap to stop" line to show.
+    expect(screen.getByTestId("dictation-sheet")).toBeTruthy();
+    expect(hostIndex()).toBe(2);
+    expect(screen.getByText("Listening")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
+    expect(screen.queryByText("Starting…", { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByText("Tap to stop", { includeHiddenElements: true })).toBeNull();
     expectInert();
 
     await act(async () => openMicrophone());
     await waitFor(() =>
-      expect(screen.getByText("Tap to stop", { includeHiddenElements: true })).toBeTruthy(),
+      expect(
+        screen.getByTestId("dictation-live-glyph", { includeHiddenElements: true }),
+      ).toBeTruthy(),
     );
 
     expectInert();

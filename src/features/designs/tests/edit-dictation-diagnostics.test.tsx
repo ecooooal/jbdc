@@ -93,7 +93,7 @@ describe("the diagnostics strip", () => {
 
     await openDictation(speech, design.id);
     await startRecording();
-    await userEvent.press(screen.getByTestId("dictation-control"));
+    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
 
     await waitFor(() => expect(consoleLog).toHaveBeenCalledTimes(1));
 
@@ -208,7 +208,7 @@ describe("the A7 corpus in the flag build", () => {
     await userEvent.type(screen.getByLabelText("Expected text"), "Bias cut in raw silk");
     await startRecording();
 
-    await userEvent.press(screen.getByTestId("dictation-control"));
+    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
 
     await waitFor(() =>
       expect(speech.corpusDiscards).toEqual(["file:///storage/corpus/corpus-001.wav"]),

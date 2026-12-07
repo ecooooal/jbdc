@@ -187,130 +187,32 @@ describe("the dictation control's press", () => {
     // Readiness settling and the first paint are not presses.
     expect(Haptics.impactAsync).toHaveBeenCalledTimes(0);
 
-    await userEvent.press(screen.getByTestId("dictation-control"));
+    await startRecording();
 
     expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
     expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Light);
 
-    await waitFor(() =>
-      expect(screen.getByText("Tap to stop", { includeHiddenElements: true })).toBeTruthy(),
-    );
-
-    // The keyboard moves the control but is not a press either.
+    // The keyboard's own facts are not presses either.
     await moveKeyboard(true);
     await moveKeyboard(false);
 
     expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
-
-    await userEvent.press(screen.getByTestId("dictation-control"));
-
-    expect(Haptics.impactAsync).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("the dictation waves", () => {
-  test("the microphone draws one ring, not three", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
-    await startRecording();
-
-    expect(screen.getByTestId("dictation-waves")).toBeTruthy();
-    expect(screen.getAllByTestId("dictation-wave")).toHaveLength(1);
-  });
-
-  test("the rings play while listening holds no final and stop at the first final", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
-    await startRecording();
-
-    expect(screen.getByTestId("dictation-waves")).toBeTruthy();
-
-    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
-
-    expect(screen.queryByTestId("dictation-waves")).toBeNull();
-  });
-
-  test("the rings also play while the microphone is still opening", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
-
-    let openMicrophone!: () => void;
-    jest.spyOn(speech.engine, "start").mockImplementationOnce(
-      () =>
-        new Promise<void>((resolve) => {
-          openMicrophone = resolve;
-        }),
-    );
-
-    await userEvent.press(screen.getByTestId("dictation-control"));
-
-    expect(screen.getByText("Starting…", { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.getByTestId("dictation-waves")).toBeTruthy();
-
-    await act(async () => openMicrophone());
-    await waitFor(() =>
-      expect(screen.getByText("Tap to stop", { includeHiddenElements: true })).toBeTruthy(),
-    );
-
-    expect(screen.getByTestId("dictation-waves")).toBeTruthy();
-  });
-
-  test("reduced motion keeps the wash and the fills and drops the dip, the bounce, and the rings", async () => {
-    setReducedMotion(true);
-    const design = newDesign();
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
-    await startRecording();
-
-    const control = screen.getByTestId("dictation-control");
-    const dip = screen.getByTestId("dictation-dip");
-    const wash = screen.getByTestId("dictation-wash");
-
-    expect(screen.queryByTestId("dictation-waves")).toBeNull();
-    expect(screen.getByTestId("dictation-bounce").props.style?.transform).toBeUndefined();
-
-    // The dip's declaration is still there, but reduced motion resolves it to
-    // rest with no time; the wash still turns up, on the spot.
-    expect(dip).toHaveStyle({
-      transform: [{ scale: 1 }],
-      transitionProperty: "transform",
-      transitionDuration: "0ms",
-    });
-    expect(wash).toHaveStyle({
-      opacity: 0,
-      transitionProperty: "opacity",
-      transitionDuration: "0ms",
-    });
-
-    await fireEvent(control, "pressIn");
-
-    expect(dip).toHaveStyle({ transform: [{ scale: 1 }] });
-    expect(wash).toHaveStyle({ opacity: 1 });
-
-    await fireEvent(control, "pressOut");
-
-    // The Sage fill and the caption carry the live state as tones.
-    expect(screen.getByTestId("dictation-bounce").props.className).toContain("bg-secondary");
-    expect(screen.getByText("Tap to stop", { includeHiddenElements: true })).toBeTruthy();
   });
 });
 
 describe("the mic's visibility", () => {
-  test("the mic is gone once any text exists and only Clear brings it back", async () => {
+  test("the mic is gone the moment the tap opens a run and only Clear brings it back", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
     await openDictation(speech, design.id);
-    await startRecording();
 
     expect(screen.getByTestId("dictation-control")).toBeTruthy();
+
+    await startRecording();
+
+    // The tap opens the sheet and removes the mic at once, before any final.
+    expect(screen.queryByTestId("dictation-control")).toBeNull();
 
     await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
     await waitFor(() => expect(screen.getByTestId("dictation-sheet")).toBeTruthy());
@@ -324,6 +226,18 @@ describe("the mic's visibility", () => {
 
     await userEvent.press(screen.getByRole("button", { name: "Clear" }));
     await waitFor(() => expect(screen.getByTestId("dictation-control")).toBeTruthy());
+  });
+
+  test("the tap leaves no ring and no waveform: the sheet is the whole live indication", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+    await startRecording();
+
+    expect(screen.getByTestId("dictation-sheet")).toBeTruthy();
+    expect(screen.queryByTestId("dictation-waves")).toBeNull();
+    expect(screen.queryByTestId("dictation-waveform", { includeHiddenElements: true })).toBeNull();
   });
 });
 
@@ -339,64 +253,24 @@ describe("the dictation dock's blur", () => {
     expect(screen.queryByText("Edit with voice")).toBeNull();
   });
 
-  test("the listening caption is hidden from the reader behind the mic's label", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
-    await startRecording();
-
-    const caption = screen.getByText("Tap to stop", { includeHiddenElements: true });
-
-    expect(caption).toHaveProp("accessibilityElementsHidden", true);
-    expect(caption).toHaveProp("importantForAccessibility", "no");
-  });
-
-  test("the background stays while the microphone opens", async () => {
+  test("the dock leaves as soon as the run opens, and the sheet carries the live state", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
     await openDictation(speech, design.id);
 
-    let openMicrophone!: () => void;
-    jest.spyOn(speech.engine, "start").mockImplementationOnce(
-      () =>
-        new Promise<void>((resolve) => {
-          openMicrophone = resolve;
-        }),
-    );
-
-    await userEvent.press(screen.getByTestId("dictation-control"));
-
-    expect(screen.getByText("Starting…", { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByTestId("dictation-backdrop")).toBeTruthy();
 
-    await act(async () => openMicrophone());
-    await waitFor(() =>
-      expect(screen.getByText("Tap to stop", { includeHiddenElements: true })).toBeTruthy(),
-    );
-  });
-
-  test("the background stays through pre-text listening", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
     await startRecording();
 
-    expect(screen.getByTestId("dictation-backdrop")).toBeTruthy();
-  });
-
-  test("the first final dismisses the footer and the background goes with it", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
-    await startRecording();
+    expect(screen.queryByTestId("dictation-backdrop")).toBeNull();
+    expect(screen.getByTestId("dictation-sheet")).toBeTruthy();
+    expect(screen.getByText("Listening")).toBeTruthy();
 
     await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
 
     expect(screen.queryByTestId("dictation-backdrop")).toBeNull();
+    expect(screen.queryByTestId("dictation-control")).toBeNull();
 
     await hear(speech, {
       type: "transcript",
@@ -414,16 +288,20 @@ describe("the dictation dock's blur", () => {
     expect(screen.queryByTestId("dictation-backdrop")).toBeNull();
   });
 
-  test("reduced motion keeps the background and drops the ring", async () => {
+  test("reduced motion still opens the sheet, drops the mic bounce, and draws no ring", async () => {
     setReducedMotion(true);
     const design = newDesign();
     const speech = readySpeech();
 
     await openDictation(speech, design.id);
+
+    expect(screen.getByTestId("dictation-bounce").props.style?.transform).toBeUndefined();
+
     await startRecording();
 
+    expect(screen.getByTestId("dictation-sheet")).toBeTruthy();
     expect(screen.queryByTestId("dictation-waves")).toBeNull();
-    expect(screen.getByTestId("dictation-backdrop")).toBeTruthy();
+    expect(screen.queryByTestId("dictation-waveform", { includeHiddenElements: true })).toBeNull();
   });
 });
 

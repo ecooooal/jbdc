@@ -27,7 +27,7 @@ import { QUIET_ARRIVAL } from "@/shared/lib/motion";
 import { cn } from "@/shared/lib/utils";
 import type { DesignTextEditableField } from "../lib/fields";
 import type { EditDesignRow } from "../lib/edit-design-reducer";
-import { dictationControlFact, dictationHasText, dictationIsLive } from "../lib/dictation-reducer";
+import { dictationHasText, dictationIsLive } from "../lib/dictation-reducer";
 import { DESIGN_SECTIONS, isDesignSectionTab, type DesignSectionTab } from "../lib/sections";
 import { taxonomySelection } from "../lib/taxonomy-selection";
 import { useDesignDetail } from "../lib/use-design-detail";
@@ -137,12 +137,13 @@ export function EditDesignScreen({
     };
   }, [sendDictation]);
 
-  /** One control: while the microphone is live the same press is its stop. */
+  /**
+   * The mic only ever opens a run or an unavailable door; the sheet's footer
+   * owns the Stop, so a press while a run is live can no longer end it.
+   */
   function pressDictation(): void {
-    const fact = dictationControlFact(dictation);
-
-    if (fact.type === "start-pressed") Keyboard.dismiss();
-    sendDictation(fact);
+    Keyboard.dismiss();
+    sendDictation({ type: "start-pressed" });
   }
 
   useEffect(() => {
@@ -275,14 +276,15 @@ export function EditDesignScreen({
   const sheetOpen =
     state.editing !== null || state.materialUsePanel !== null || state.confirmingTrash;
   const dictationShown = DICTATION_ENABLED && state.isSeeded;
-  // The mic shows only while the sheet has nothing to show — no final and no
-  // kept text — so a settle never brings it back; only the settled footer's
-  // Clear does.
+  // The mic is the pre-run surface: it disappears as soon as a run opens its
+  // sheet, so a settle never brings it back; only the settled footer's Clear
+  // does.
   const controlShown =
     dictationShown &&
     !sheetOpen &&
-    !(dictation.keyboardVisible && !live) &&
-    !dictationHasText(dictation);
+    !dictationHasText(dictation) &&
+    !live &&
+    !dictation.keyboardVisible;
 
   return (
     <View

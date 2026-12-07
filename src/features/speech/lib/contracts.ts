@@ -51,7 +51,7 @@ export type SliceEndReason =
 
 /** The settings a Dictation ran with; the diagnostics strip shows them. */
 export type DictationSettings = {
-  /** Whether the engine emits drafts; they feed only the waveform's beat, never the sheet. */
+  /** Whether the engine emits drafts; they are engine diagnostics only, and the sheet never draws them. */
   drafts: boolean;
   /** The VAD's maximum speech duration for one slice. */
   maxSliceSeconds: 15 | 30;

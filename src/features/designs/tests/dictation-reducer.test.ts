@@ -46,6 +46,7 @@ const LISTENING: DictationState = {
   readiness: "ready",
   permission: "granted",
   startedAt: 1_000,
+  sheet: "full",
 };
 
 describe("dictation availability", () => {
@@ -128,6 +129,7 @@ describe("dictation recording", () => {
       readiness: "ready",
       permission: "granted",
       runId: 1,
+      sheet: "full",
     });
     expect(dictationCaption(tester.getState())).toBe("Starting…");
     expect(tester.getEffects()).toEqual([
@@ -145,30 +147,6 @@ describe("dictation recording", () => {
       { type: "prepare" },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
     ]);
-  });
-
-  test("a draft is only a beat; a final writes the sheet's slice", () => {
-    const tester = listening();
-    const before = tester.getState();
-
-    tester.send({ type: "draft" });
-    tester.send({ type: "draft" });
-
-    // The waveform needs a slice, so a pre-text draft draws nothing and the
-    // form is not re-rendered for it.
-    expect(tester.getState()).toBe(before);
-    expect(tester.getState().slices).toEqual([]);
-    expect(tester.getState().draftCount).toBe(0);
-
-    tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
-
-    expect(tester.getState().slices).toEqual([{ sliceIndex: 0, text: "Bias cut" }]);
-    expect(tester.getState().draftCount).toBe(0);
-
-    tester.send({ type: "draft" });
-
-    expect(tester.getState().slices).toEqual([{ sliceIndex: 0, text: "Bias cut" }]);
-    expect(tester.getState().draftCount).toBe(1);
   });
 
   test("stop finalizes and the settled Transcript replaces the live slices", () => {

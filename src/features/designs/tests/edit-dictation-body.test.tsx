@@ -1,12 +1,11 @@
 /**
- * Edit's rendered dictation body: the finals and nothing else, the waveform's
- * next-sentence slot, each final's arrival, the tail follow, and the sheet's
- * rise on a first final. The rules live with the reducer; this suite covers
- * what a renderer can see, including the ScrollView's imperative follow through
- * the renderer's fiber handle.
+ * Edit's rendered dictation body: the finals and nothing else, each final's
+ * arrival, the tail follow, and the sheet's rise on a first final. The rules
+ * live with the reducer; this suite covers what a renderer can see, including
+ * the ScrollView's imperative follow through the renderer's fiber handle.
  */
 import { fireEvent, screen, userEvent, waitFor, within } from "@testing-library/react-native";
-import { StyleSheet, type ScrollViewInstance } from "react-native";
+import { Dimensions, StyleSheet, type ScrollViewInstance } from "react-native";
 import { TRANSCRIPT } from "./dictation-fixtures";
 import { newDesign, setupEditDesignFixtures } from "./edit-design-screen-fixtures";
 import {
@@ -106,11 +105,6 @@ function isScrollViewInstance(node: unknown): node is ScrollViewInstance {
   );
 }
 
-/** The waveform is hidden from assistive technologies, so its queries include them. */
-function waveform() {
-  return screen.getByTestId("dictation-waveform", { includeHiddenElements: true });
-}
-
 /** Renders Edit and drives one live run to its first final. */
 async function openWithFinal() {
   const design = newDesign();
@@ -166,61 +160,29 @@ describe("the body's text", () => {
   });
 });
 
-describe("the waveform", () => {
-  test("it holds the next-sentence slot while the run is live", async () => {
-    const speech = await openWithFinal();
+describe("the live body's height", () => {
+  test("the live body holds its four-line listening height from the tap through the first final", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
 
-    const lines = screen.getByTestId("dictation-lines");
-    const order = within(lines)
-      .getAllByTestId(/^dictation-(final|waveform)$/, { includeHiddenElements: true })
-      .map((node) => node.props.testID);
+    // Four bodySm lines at the sheet's 20px leading. The suite's renderer
+    // reports a 2× fontScale, so the reserve is 160 here, not the device's 80.
+    const fourLines = 20 * 4 * Dimensions.get("window").fontScale;
 
-    expect(order).toEqual(["dictation-final", "dictation-waveform"]);
-    expect(
-      within(waveform()).getAllByTestId("dictation-waveform-bar", {
-        includeHiddenElements: true,
-      }),
-    ).toHaveLength(4);
+    await openDictation(speech, design.id);
+    await startRecording();
 
-    await hear(speech, { type: "provisional", sliceIndex: 1, text: "in" });
+    const before = StyleSheet.flatten(screen.getByTestId("dictation-scroll").props.style);
 
-    expect(waveform()).toBeTruthy();
+    expect(before?.minHeight).toBe(fourLines);
+    expect(before?.maxHeight).toBe(fourLines);
 
-    jest.spyOn(speech.engine, "stop").mockImplementationOnce(() => new Promise<void>(() => {}));
-    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
-    await waitFor(() => expect(screen.getByText("Transcribing…")).toBeTruthy());
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
 
-    expect(screen.queryByTestId("dictation-waveform", { includeHiddenElements: true })).toBeNull();
+    const after = StyleSheet.flatten(screen.getByTestId("dictation-scroll").props.style);
 
-    await hear(speech, { type: "transcript", transcript: TRANSCRIPT });
-    await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
-
-    expect(screen.queryByTestId("dictation-waveform", { includeHiddenElements: true })).toBeNull();
-  });
-
-  test("it is hidden from assistive technologies", async () => {
-    await openWithFinal();
-
-    const mark = waveform();
-
-    expect(mark).toHaveProp("accessibilityElementsHidden", true);
-    expect(mark).toHaveProp("importantForAccessibility", "no");
-    expect(mark).toHaveProp("accessible", false);
-  });
-
-  test("reduced motion keeps a still Sage mark", async () => {
-    setReducedMotion(true);
-
-    await openWithFinal();
-
-    const bars = screen.getAllByTestId("dictation-waveform-bar", { includeHiddenElements: true });
-
-    expect(bars).toHaveLength(4);
-
-    for (const bar of bars) {
-      expect(StyleSheet.flatten(bar.props.style)?.animationName).toBeUndefined();
-      expect(bar.props.className).toContain("bg-secondary");
-    }
+    expect(after?.minHeight).toBe(fourLines);
+    expect(after?.maxHeight).toBe(fourLines);
   });
 });
 
@@ -289,7 +251,7 @@ describe("the tail follow", () => {
 });
 
 describe("the sheet's rise", () => {
-  test("a Stop that settles from drafts alone still rests the sheet peeked", async () => {
+  test("a Stop that settles from a provisional alone rests the sheet full", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
@@ -298,18 +260,18 @@ describe("the sheet's rise", () => {
     await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
 
     // No final ever arrives; the fake's own stop() builds the transcript from
-    // the draft, and the sheet must still land where its text and footer live.
-    await userEvent.press(screen.getByTestId("dictation-control"));
+    // the draft, and the sheet stays where the tap opened it.
+    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
 
-    expect(hostIndex()).toBe(1);
+    expect(hostIndex()).toBe(2);
     expect(screen.queryByTestId("dictation-control")).toBeNull();
     expect(screen.getByTestId("dictation-scroll")).toHaveTextContent("Bias cut");
     expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Clear" })).toBeTruthy();
   });
 
-  test("a Stop before the first final still settles into a peeked sheet", async () => {
+  test("a Stop before the first final stays full through finalizing and settled", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
@@ -317,20 +279,20 @@ describe("the sheet's rise", () => {
     await startRecording();
 
     jest.spyOn(speech.engine, "stop").mockImplementationOnce(() => new Promise<void>(() => {}));
-    await userEvent.press(screen.getByTestId("dictation-control"));
-    // The dock is the only place that says this while no sheet holds text.
-    await waitFor(() => expect(screen.getByRole("button", { name: "Transcribing…" })).toBeTruthy());
+    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(screen.getByText("Transcribing…")).toBeTruthy());
 
-    expect(hostIndex()).toBe(0);
+    expect(hostIndex()).toBe(2);
 
     await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias" });
-    await waitFor(() => expect(hostIndex()).toBe(1));
 
+    expect(hostIndex()).toBe(2);
     expect(screen.queryByTestId("dictation-control")).toBeNull();
 
     await hear(speech, { type: "transcript", transcript: TRANSCRIPT });
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
 
+    expect(hostIndex()).toBe(2);
     expect(screen.getByTestId("dictation-scroll")).toHaveTextContent(TRANSCRIPT.text);
   });
 

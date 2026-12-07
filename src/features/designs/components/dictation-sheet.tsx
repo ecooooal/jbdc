@@ -23,11 +23,9 @@ import {
   dictationFooter,
   dictationIsLive,
   dictationRemainingMs,
-  dictationWaveformBeat,
   type DictationEvent,
   type DictationState,
 } from "../lib/dictation-reducer";
-import { DictationWaveform } from "./dictation-waveform";
 
 /** bodySm's 20px leading is the line the four- and eight-line rules count. */
 const BODY_LINE_HEIGHT = 20;
@@ -56,23 +54,23 @@ function formatCountdown(ms: number): string {
 /**
  * The dictation sheet: the recording's home on Edit's flag build. It is hosted
  * by the shared wrapper's inline peek host, because a recording is chrome over
- * the Owner's own screen, never a modal decision. Its strip is the index line —
- * "Listening" with the Sage live glyph, "Transcribing…", or "Heard" — with the
- * run's countdown and draining bar while a run is live, a chevron that only
- * peeks, and a tap that expands it. The body carries the finals so far and
- * nothing else: an appending run's new words continue beneath the kept text,
- * every finalized slice in ink, never a draft, four lines while live with a
- * tail follow that a manual scroll up suspends, and the Sage waveform holding
- * the next sentence's slot while the run is live. Each final arrives in a
- * fade and a short rise; at settle the whole post-speech text is ink, eight
- * lines and the first word at settle, and scrolls from that first word.
+ * the Owner's own screen, never a modal decision. The microphone's tap opens it
+ * at its full detent for the whole run: its strip is the index line —
+ * "Listening" while the run is open, "Transcribing…", or "Heard" — with the
+ * run's countdown and draining bar as the only live indication, a chevron that
+ * only peeks, and a tap that expands it. The body carries the finals and nothing
+ * else: an appending run's new words continue beneath the kept text, every
+ * finalized slice in ink, never a draft, four lines while live with a tail
+ * follow that a manual scroll up suspends. Each final arrives in a fade and a
+ * short rise; at settle the whole post-speech text is ink, eight lines and the
+ * first word at settle, and scrolls from that first word. There is no
+ * waveform.
  *
- * The footer's composition is a selector over the phase: Stop alone while a
- * live run holds a final or kept text, Continue and Clear once the run has
- * settled, and nothing while the finals settle. The mic never returns at
- * settle; only the settled footer's Clear brings it back. The mic's tap and
- * the drag that catches the strip are the surface's only haptics; nothing here
- * fires one.
+ * The footer's composition is a selector over the phase: Stop alone for the
+ * whole live run, Continue and Clear once the run has settled, and nothing
+ * while the finals settle. The mic never returns at settle; only the settled
+ * footer's Clear brings it back. The mic's tap and the drag that catches the
+ * strip are the surface's only haptics; nothing here fires one.
  */
 export function DictationSheet({
   state,
@@ -89,16 +87,18 @@ export function DictationSheet({
   const open = state.sheet !== "hidden";
   const full = state.sheet === "full";
   const remaining = dictationRemainingMs(state);
+  // The strip's one Listening frame: the tap's opening and the engine's live
+  // run; the Sage glyph rides the same frames as the word.
+  const sayingListening = listening || state.phase === "activating";
   const head =
     state.notice === "nothing-heard"
       ? "Nothing heard"
-      : listening
+      : sayingListening
         ? "Listening"
         : state.phase === "finalizing"
           ? "Transcribing…"
           : "Heard";
   const footer = dictationFooter(state);
-  const beat = dictationWaveformBeat(state);
   const reduced = useReducedMotion();
   const scroll = useRef<ScrollViewInstance>(null);
   const following = useRef(true);
@@ -167,7 +167,7 @@ export function DictationSheet({
             className="gap-2 pb-2"
           >
             <View className="flex-row items-center gap-2">
-              {listening ? (
+              {sayingListening ? (
                 <Icon
                   as={Mic}
                   testID="dictation-live-glyph"
@@ -249,7 +249,12 @@ export function DictationSheet({
               onScroll={handleScroll}
               onContentSizeChange={handleContentSizeChange}
               scrollEventThrottle={16}
-              style={{ maxHeight: BODY_LINE_HEIGHT * LIVE_LINES * fontScale }}
+              style={{
+                // The live card is at its full listening height from the
+                // opening tap, so the first final never grows it.
+                minHeight: BODY_LINE_HEIGHT * LIVE_LINES * fontScale,
+                maxHeight: BODY_LINE_HEIGHT * LIVE_LINES * fontScale,
+              }}
             >
               <View testID="dictation-lines" className="gap-1">
                 {state.keptText ? (
@@ -268,9 +273,6 @@ export function DictationSheet({
                     </Text>
                   </Animated.View>
                 ))}
-                {beat === null ? null : (
-                  <DictationWaveform key={`${state.slices.length}:${beat}`} />
-                )}
               </View>
             </ScrollView>
           )}

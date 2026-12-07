@@ -23,12 +23,15 @@ const CORPUS_FAILED = "The corpus folder could not be written.";
 
 type EngineEvent = Parameters<Parameters<SpeechEngine["subscribe"]>[0]>[0];
 
-/** The engine's event channel as the reducer's facts; the clock rides the event. */
-function engineFact(event: EngineEvent): DictationEvent {
+/**
+ * The engine's event channel as the reducer's facts; the clock rides the event.
+ * A provisional is the engine's draft, and nothing draws a draft, so it maps to
+ * no fact at all.
+ */
+function engineFact(event: EngineEvent): DictationEvent | null {
   switch (event.type) {
     case "provisional":
-      // The draft's words never enter the reducer: only a final is text.
-      return { type: "draft" };
+      return null;
     case "slice-settled":
       return { type: "final", sliceIndex: event.sliceIndex, text: event.text };
     case "transcript":
@@ -158,11 +161,16 @@ export function useDictation(
   );
 
   // One subscription for the visit: every engine fact reaches the reducer, and
-  // unmounting it with the screen leaves no listener behind.
+  // unmounting it with the screen leaves no listener behind. A provisional is
+  // no fact, so it never dispatches.
   useEffect(() => {
     if (!enabled) return;
 
-    return speech.engine.subscribe((event) => dispatch(engineFact(event)));
+    return speech.engine.subscribe((event) => {
+      const fact = engineFact(event);
+
+      if (fact !== null) dispatch(fact);
+    });
   }, [dispatch, enabled, speech]);
 
   // The reducer has no clock. While the sheet shows a running time, or a

@@ -315,13 +315,6 @@ components:
     rounded: "{rounded.full}"
     height: "56px"
     width: "56px"
-  dictation-control-listening:
-    backgroundColor: "{colors.green}"
-    textColor: "{colors.green-foreground}"
-    typography: "{typography.label-sm}"
-    rounded: "{rounded.full}"
-    height: "56px"
-    width: "56px"
   dictation-sheet:
     backgroundColor: "{colors.sheet}"
     textColor: "{colors.foreground}"

@@ -33,11 +33,11 @@ export async function openDictation(speech: Speech, designId: string) {
   return view;
 }
 
-/** Presses the control and waits for the microphone to report open. */
+/** Presses the control and waits for the sheet the tap opens to say it is listening. */
 export async function startRecording() {
   await userEvent.press(screen.getByTestId("dictation-control"));
-  // The caption is hidden from the reader; the mic's label carries the state.
-  await waitFor(() => expect(screen.getByRole("button", { name: "Tap to stop" })).toBeTruthy());
+  // The sheet is present immediately; its head carries the live state.
+  await waitFor(() => expect(screen.getByText("Listening")).toBeTruthy());
 }
 
 /** Reports one engine fact, the way the real subscription carries it. */

@@ -1,16 +1,11 @@
 /**
  * The dictation sheet's own reducer scenarios: the detent its facts rest at,
  * the settle Stop and the cap share, Clear's wipe, the append rule, the
- * footer's composition, the waveform's beat, and the countdown selector. They
- * share the dictation fixtures.
+ * footer's composition, and the countdown selector. They share the dictation
+ * fixtures.
  */
 import { DEFAULT_DICTATION_SETTINGS, RECORDING_LIMIT_MS, type Transcript } from "@/features/speech";
-import {
-  dictationFooter,
-  dictationHasText,
-  dictationRemainingMs,
-  dictationWaveformBeat,
-} from "../lib/dictation-reducer";
+import { dictationFooter, dictationHasText, dictationRemainingMs } from "../lib/dictation-reducer";
 import { INITIAL, EMPTY_TRANSCRIPT, TRANSCRIPT, readyToSpeak } from "./dictation-fixtures";
 
 const SECOND: Transcript = {
@@ -31,13 +26,8 @@ function listening() {
 }
 
 describe("the dictation sheet's detent", () => {
-  test("the sheet starts hidden and the two facts move the detent it rests at", () => {
+  test("the tap opens the sheet full and the two facts move the detent it rests at", () => {
     const tester = listening();
-
-    expect(tester.getState().sheet).toBe("hidden");
-
-    tester.send({ type: "final", sliceIndex: 0, text: "Bias" });
-    tester.send({ type: "sheet-expanded" });
 
     expect(tester.getState()).toMatchObject({ phase: "listening", sheet: "full" });
 
@@ -56,13 +46,12 @@ describe("the dictation sheet's detent", () => {
 
     tester.send({ type: "final", sliceIndex: 0, text: "Bias" });
     tester.send({ type: "sheet-peeked" });
-    tester.send({ type: "draft" });
 
     expect(tester.getState()).toMatchObject({ phase: "listening", sheet: "peek" });
     expect(tester.getState().slices).toEqual([{ sliceIndex: 0, text: "Bias" }]);
   });
 
-  test("the first final raises the sheet, and a later one never moves it", () => {
+  test("the first final keeps the sheet full, and a later one never moves it", () => {
     const tester = listening();
 
     tester.send({ type: "final", sliceIndex: 0, text: "Bias" });
@@ -75,18 +64,18 @@ describe("the dictation sheet's detent", () => {
     expect(tester.getState()).toMatchObject({ phase: "listening", sheet: "peek" });
   });
 
-  test("a final after a pre-text Stop raises the sheet at its peek", () => {
+  test("a final after a pre-text Stop keeps the sheet full", () => {
     const tester = listening();
 
     tester.send({ type: "stop-pressed" });
 
-    expect(tester.getState()).toMatchObject({ phase: "finalizing", sheet: "hidden" });
+    expect(tester.getState()).toMatchObject({ phase: "finalizing", sheet: "full" });
 
     tester.send({ type: "final", sliceIndex: 0, text: "Bias" });
 
     expect(tester.getState()).toMatchObject({
       phase: "finalizing",
-      sheet: "peek",
+      sheet: "full",
       slices: [{ sliceIndex: 0, text: "Bias" }],
     });
   });
@@ -154,7 +143,7 @@ describe("the settle funnel", () => {
     expect(tester.getState()).toMatchObject({ phase: "settled", sheet: "peek" });
   });
 
-  test("backgrounding before any text keeps the hidden sheet until its first final raises it peeked", () => {
+  test("backgrounding before any text closes the sheet until its first final raises it peeked", () => {
     const tester = listening();
 
     tester.send({ type: "backgrounded" });
@@ -201,17 +190,17 @@ describe("the settle funnel", () => {
     expect(tester.getEffects().slice(before)).toEqual([{ type: "cancel" }]);
   });
 
-  test("a transcript that lands text without a final still rests the sheet peeked", () => {
+  test("a transcript that lands text without a final still rests the sheet full", () => {
     const tester = listening();
 
     tester.send({ type: "stop-pressed" });
-    expect(tester.getState()).toMatchObject({ phase: "finalizing", sheet: "hidden" });
+    expect(tester.getState()).toMatchObject({ phase: "finalizing", sheet: "full" });
 
     tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
 
     expect(tester.getState()).toMatchObject({
       phase: "settled",
-      sheet: "peek",
+      sheet: "full",
       keptText: TRANSCRIPT.text,
     });
     expect(dictationHasText(tester.getState())).toBe(true);
@@ -474,13 +463,16 @@ describe("the footer's composition", () => {
   test("the phase chooses Stop, Continue and Clear, or nothing", () => {
     expect(dictationFooter(readyToSpeak().getState())).toBe("none");
 
+    // The tap alone, before the engine is live, already offers the Stop.
+    const opening = readyToSpeak();
+
+    opening.send({ type: "start-pressed" });
+
+    expect(dictationFooter(opening.getState())).toBe("stop");
+
     const tester = listening();
 
-    expect(dictationFooter(tester.getState())).toBe("none");
-
-    tester.send({ type: "draft" });
-
-    expect(dictationFooter(tester.getState())).toBe("none");
+    expect(dictationFooter(tester.getState())).toBe("stop");
 
     tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
 
@@ -508,10 +500,6 @@ describe("the footer's composition", () => {
 
     expect(dictationHasText(tester.getState())).toBe(false);
 
-    tester.send({ type: "draft" });
-
-    expect(dictationHasText(tester.getState())).toBe(false);
-
     tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
 
     expect(dictationHasText(tester.getState())).toBe(true);
@@ -521,35 +509,5 @@ describe("the footer's composition", () => {
 
     expect(tester.getState().slices).toEqual([]);
     expect(dictationHasText(tester.getState())).toBe(true);
-  });
-});
-
-describe("the waveform's beat", () => {
-  test("there is no beat before a final holds the sheet", () => {
-    const tester = listening();
-
-    expect(dictationWaveformBeat(tester.getState())).toBeNull();
-
-    tester.send({ type: "draft" });
-    tester.send({ type: "draft" });
-
-    expect(dictationWaveformBeat(tester.getState())).toBeNull();
-  });
-
-  test("the live beat counts drafts after the first final and stops at settle", () => {
-    const tester = listening();
-
-    tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
-    expect(dictationWaveformBeat(tester.getState())).toBe(0);
-
-    tester.send({ type: "draft" });
-    tester.send({ type: "draft" });
-    expect(dictationWaveformBeat(tester.getState())).toBe(2);
-
-    tester.send({ type: "stop-pressed" });
-    expect(dictationWaveformBeat(tester.getState())).toBeNull();
-
-    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
-    expect(dictationWaveformBeat(tester.getState())).toBeNull();
   });
 });

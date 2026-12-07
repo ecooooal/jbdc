@@ -309,7 +309,7 @@ describe("the A7 corpus", () => {
     expect(tester.getState()).toMatchObject({
       phase: "settled",
       keptText: TRANSCRIPT.text,
-      sheet: "peek",
+      sheet: "full",
       notice: "nothing-heard",
       corpusRecording: null,
     });
