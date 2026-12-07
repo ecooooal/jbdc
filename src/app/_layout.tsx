@@ -17,8 +17,8 @@ import { ImagePickerProvider, ImageStoreProvider } from "@/features/images/react
 import { ThemeChoiceProvider, useAppTheme } from "@/features/settings/react";
 import {
   createExpoCorpusWriter,
-  createExpoSpeechEngine,
   createExpoVoiceDelivery,
+  createWhisperSpeechEngine,
 } from "@/features/speech/expo";
 import { SpeechProvider } from "@/features/speech/react";
 import { DETAIL_ARRIVAL } from "@/shared/lib/motion";
@@ -68,7 +68,7 @@ export default function RootLayout() {
   const [imageStore] = useState(createExpoImageStore);
   const [imagePicker] = useState(createExpoImagePicker);
   const [speech] = useState(() => ({
-    engine: createExpoSpeechEngine(),
+    engine: createWhisperSpeechEngine(),
     delivery: createExpoVoiceDelivery(),
     corpus: createExpoCorpusWriter(),
   }));

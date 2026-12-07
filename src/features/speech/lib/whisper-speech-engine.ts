@@ -71,7 +71,7 @@ function permissionAnswer(status: PermissionStatus): MicrophoneAnswer {
  * Failures reach the surface through the error channel, never by throwing from
  * stop or cancel. Device-only: Jest never imports this file.
  */
-export function createExpoSpeechEngine(): SpeechEngine {
+export function createWhisperSpeechEngine(): SpeechEngine {
   const listeners = new Set<(event: SpeechEngineEvent) => void>();
   let finals: ReadonlyMap<number, TranscriptSlice> = new Map();
 

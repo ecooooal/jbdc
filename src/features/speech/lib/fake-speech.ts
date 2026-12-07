@@ -179,7 +179,7 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
 
       // The open slice's final reaches the engine as the transcriber closes it,
       // before the one Transcript is built; report it first so the fake's order
-      // is the real engine's order (`expo-speech-engine.ts`, `stop()`).
+      // is the real engine's order (`whisper-speech-engine.ts`, `stop()`).
       for (const slice of settled) {
         if (slices.get(slice.sliceIndex)?.final === true) continue;
 
