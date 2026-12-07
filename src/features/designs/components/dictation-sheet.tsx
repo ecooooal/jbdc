@@ -52,9 +52,11 @@ function formatCountdown(ms: number): string {
  * ghost ✕ that only peeks, and a tap that expands it. The body carries the
  * whole text so far: an appending run's new words continue beneath the kept
  * text, every earlier final in ink and the open draft muted. The footer owns
- * the two endings: Keep while a live run holds text, and Clear always, the
- * card's one closing door. The mic's tap and the drag that catches the strip
- * are the surface's only haptics; nothing here fires one.
+ * the two endings: Keep while a live run holds text, sending the same
+ * `stop-pressed` fact as the mic's tap, and Clear, the card's one closing door,
+ * which never stops a live run and answers only once the run has settled. The
+ * mic's tap and the drag that catches the strip are the surface's only haptics;
+ * nothing here fires one.
  */
 export function DictationSheet({
   state,
@@ -161,7 +163,7 @@ export function DictationSheet({
         footer={
           <SheetFooter>
             {keepShown ? (
-              <Button size="sm" onPress={() => send({ type: "keep-pressed" })}>
+              <Button size="sm" onPress={() => send({ type: "stop-pressed" })}>
                 <Icon as={Check} className="size-4" />
                 <Text>Keep</Text>
               </Button>

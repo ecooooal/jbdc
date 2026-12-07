@@ -185,6 +185,7 @@ describe("dictation recording", () => {
       permission: "granted",
       keptText: TRANSCRIPT.text,
       transcript: TRANSCRIPT,
+      sheet: "peek",
       startedAt: 1_000,
       elapsedMs: 0,
       runId: 1,

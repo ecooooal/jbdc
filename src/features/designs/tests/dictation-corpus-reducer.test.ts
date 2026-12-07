@@ -207,17 +207,6 @@ describe("the A7 corpus", () => {
     expect(tester.getState().corpusRecording).toBeNull();
   });
 
-  test("a WAV allocated after Clear is deleted rather than adopted", () => {
-    const tester = corpusReady();
-
-    tester.send({ type: "start-pressed" });
-    tester.send({ type: "clear-pressed" });
-    tester.send({ type: "corpus-recording-created", recording: RECORDING, runId: 1 });
-
-    expect(tester.getState().corpusRecording).toBeNull();
-    expect(tester.getEffects()).toContainEqual({ type: "corpus-discard", recording: RECORDING });
-  });
-
   test("a WAV allocated for the run the background ended is deleted rather than adopted", () => {
     const tester = corpusReady();
 
@@ -232,11 +221,11 @@ describe("the A7 corpus", () => {
     ]);
   });
 
-  test("a WAV allocated for the run Clear ended is discarded and the new run starts once", () => {
+  test("a WAV allocated for the run the background ended is discarded and the new run starts once", () => {
     const tester = corpusReady();
 
     tester.send({ type: "start-pressed" });
-    tester.send({ type: "clear-pressed" });
+    tester.send({ type: "backgrounded" });
     tester.send({ type: "start-pressed" });
     const beforeStale = tester.getEffects().length;
     tester.send({ type: "corpus-recording-created", recording: RECORDING, runId: 1 });
@@ -250,7 +239,7 @@ describe("the A7 corpus", () => {
     tester.send({
       type: "corpus-recording-created",
       recording: SECOND_RECORDING,
-      runId: 2,
+      runId: 3,
     });
 
     expect(tester.getState().corpusRecording).toEqual(SECOND_RECORDING);
@@ -259,11 +248,11 @@ describe("the A7 corpus", () => {
     ]);
   });
 
-  test("a corpus failure for the run Clear ended does not start the new run", () => {
+  test("a corpus failure for the run the background ended does not start the new run", () => {
     const tester = corpusReady();
 
     tester.send({ type: "start-pressed" });
-    tester.send({ type: "clear-pressed" });
+    tester.send({ type: "backgrounded" });
     tester.send({ type: "start-pressed" });
     const before = tester.getEffects().length;
     tester.send({
@@ -300,18 +289,25 @@ describe("the A7 corpus", () => {
     expect(tester.getState().corpusRecording).toBeNull();
   });
 
-  test("Clear deletes the live WAV", () => {
+  test("a silent Continue run deletes its WAV and keeps the kept text", () => {
     const tester = corpusListening();
 
-    tester.send({ type: "clear-pressed" });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "start-pressed" });
+    tester.send({ type: "corpus-recording-created", recording: SECOND_RECORDING, runId: 2 });
+    tester.send({ type: "engine-started", now: 2_000 });
+    const before = tester.getEffects().length;
 
-    expect(tester.getEffects()).toEqual([
-      { type: "request-permission" },
-      { type: "prepare" },
-      { type: "create-corpus-recording", folder: FOLDER, runId: 1 },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: RECORDING.path },
-      { type: "cancel" },
-      { type: "corpus-discard", recording: RECORDING },
+    tester.send({ type: "silence", now: 10_000 });
+
+    expect(tester.getState()).toMatchObject({
+      phase: "settled",
+      keptText: TRANSCRIPT.text,
+      sheet: "peek",
+      corpusRecording: null,
+    });
+    expect(tester.getEffects().slice(before)).toEqual([
+      { type: "corpus-discard", recording: SECOND_RECORDING },
     ]);
   });
 

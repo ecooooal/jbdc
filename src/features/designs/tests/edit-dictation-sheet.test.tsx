@@ -145,23 +145,6 @@ describe("the footer's two facts", () => {
     expect(screen.getByTestId("dictation-scroll")).toHaveTextContent("Bias cut");
   });
 
-  test("Clear on a live run cancels it, wipes the text, and closes the sheet", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
-    await startRecording();
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Clear" })).toBeTruthy());
-
-    await userEvent.press(screen.getByRole("button", { name: "Clear" }));
-
-    await waitFor(() => expect(hostIndex()).toBe(0));
-    expect(speech.engineCalls).toContain("cancel");
-    expect(screen.getByTestId("dictation-control")).toBeTruthy();
-    expect(screen.queryByTestId("dictation-sheet")).toBeNull();
-  });
-
   test("Clear on a settled run closes the sheet without stopping the microphone", async () => {
     const design = newDesign();
     const speech = readySpeech();
