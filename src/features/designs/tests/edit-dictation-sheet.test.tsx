@@ -231,7 +231,7 @@ describe("the footer's composition", () => {
 
     await userEvent.press(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(screen.getByText("Listening")).toBeTruthy());
-    await hear(speech, { type: "silence" });
+    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
 
     await waitFor(() => expect(screen.getByText("Nothing heard")).toBeTruthy());
     expect(hostIndex()).toBe(2);

@@ -20,6 +20,15 @@ export const TRANSCRIPT: Transcript = {
   finalizeMs: 900,
 };
 
+/** What a run that heard nothing settles as: the notice's one fact. */
+export const EMPTY_TRANSCRIPT: Transcript = {
+  text: "",
+  segments: [],
+  language: "en",
+  audioMs: 4_000,
+  finalizeMs: 300,
+};
+
 export const INITIAL: DictationState = {
   phase: "idle",
   readiness: "unknown",

@@ -37,12 +37,18 @@ describe("the fake speech engine", () => {
     expect(reported).toEqual(["slice-settled", "run", "transcript"]);
   });
 
-  test("a stop with no text reports the run and no transcript", async () => {
+  test("a stop with no text reports the run and its empty transcript", async () => {
     const { speech, reported } = reporting();
+    const transcripts: string[] = [];
+
+    speech.engine.subscribe((event) => {
+      if (event.type === "transcript") transcripts.push(event.transcript.text);
+    });
 
     await speech.engine.start(DEFAULT_DICTATION_SETTINGS);
     await speech.engine.stop();
 
-    expect(reported).toEqual(["run"]);
+    expect(reported).toEqual(["run", "transcript"]);
+    expect(transcripts).toEqual([""]);
   });
 });

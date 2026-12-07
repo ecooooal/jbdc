@@ -1,6 +1,12 @@
 import { DEFAULT_DICTATION_SETTINGS, type DictationRun } from "@/features/speech";
 import { dictationCaption, type DictationState } from "../lib/dictation-reducer";
-import { INITIAL, TRANSCRIPT, dictation, readyToSpeak } from "./dictation-fixtures";
+import {
+  EMPTY_TRANSCRIPT,
+  INITIAL,
+  TRANSCRIPT,
+  dictation,
+  readyToSpeak,
+} from "./dictation-fixtures";
 
 const RUN: DictationRun = {
   audioMs: 15_000,
@@ -181,7 +187,7 @@ describe("dictation recording", () => {
     ]);
 
     tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
 
     expect(tester.getState()).toEqual({
       ...INITIAL,
@@ -200,7 +206,7 @@ describe("dictation recording", () => {
   test("a new recording starts a fresh run without touching the kept Transcript", () => {
     const tester = listening();
 
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
     tester.send({ type: "start-pressed" });
 
     expect(tester.getState()).toMatchObject({
@@ -222,9 +228,29 @@ describe("dictation recording", () => {
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
     ]);
 
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 61_000 });
 
     expect(tester.getState()).toMatchObject({ phase: "settled", transcript: TRANSCRIPT });
+  });
+
+  test("the cap alone ends a run that heard nothing, with the same notice as Stop", () => {
+    const tester = listening();
+
+    tester.send({ type: "limit-reached" });
+    tester.send({ type: "transcript", transcript: EMPTY_TRANSCRIPT, now: 61_000 });
+
+    expect(tester.getState()).toMatchObject({
+      phase: "idle",
+      transcript: null,
+      slices: [],
+      notice: "nothing-heard",
+      noticeUntil: 63_000,
+    });
+    expect(tester.getEffects()).toEqual([
+      { type: "request-permission" },
+      { type: "prepare" },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
+    ]);
   });
 
   test("backgrounding while the microphone opens returns the surface to idle", () => {
@@ -276,26 +302,34 @@ describe("dictation recording", () => {
       { type: "stop" },
     ]);
 
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
 
     expect(tester.getState()).toMatchObject({ phase: "settled", transcript: TRANSCRIPT });
   });
 });
 
 describe("dictation clearing", () => {
-  test("a silent press leaves no Transcript and says Nothing heard for two seconds", () => {
+  test("a Stop with no text settles with Nothing heard for two seconds and opens no sheet", () => {
     const tester = listening();
 
-    tester.send({ type: "silence", now: 10_000 });
+    tester.send({ type: "stop-pressed" });
+    tester.send({ type: "transcript", transcript: EMPTY_TRANSCRIPT, now: 10_000 });
 
     expect(tester.getState()).toMatchObject({
       phase: "idle",
       transcript: null,
       slices: [],
+      sheet: "hidden",
       notice: "nothing-heard",
       noticeUntil: 12_000,
     });
     expect(dictationCaption(tester.getState())).toBe("Nothing heard");
+    expect(tester.getEffects()).toEqual([
+      { type: "request-permission" },
+      { type: "prepare" },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
+      { type: "stop" },
+    ]);
 
     tester.send({ type: "tick", now: 11_999 });
     expect(tester.getState()).toMatchObject({ notice: "nothing-heard" });
@@ -322,7 +356,7 @@ describe("dictation clearing", () => {
 
     const settled = listening();
 
-    settled.send({ type: "transcript", transcript: TRANSCRIPT });
+    settled.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
     settled.send({ type: "visit-closed" });
 
     expect(settled.getState()).toEqual(INITIAL);

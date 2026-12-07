@@ -13,8 +13,8 @@ import {
 
 /**
  * How often the reducer hears the time. The sheet's clock and the "Nothing
- * heard" caption are the only readers; the silence and limit rules are engine
- * facts and never run from here.
+ * heard" caption are the only readers; the cap is an engine fact and never
+ * runs from here.
  */
 const TICK_MS = 250;
 
@@ -32,11 +32,9 @@ function engineFact(event: EngineEvent): DictationEvent {
     case "slice-settled":
       return { type: "final", sliceIndex: event.sliceIndex, text: event.text };
     case "transcript":
-      return { type: "transcript", transcript: event.transcript };
+      return { type: "transcript", transcript: event.transcript, now: Date.now() };
     case "run":
       return { type: "run", run: event.run };
-    case "silence":
-      return { type: "silence", now: Date.now() };
     case "limit-reached":
       return { type: "limit-reached" };
     case "error":

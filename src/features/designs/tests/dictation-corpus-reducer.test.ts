@@ -3,7 +3,7 @@ import {
   type CorpusFolder,
   type CorpusRecording,
 } from "@/features/speech";
-import { TRANSCRIPT, readyToSpeak } from "./dictation-fixtures";
+import { EMPTY_TRANSCRIPT, TRANSCRIPT, readyToSpeak } from "./dictation-fixtures";
 
 describe("the A7 corpus", () => {
   const FOLDER: CorpusFolder = { uri: "file:///storage/corpus", name: "corpus" };
@@ -123,7 +123,7 @@ describe("the A7 corpus", () => {
     const tester = corpusListening();
 
     tester.send({ type: "expected-text-changed", text: "Bias cut in raw silk" });
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
 
     expect(tester.getState()).toMatchObject({
       phase: "settled",
@@ -145,7 +145,7 @@ describe("the A7 corpus", () => {
 
     tester.send({ type: "start-pressed" });
     tester.send({ type: "engine-started", now: 1_000 });
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
 
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
@@ -180,7 +180,7 @@ describe("the A7 corpus", () => {
   test("a manifest failure after the run settled only shows its message", () => {
     const tester = corpusListening();
 
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
     const before = tester.getEffects().length;
     tester.send({
       type: "corpus-failed",
@@ -198,7 +198,11 @@ describe("the A7 corpus", () => {
   test("a stop that heard nothing deletes its WAV instead of pairing an empty text", () => {
     const tester = corpusListening();
 
-    tester.send({ type: "transcript", transcript: { ...TRANSCRIPT, text: "" } });
+    tester.send({
+      type: "transcript",
+      transcript: { ...TRANSCRIPT, text: "" },
+      now: 10_000,
+    });
 
     expect(tester.getEffects()).toContainEqual({ type: "corpus-discard", recording: RECORDING });
     expect(tester.getEffects()).not.toContainEqual(
@@ -280,33 +284,37 @@ describe("the A7 corpus", () => {
     expect(tester.getEffects()).toContainEqual({ type: "corpus-discard", recording: RECORDING });
   });
 
-  test("a silent press deletes its WAV", () => {
+  test("a Stop that heard no text deletes its WAV", () => {
     const tester = corpusListening();
 
-    tester.send({ type: "silence", now: 2_000 });
+    tester.send({ type: "stop-pressed" });
+    tester.send({ type: "transcript", transcript: EMPTY_TRANSCRIPT, now: 2_000 });
 
     expect(tester.getEffects()).toContainEqual({ type: "corpus-discard", recording: RECORDING });
-    expect(tester.getState().corpusRecording).toBeNull();
+    expect(tester.getState()).toMatchObject({ phase: "idle", corpusRecording: null });
   });
 
   test("a silent Continue run deletes its WAV and keeps the kept text", () => {
     const tester = corpusListening();
 
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
     tester.send({ type: "start-pressed" });
     tester.send({ type: "corpus-recording-created", recording: SECOND_RECORDING, runId: 2 });
     tester.send({ type: "engine-started", now: 2_000 });
     const before = tester.getEffects().length;
 
-    tester.send({ type: "silence", now: 10_000 });
+    tester.send({ type: "stop-pressed" });
+    tester.send({ type: "transcript", transcript: EMPTY_TRANSCRIPT, now: 10_000 });
 
     expect(tester.getState()).toMatchObject({
       phase: "settled",
       keptText: TRANSCRIPT.text,
       sheet: "peek",
+      notice: "nothing-heard",
       corpusRecording: null,
     });
     expect(tester.getEffects().slice(before)).toEqual([
+      { type: "stop" },
       { type: "corpus-discard", recording: SECOND_RECORDING },
     ]);
   });

@@ -208,9 +208,11 @@ describe("the A7 corpus in the flag build", () => {
     await userEvent.type(screen.getByLabelText("Expected text"), "Bias cut in raw silk");
     await startRecording();
 
-    await hear(speech, { type: "silence" });
+    await userEvent.press(screen.getByTestId("dictation-control"));
 
-    expect(speech.corpusDiscards).toEqual(["file:///storage/corpus/corpus-001.wav"]);
+    await waitFor(() =>
+      expect(speech.corpusDiscards).toEqual(["file:///storage/corpus/corpus-001.wav"]),
+    );
     expect(speech.corpusEntries).toEqual([]);
   });
 });

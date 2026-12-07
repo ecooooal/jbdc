@@ -10,6 +10,7 @@ import {
 } from "whisper.rn/realtime-transcription/index";
 import {
   DEFAULT_DICTATION_SETTINGS,
+  RECORDING_LIMIT_MS,
   SttError,
   type DictationSettings,
   type SliceEndReason,
@@ -22,17 +23,9 @@ import { createExpoWavFileWriterFs } from "./expo-wav-file-writer-fs";
 import { recordFinal } from "./final-rule";
 import { SPEECH_MODEL_FILES } from "./model-manifest";
 import { ensureMicrophonePermission, type MicrophoneAnswer } from "./permission";
-import {
-  recordingAction,
-  RECORDING_LIMIT_MS,
-  type RecordingAction,
-  type RecordingFacts,
-} from "./recording-rule";
 import { buildTranscript, type TranscriptSlice } from "./transcript";
 import { voiceModelFile } from "./voice-model-files";
 
-/** How often the recording-end rule is checked; it is not a reducer clock. */
-const SILENCE_POLL_MS = 250;
 /** 16 kHz is 16 samples per millisecond. */
 const SAMPLES_PER_MS = 16;
 
@@ -84,17 +77,13 @@ export function createWhisperSpeechEngine(): SpeechEngine {
   let stopping: Promise<void> | null = null;
   let discard = false;
 
-  let lastSpeechAt = 0;
-  let startedAt = 0;
   let liveAt = 0;
   let firstSpeechAt = 0;
   let activationMs = 0;
   let draftCount = 0;
   let maxEndSample = 0;
-  let heardSpeech = false;
   let settings: DictationSettings = DEFAULT_DICTATION_SETTINGS;
   let sliceEndReasons = new Map<number, SliceEndReason>();
-  let silenceTimer: ReturnType<typeof setInterval> | null = null;
   let limitTimer: ReturnType<typeof setTimeout> | null = null;
 
   function emit(event: SpeechEngineEvent): void {
@@ -111,11 +100,9 @@ export function createWhisperSpeechEngine(): SpeechEngine {
     emit({ type: "error", error: new SttError(stage, message) });
   }
 
-  function clearTimers(): void {
-    if (silenceTimer !== null) clearInterval(silenceTimer);
+  function clearLimitTimer(): void {
     if (limitTimer !== null) clearTimeout(limitTimer);
 
-    silenceTimer = null;
     limitTimer = null;
   }
 
@@ -183,9 +170,9 @@ export function createWhisperSpeechEngine(): SpeechEngine {
   function handleVad(event: RealtimeVadEvent): void {
     if (event.type !== "speech_start" && event.type !== "speech_continue") return;
 
-    if (!heardSpeech) firstSpeechAt = Date.now();
-    heardSpeech = true;
-    lastSpeechAt = Date.now();
+    // Only the first speech is a diagnostics fact; the VAD keeps reporting
+    // while the Owner talks, and nothing else needs the later ones.
+    if (firstSpeechAt === 0) firstSpeechAt = Date.now();
   }
 
   function handleError(): void {
@@ -205,38 +192,6 @@ export function createWhisperSpeechEngine(): SpeechEngine {
     }
   }
 
-  async function stopForSilence(): Promise<void> {
-    if (!recording || stopping !== null) return;
-
-    // Nothing was heard, so there is no transcript to keep.
-    discard = true;
-    await stop();
-    emit({ type: "silence" });
-  }
-
-  function recordingFacts(): RecordingFacts {
-    const now = Date.now();
-
-    return { heardSpeech, idleMs: now - lastSpeechAt, elapsedMs: now - startedAt };
-  }
-
-  /** Maps the pure rule's answer to the engine's events and stops. */
-  function applyRecordingAction(action: RecordingAction): void {
-    switch (action) {
-      case "continue":
-        return;
-      case "settle":
-        void stop();
-        return;
-      case "discard":
-        void stopForSilence();
-        return;
-      case "limit":
-        emit({ type: "limit-reached" });
-        void stop();
-    }
-  }
-
   function stop(): Promise<void> {
     if (stopping !== null) return stopping;
 
@@ -246,7 +201,7 @@ export function createWhisperSpeechEngine(): SpeechEngine {
     const shouldDiscard = discard;
     discard = false;
     recording = false;
-    clearTimers();
+    clearLimitTimer();
 
     const finalize = async () => {
       const finalizedAt = Date.now();
@@ -309,10 +264,7 @@ export function createWhisperSpeechEngine(): SpeechEngine {
         finals = new Map();
         sliceEndReasons = new Map();
         maxEndSample = 0;
-        heardSpeech = false;
-        lastSpeechAt = 0;
         firstSpeechAt = 0;
-        startedAt = 0;
         liveAt = 0;
         activationMs = 0;
         draftCount = 0;
@@ -439,14 +391,11 @@ export function createWhisperSpeechEngine(): SpeechEngine {
       finals = new Map();
       sliceEndReasons = new Map();
       maxEndSample = 0;
-      heardSpeech = false;
       discard = false;
       draftCount = 0;
       firstSpeechAt = 0;
       liveAt = 0;
       activationMs = 0;
-      lastSpeechAt = Date.now();
-      startedAt = Date.now();
       recording = true;
       transcriber = next;
 
@@ -467,16 +416,9 @@ export function createWhisperSpeechEngine(): SpeechEngine {
       limitTimer = setTimeout(() => {
         if (!recording) return;
 
-        applyRecordingAction(recordingAction(recordingFacts()));
+        emit({ type: "limit-reached" });
+        void stop();
       }, RECORDING_LIMIT_MS);
-
-      // Five seconds without speech ends the recording; with text it settles,
-      // and a silent press is discarded with the "Nothing heard" fact.
-      silenceTimer = setInterval(() => {
-        if (!recording) return;
-
-        applyRecordingAction(recordingAction(recordingFacts()));
-      }, SILENCE_POLL_MS);
     },
 
     stop,

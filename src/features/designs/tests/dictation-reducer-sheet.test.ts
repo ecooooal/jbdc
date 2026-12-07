@@ -11,7 +11,7 @@ import {
   dictationRemainingMs,
   dictationWaveformBeat,
 } from "../lib/dictation-reducer";
-import { INITIAL, TRANSCRIPT, readyToSpeak } from "./dictation-fixtures";
+import { INITIAL, EMPTY_TRANSCRIPT, TRANSCRIPT, readyToSpeak } from "./dictation-fixtures";
 
 const SECOND: Transcript = {
   text: "a wool coat",
@@ -96,7 +96,7 @@ describe("the dictation sheet's detent", () => {
 
     tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
     tester.send({ type: "stop-pressed" });
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
     expect(tester.getState()).toMatchObject({
       phase: "settled",
       keptText: TRANSCRIPT.text,
@@ -129,8 +129,8 @@ describe("the settle funnel", () => {
     expect(stopped.getEffects().slice(stoppedEffects)).toEqual([{ type: "stop" }]);
     expect(capped.getEffects().slice(cappedEffects)).toEqual([]);
 
-    stopped.send({ type: "transcript", transcript: TRANSCRIPT });
-    capped.send({ type: "transcript", transcript: TRANSCRIPT });
+    stopped.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
+    capped.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
 
     expect(stopped.getState()).toEqual(capped.getState());
     expect(stopped.getState()).toMatchObject({
@@ -149,7 +149,7 @@ describe("the settle funnel", () => {
     expect(tester.getState()).toMatchObject({ phase: "finalizing", sheet: "peek" });
     expect(tester.getEffects().slice(-1)).toEqual([{ type: "stop" }]);
 
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
 
     expect(tester.getState()).toMatchObject({ phase: "settled", sheet: "peek" });
   });
@@ -169,7 +169,7 @@ describe("the settle funnel", () => {
   test("Stop outside a live run declares nothing", () => {
     const tester = listening();
 
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
     const settled = tester.getState();
     const before = tester.getEffects().length;
 
@@ -184,7 +184,7 @@ describe("the settle funnel", () => {
 
     tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
     tester.send({ type: "stop-pressed" });
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
     expect(tester.getState()).toMatchObject({ phase: "settled", sheet: "full" });
 
     tester.send({ type: "start-pressed" });
@@ -207,7 +207,7 @@ describe("the settle funnel", () => {
     tester.send({ type: "stop-pressed" });
     expect(tester.getState()).toMatchObject({ phase: "finalizing", sheet: "hidden" });
 
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
 
     expect(tester.getState()).toMatchObject({
       phase: "settled",
@@ -232,7 +232,7 @@ describe("Clear", () => {
     expect(live.getState()).toEqual(listeningState);
     expect(live.getEffects().slice(beforeListening)).toEqual([]);
 
-    live.send({ type: "transcript", transcript: TRANSCRIPT });
+    live.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
 
     expect(live.getState()).toMatchObject({ phase: "settled", transcript: TRANSCRIPT });
 
@@ -247,7 +247,7 @@ describe("Clear", () => {
     expect(settling.getState()).toEqual(finalizingState);
     expect(settling.getEffects().slice(beforeFinalizing)).toEqual([]);
 
-    settling.send({ type: "transcript", transcript: TRANSCRIPT });
+    settling.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
 
     expect(settling.getState()).toMatchObject({ phase: "settled", transcript: TRANSCRIPT });
   });
@@ -257,7 +257,7 @@ describe("Clear", () => {
 
     tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
     tester.send({ type: "stop-pressed" });
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
     expect(tester.getState()).toMatchObject({ phase: "settled", sheet: "full" });
 
     const before = tester.getEffects().length;
@@ -280,7 +280,7 @@ describe("the append rule", () => {
 
     tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
     tester.send({ type: "stop-pressed" });
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
     const before = tester.getEffects().length;
 
     tester.send({ type: "start-pressed" });
@@ -336,7 +336,7 @@ describe("the countdown", () => {
     expect(dictationRemainingMs(tester.getState())).toBe(40_000);
 
     tester.send({ type: "stop-pressed" });
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
     tester.send({ type: "start-pressed" });
     tester.send({ type: "engine-started", now: 30_000 });
 
@@ -349,12 +349,12 @@ describe("the kept text", () => {
     const tester = listening();
 
     tester.send({ type: "stop-pressed" });
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
     tester.send({ type: "start-pressed" });
     tester.send({ type: "engine-started", now: 2_000 });
     tester.send({ type: "final", sliceIndex: 0, text: "a wool coat" });
     tester.send({ type: "stop-pressed" });
-    tester.send({ type: "transcript", transcript: SECOND });
+    tester.send({ type: "transcript", transcript: SECOND, now: 10_000 });
 
     expect(tester.getState().keptText).toBe("Bias cut in silk a wool coat");
     expect(tester.getState().transcript).toBe(SECOND);
@@ -365,7 +365,7 @@ describe("the kept text", () => {
     const tester = listening();
 
     tester.send({ type: "stop-pressed" });
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
     tester.send({ type: "start-pressed" });
     tester.send({ type: "engine-started", now: 2_000 });
     tester.send({ type: "final", sliceIndex: 0, text: "a wool" });
@@ -389,13 +389,14 @@ describe("the kept text", () => {
 
     tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
     tester.send({ type: "stop-pressed" });
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
     expect(tester.getState()).toMatchObject({ phase: "settled", sheet: "full" });
     tester.send({ type: "start-pressed" });
     tester.send({ type: "engine-started", now: 2_000 });
     const before = tester.getEffects().length;
 
-    tester.send({ type: "silence", now: 10_000 });
+    tester.send({ type: "stop-pressed" });
+    tester.send({ type: "transcript", transcript: EMPTY_TRANSCRIPT, now: 10_000 });
 
     expect(tester.getState()).toMatchObject({
       phase: "settled",
@@ -405,11 +406,31 @@ describe("the kept text", () => {
       notice: "nothing-heard",
       noticeUntil: 12_000,
     });
-    expect(tester.getEffects().slice(before)).toEqual([]);
+    expect(tester.getEffects().slice(before)).toEqual([{ type: "stop" }]);
 
     tester.send({ type: "tick", now: 12_000 });
 
     expect(tester.getState()).toMatchObject({ notice: null, noticeUntil: null });
+  });
+
+  test("a silent Continue run leaves a peeked sheet peeked, exactly as Stop leaves it", () => {
+    const tester = listening();
+
+    tester.send({ type: "stop-pressed" });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
+    tester.send({ type: "start-pressed" });
+    tester.send({ type: "engine-started", now: 2_000 });
+    tester.send({ type: "sheet-peeked" });
+
+    tester.send({ type: "stop-pressed" });
+    tester.send({ type: "transcript", transcript: EMPTY_TRANSCRIPT, now: 20_000 });
+
+    expect(tester.getState()).toMatchObject({
+      phase: "settled",
+      keptText: TRANSCRIPT.text,
+      sheet: "peek",
+      notice: "nothing-heard",
+    });
   });
 });
 
@@ -418,7 +439,7 @@ describe("the kept text's wipe", () => {
     const tester = listening();
 
     tester.send({ type: "stop-pressed" });
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
 
     return tester;
   }
@@ -469,7 +490,7 @@ describe("the footer's composition", () => {
 
     expect(dictationFooter(tester.getState())).toBe("none");
 
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
 
     expect(dictationFooter(tester.getState())).toBe("continue-clear");
 
@@ -496,7 +517,7 @@ describe("the footer's composition", () => {
     expect(dictationHasText(tester.getState())).toBe(true);
 
     tester.send({ type: "stop-pressed" });
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
 
     expect(tester.getState().slices).toEqual([]);
     expect(dictationHasText(tester.getState())).toBe(true);
@@ -528,7 +549,7 @@ describe("the waveform's beat", () => {
     tester.send({ type: "stop-pressed" });
     expect(dictationWaveformBeat(tester.getState())).toBeNull();
 
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
     expect(dictationWaveformBeat(tester.getState())).toBeNull();
   });
 });

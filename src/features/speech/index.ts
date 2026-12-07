@@ -6,8 +6,7 @@
  * system, database, or React; the adapters sit behind these contracts and CI
  * uses the fake.
  */
-export { DEFAULT_DICTATION_SETTINGS, SttError } from "./lib/contracts";
-export { RECORDING_LIMIT_MS } from "./lib/recording-rule";
+export { DEFAULT_DICTATION_SETTINGS, RECORDING_LIMIT_MS, SttError } from "./lib/contracts";
 export { formatDictationRun } from "./lib/dictation-run";
 export type {
   CorpusFolder,

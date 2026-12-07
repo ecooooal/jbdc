@@ -18,7 +18,7 @@ import {
  * engine. Nothing here writes to the database.
  */
 
-/** How long the caption slot says "Nothing heard" after a silent press. */
+/** How long the caption slot says "Nothing heard" after a settled Transcript with no text. */
 export const NOTHING_HEARD_MS = 2_000;
 
 /** What the strip says when a corpus start has no expected text to pair the WAV with. */
@@ -71,7 +71,7 @@ export type DictationState = {
   diagnosticsExpanded: boolean;
   /** The settings the next recording starts with; the strip's four switches. */
   settings: DictationSettings;
-  /** The caption slot's transient line after a silent press. */
+  /** The caption slot's transient line after a Transcript with no text. */
   notice: "nothing-heard" | null;
   /** When the transient notice goes; the tick that reaches it clears it. */
   noticeUntil: number | null;
@@ -110,7 +110,7 @@ export type DictationEvent =
   | { type: "draft" }
   | { type: "final"; sliceIndex: number; text: string }
   | { type: "stop-pressed" }
-  | { type: "transcript"; transcript: Transcript }
+  | { type: "transcript"; transcript: Transcript; now: number }
   | { type: "run"; run: DictationRun }
   | { type: "diagnostics-toggled" }
   | { type: "drafts-toggled" }
@@ -122,7 +122,6 @@ export type DictationEvent =
   | { type: "expected-text-changed"; text: string }
   | { type: "corpus-recording-created"; recording: CorpusRecording; runId: number }
   | { type: "corpus-failed"; message: string; runId: number }
-  | { type: "silence"; now: number }
   | { type: "limit-reached" }
   | { type: "failed"; error: { stage: SttError["stage"]; message: string } }
   | { type: "backgrounded" }
@@ -512,11 +511,12 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       if (state.phase !== "listening" && state.phase !== "finalizing") return only(state);
 
       const recording = state.corpusRecording;
+      const text = event.transcript.text.trim();
       const effects: DictationEffect[] =
         recording === null
           ? []
           : [
-              event.transcript.text.trim() === ""
+              text === ""
                 ? { type: "corpus-discard", recording }
                 : {
                     type: "corpus-record",
@@ -525,6 +525,37 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
                     runId: state.runId,
                   },
             ];
+
+      // A settled Transcript with no text is the notice's one fact: the run
+      // heard nothing. A first run has nothing to keep, so it returns the mic
+      // and opens no sheet; a Continue run keeps its text and the sheet where
+      // Stop leaves it.
+      if (text === "") {
+        const notice = {
+          notice: "nothing-heard" as const,
+          noticeUntil: event.now + NOTHING_HEARD_MS,
+        };
+
+        return {
+          state: dictationHasText(state)
+            ? {
+                ...startingRun(state),
+                phase: "settled",
+                slices: [],
+                corpusRecording: null,
+                error: null,
+                ...notice,
+              }
+            : {
+                ...withoutText(state),
+                phase: "idle",
+                sheet: "hidden",
+                error: null,
+                ...notice,
+              },
+          effects,
+        };
+      }
 
       const keptText = withKeptText(state.keptText, event.transcript.text);
 
@@ -626,39 +657,6 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       return {
         state: failed,
         effects: [{ type: "start", settings: state.settings, path: null }],
-      };
-    }
-    case "silence": {
-      if (!isLive(state.phase)) return only(state);
-
-      // The engine only emits silence before speech was heard, so any text a
-      // silent run holds is an earlier run's kept text. That run never wipes it:
-      // a silent Continue run returns to settled with its text intact at the
-      // detent it rests at, the notice on the strip's line. Only a first run,
-      // with nothing to keep, exits to idle and opens no sheet.
-      if (dictationHasText(state)) {
-        return {
-          state: {
-            ...startingRun(state),
-            phase: "settled",
-            slices: [],
-            error: null,
-            notice: "nothing-heard",
-            noticeUntil: event.now + NOTHING_HEARD_MS,
-          },
-          effects: corpusDiscard(state),
-        };
-      }
-
-      return {
-        state: {
-          ...withoutText(state),
-          phase: "idle",
-          error: null,
-          notice: "nothing-heard",
-          noticeUntil: event.now + NOTHING_HEARD_MS,
-        },
-        effects: corpusDiscard(state),
       };
     }
     case "limit-reached":

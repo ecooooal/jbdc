@@ -69,6 +69,9 @@ export const DEFAULT_DICTATION_SETTINGS: DictationSettings = {
   minAvgLogprob: null,
 };
 
+/** A forgotten recording stops at sixty seconds whatever it heard; it is the one automatic ending. */
+export const RECORDING_LIMIT_MS = 60_000;
+
 /** The diagnostics row: one Dictation as the strip and logcat see it. */
 export type DictationRun = {
   audioMs: number;
@@ -93,7 +96,6 @@ export type SpeechEngineEvent =
   | { type: "transcript"; transcript: Transcript }
   /** One Dictation's diagnostics row, emitted once the recording stops. */
   | { type: "run"; run: DictationRun }
-  | { type: "silence" }
   | { type: "limit-reached" }
   | { type: "error"; error: SttError };
 
