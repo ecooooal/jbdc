@@ -228,7 +228,7 @@ describe("the mic's visibility", () => {
     await waitFor(() => expect(screen.getByTestId("dictation-control")).toBeTruthy());
   });
 
-  test("the tap leaves no ring and no waveform: the sheet is the whole live indication", async () => {
+  test("the tap leaves no ring and no second meter: the sheet's strip carries the only live indication", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
@@ -236,8 +236,8 @@ describe("the mic's visibility", () => {
     await startRecording();
 
     expect(screen.getByTestId("dictation-sheet")).toBeTruthy();
-    expect(screen.queryByTestId("dictation-waves")).toBeNull();
-    expect(screen.queryByTestId("dictation-waveform", { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByTestId("dictation-progress", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId("dictation-control")).toBeNull();
   });
 });
 
@@ -300,8 +300,8 @@ describe("the dictation dock's blur", () => {
     await startRecording();
 
     expect(screen.getByTestId("dictation-sheet")).toBeTruthy();
-    expect(screen.queryByTestId("dictation-waves")).toBeNull();
-    expect(screen.queryByTestId("dictation-waveform", { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByTestId("dictation-progress", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId("dictation-control")).toBeNull();
   });
 });
 

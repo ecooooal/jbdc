@@ -160,29 +160,35 @@ describe("the body's text", () => {
   });
 });
 
-describe("the live body's height", () => {
-  test("the live body holds its four-line listening height from the tap through the first final", async () => {
+describe("the card's height", () => {
+  test("the card's two-fifths body holds its height from the tap through the first final and through settle", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
-    // Four bodySm lines at the sheet's 20px leading. The suite's renderer
-    // reports a 2× fontScale, so the reserve is 160 here, not the device's 80.
-    const fourLines = 20 * 4 * Dimensions.get("window").fontScale;
+    // The body is two fifths of the window from the opening tap until Clear,
+    // so no final and no settle moves it.
+    const cardBodyHeight = Math.round(Dimensions.get("window").height * 0.4);
+    const cardHeight = () =>
+      StyleSheet.flatten(screen.getByTestId("dictation-sheet").props.style)?.height;
+    const bodyFill = () =>
+      StyleSheet.flatten(screen.getByTestId("dictation-scroll").props.style)?.flex;
 
     await openDictation(speech, design.id);
     await startRecording();
 
-    const before = StyleSheet.flatten(screen.getByTestId("dictation-scroll").props.style);
-
-    expect(before?.minHeight).toBe(fourLines);
-    expect(before?.maxHeight).toBe(fourLines);
+    expect(cardHeight()).toBe(cardBodyHeight);
+    expect(bodyFill()).toBe(1);
 
     await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
 
-    const after = StyleSheet.flatten(screen.getByTestId("dictation-scroll").props.style);
+    expect(cardHeight()).toBe(cardBodyHeight);
+    expect(bodyFill()).toBe(1);
 
-    expect(after?.minHeight).toBe(fourLines);
-    expect(after?.maxHeight).toBe(fourLines);
+    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
+
+    expect(cardHeight()).toBe(cardBodyHeight);
+    expect(bodyFill()).toBe(1);
   });
 });
 

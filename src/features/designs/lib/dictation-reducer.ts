@@ -270,9 +270,9 @@ export function dictationIsLive(state: DictationState): boolean {
 }
 
 /**
- * What remains of the run's sixty seconds, for the sheet's countdown. A
- * selector over `startedAt` and the tick's `elapsedMs`, so the reducer never
- * reads a clock; the cap itself stays the engine's fact (`limit-reached`).
+ * The run's sixty seconds minus what it has spent, for the sheet's waveform
+ * meter. A selector over `startedAt` and the tick's `elapsedMs`, so the reducer
+ * never reads a clock; the cap itself stays the engine's fact (`limit-reached`).
  */
 export function dictationRemainingMs(state: DictationState): number {
   if (state.startedAt === null) return RECORDING_LIMIT_MS;

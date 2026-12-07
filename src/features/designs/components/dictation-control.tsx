@@ -48,7 +48,7 @@ export const DICTATION_SCROLL_CLEARANCE = 84;
  * bar. Deep Wood at rest, and half-strength while the feature is unavailable.
  * The tap only ever opens a run: the sheet rises full from the same press, so
  * the control carries no listening state, no ring, and no waveform; the sheet's
- * countdown and progress bar are the whole live indication. The state caption
+ * waveform meter is the whole live indication. The state caption
  * rides above the dock only when it has words, in a full-round Unbleached Paper
  * capsule with one Thread Line edge that absorbs touches; the resting dock is
  * the mic alone. No caption takes an error colour.

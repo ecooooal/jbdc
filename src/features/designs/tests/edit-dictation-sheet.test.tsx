@@ -115,9 +115,9 @@ describe("the tap's handoff", () => {
 
     expect(hostIndex()).toBe(2);
     expect(screen.getByText("Listening")).toBeTruthy();
-    expect(screen.getByText("0:60")).toBeTruthy();
+    expect(screen.getByTestId("dictation-progress", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByText(/^\d:\d{2}$/)).toBeNull();
     expect(screen.queryByTestId("dictation-control")).toBeNull();
-    expect(screen.queryByTestId("dictation-waves")).toBeNull();
 
     await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
 
@@ -176,7 +176,8 @@ describe("the footer's composition", () => {
     await userEvent.press(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(screen.getByText("Listening")).toBeTruthy());
 
-    expect(screen.getByText("0:60")).toBeTruthy();
+    expect(screen.getByTestId("dictation-progress", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByText(/^\d:\d{2}$/)).toBeNull();
 
     await userEvent.press(screen.getByRole("button", { name: "Peek dictation" }));
     expect(hostIndex()).toBe(1);
@@ -282,7 +283,7 @@ describe("the strip's moves", () => {
     expect(finals[1]).toHaveTextContent("in silk");
   });
 
-  test("a tap on the peeked strip expands the sheet", async () => {
+  test("the strip is one toggle: Peek dictation at full, Expand dictation at peek", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
@@ -290,11 +291,14 @@ describe("the strip's moves", () => {
     await startRecording();
     await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
     await waitFor(() => expect(hostIndex()).toBe(2));
+
     await userEvent.press(screen.getByRole("button", { name: "Peek dictation" }));
+    expect(hostIndex()).toBe(1);
+    expect(screen.getByRole("button", { name: "Expand dictation" })).toBeTruthy();
 
-    await userEvent.press(screen.getByTestId("dictation-strip"));
-
+    await userEvent.press(screen.getByRole("button", { name: "Expand dictation" }));
     expect(hostIndex()).toBe(2);
+    expect(screen.getByRole("button", { name: "Peek dictation" })).toBeTruthy();
     expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
   });
 

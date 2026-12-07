@@ -1,5 +1,5 @@
 import * as Haptics from "expo-haptics";
-import { ChevronDown, Mic, RotateCcw, Square } from "lucide-react-native";
+import { ChevronDown, ChevronUp, Mic, RotateCcw, Square } from "lucide-react-native";
 import { useRef, useState } from "react";
 import {
   Pressable,
@@ -12,27 +12,24 @@ import {
   type ScrollViewInstance,
 } from "react-native";
 import Animated, { FadeInDown, ReduceMotion, useReducedMotion } from "react-native-reanimated";
-import { RECORDING_LIMIT_MS } from "@/features/speech";
 import { Sheet, SheetBody, SheetFooter, type SheetRest } from "@/shared/components/sheet";
 import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";
-import { Progress } from "@/shared/components/ui/progress";
 import { Text } from "@/shared/components/ui/text";
 import { QUIET_MOTION_DURATION_MS } from "@/shared/lib/motion";
 import {
   dictationFooter,
-  dictationIsLive,
   dictationRemainingMs,
   type DictationEvent,
   type DictationState,
 } from "../lib/dictation-reducer";
+import { DictationProgress } from "./dictation-progress";
 
-/** bodySm's 20px leading is the line the four- and eight-line rules count. */
-const BODY_LINE_HEIGHT = 20;
-/** While live the body holds four lines. */
-const LIVE_LINES = 4;
-/** A settled paragraph grows to eight lines before it scrolls. */
-const SETTLED_LINES = 8;
+/**
+ * The card's body is two fifths of the screen's height from the opening tap
+ * until Clear, so no final and no settle moves the card.
+ */
+const CARD_HEIGHT_RATIO = 0.4;
 
 /** Each final's arrival: a fade and a short rise, inside the Quiet Turn. */
 const FINAL_ARRIVAL = FadeInDown.duration(QUIET_MOTION_DURATION_MS)
@@ -46,25 +43,25 @@ const FINAL_ARRIVAL = FadeInDown.duration(QUIET_MOTION_DURATION_MS)
  */
 const SHEET_BODY_GUTTER = 24;
 
-/** The strip's countdown: always minute 0, seconds ceiled and padded. */
-function formatCountdown(ms: number): string {
-  return `0:${String(Math.ceil(ms / 1_000)).padStart(2, "0")}`;
-}
-
 /**
  * The dictation sheet: the recording's home on Edit's flag build. It is hosted
  * by the shared wrapper's inline peek host, because a recording is chrome over
  * the Owner's own screen, never a modal decision. The microphone's tap opens it
- * at its full detent for the whole run: its strip is the index line —
- * "Listening" while the run is open, "Transcribing…", or "Heard" — with the
- * run's countdown and draining bar as the only live indication, a chevron that
- * only peeks, and a tap that expands it. The body carries the finals and nothing
- * else: an appending run's new words continue beneath the kept text, every
- * finalized slice in ink, never a draft, four lines while live with a tail
- * follow that a manual scroll up suspends. Each final arrives in a fade and a
- * short rise; at settle the whole post-speech text is ink, eight lines and the
- * first word at settle, and scrolls from that first word. There is no
- * waveform.
+ * at its full detent for the whole run: its strip is one line — "Listening"
+ * with the Sage mic glyph while the run is open, "Transcribing…", or "Heard" —
+ * and, on Listening, the run's remaining time as a waveform meter on that same
+ * line between the word and the chevron: thirty Sanded Wood stations, arriving
+ * with the word and draining from the right inside the Quiet Turn, no number.
+ * The strip is one toggle, and its chevron points the way it goes — up to
+ * expand a peek, down to peek a full sheet. Its target borrows the empty body
+ * gutter above it, so a finger-sized slop costs no layout. The body is two
+ * fifths of the screen's height from the tap until Clear, so nothing a final
+ * does moves the card, and it carries the finals and nothing else: an
+ * appending run's new words continue beneath the kept text, every finalized
+ * slice in ink, never a draft, with a tail follow that a manual scroll up
+ * suspends. Each final arrives in a fade and a short rise; at settle the whole
+ * post-speech text is ink from its first word, in the same height, which
+ * scrolls once it outgrows it.
  *
  * The footer's composition is a selector over the phase: Stop alone for the
  * whole live run, Continue and Clear once the run has settled, and nothing
@@ -79,9 +76,9 @@ export function DictationSheet({
   state: DictationState;
   send: (event: DictationEvent) => void;
 }) {
-  const { fontScale } = useWindowDimensions();
+  const { height } = useWindowDimensions();
+  const cardHeight = Math.round(height * CARD_HEIGHT_RATIO);
   const [stripHeight, setStripHeight] = useState(0);
-  const live = dictationIsLive(state);
   const listening = state.phase === "listening";
   const settled = state.phase === "settled";
   const open = state.sheet !== "hidden";
@@ -156,13 +153,14 @@ export function DictationSheet({
     >
       <SheetBody
         testID="dictation-sheet"
+        style={{ height: cardHeight }}
         header={
           <Pressable
             testID="dictation-strip"
-            accessibilityRole={full ? undefined : "button"}
-            accessibilityLabel={full ? undefined : "Expand dictation"}
-            disabled={full}
-            onPress={() => send({ type: "sheet-expanded" })}
+            accessibilityRole="button"
+            accessibilityLabel={full ? "Peek dictation" : "Expand dictation"}
+            hitSlop={{ top: 8, bottom: 8 }}
+            onPress={() => send({ type: full ? "sheet-peeked" : "sheet-expanded" })}
             onLayout={measureStrip}
             className="gap-2 pb-2"
           >
@@ -178,33 +176,18 @@ export function DictationSheet({
               <Text variant="labelSm" className="text-muted-foreground">
                 {head}
               </Text>
-              {live ? (
-                <Text variant="monoSm" className="text-muted-foreground">
-                  {formatCountdown(remaining)}
-                </Text>
-              ) : null}
-              <View className="flex-1" />
-              <Pressable
-                testID="dictation-peek"
-                accessibilityRole="button"
-                accessibilityLabel="Peek dictation"
-                hitSlop={14}
-                onPress={() => send({ type: "sheet-peeked" })}
-              >
-                <Icon
-                  as={ChevronDown}
-                  testID="dictation-chevron"
-                  className="text-muted-foreground size-4"
-                />
-              </Pressable>
-            </View>
-            {live ? (
-              <Progress
-                value={(remaining / RECORDING_LIMIT_MS) * 100}
-                accessible={false}
-                role={undefined}
+              {sayingListening ? (
+                <DictationProgress remainingMs={remaining} />
+              ) : (
+                <View className="flex-1" />
+              )}
+              <Icon
+                as={full ? ChevronDown : ChevronUp}
+                testID="dictation-chevron"
+                aria-hidden
+                className="text-muted-foreground size-4"
               />
-            ) : null}
+            </View>
           </Pressable>
         }
         footer={
@@ -231,13 +214,13 @@ export function DictationSheet({
           )
         }
       >
-        <View testID="dictation-body" pointerEvents="auto">
+        <View testID="dictation-body" pointerEvents="auto" className="flex-1">
           {settled ? (
             <ScrollView
               key="settled"
               testID="dictation-scroll"
               contentOffset={{ x: 0, y: 0 }}
-              style={{ maxHeight: BODY_LINE_HEIGHT * SETTLED_LINES * fontScale }}
+              style={{ flex: 1 }}
             >
               <Text variant="bodySm">{state.keptText}</Text>
             </ScrollView>
@@ -249,12 +232,7 @@ export function DictationSheet({
               onScroll={handleScroll}
               onContentSizeChange={handleContentSizeChange}
               scrollEventThrottle={16}
-              style={{
-                // The live card is at its full listening height from the
-                // opening tap, so the first final never grows it.
-                minHeight: BODY_LINE_HEIGHT * LIVE_LINES * fontScale,
-                maxHeight: BODY_LINE_HEIGHT * LIVE_LINES * fontScale,
-              }}
+              style={{ flex: 1 }}
             >
               <View testID="dictation-lines" className="gap-1">
                 {state.keptText ? (
