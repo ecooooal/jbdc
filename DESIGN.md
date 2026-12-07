@@ -310,11 +310,11 @@ components:
     rounded: "{rounded.full}"
     height: "56px"
     width: "56px"
-  dictation-band:
-    backgroundColor: "{colors.surface}"
+  dictation-sheet:
+    backgroundColor: "{colors.sheet}"
     textColor: "{colors.foreground}"
     typography: "{typography.body-sm}"
-    rounded: "{rounded.xl}"
+    rounded: "{rounded.2xl}"
   voice-feature-block:
     backgroundColor: "{colors.background}"
     textColor: "{colors.foreground}"

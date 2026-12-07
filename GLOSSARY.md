@@ -113,7 +113,7 @@ Speaking a Design's long-form text into the app instead of typing it, so the wor
 _Avoid_: voice typing, speech-to-text, voice input
 
 **Transcript**:
-The text one Dictation produced: its segments on the recording's timeline, each carrying the slice it came from, and the whole text in order. It lives in memory until the next recording starts, the band's ✕ clears it, or the Edit visit ends; Phase A never writes it to the Design.
+The text one Dictation produced: its segments on the recording's timeline, each carrying the slice it came from, and the whole text in order. The kept text accumulates — a later recording appends to it rather than replacing it — until the dictation sheet's Clear resets it or the Edit visit ends; Phase A never writes it to the Design.
 _Avoid_: transcription, live text, caption, result
 
 **pre-speech text**:
@@ -121,7 +121,7 @@ What a Dictation shows while the Owner is still speaking: every earlier slice's 
 _Avoid_: interim transcript, partial text, live transcript
 
 **post-speech text**:
-What a Dictation shows once the Owner stops: the whole Transcript, settled in ink from its first word under the band's "Heard" line.
+What a Dictation shows once the Owner stops: the whole Transcript, settled in ink from its first word under the dictation sheet's "Heard" line.
 _Avoid_: final transcript, settled text, result text
 
 **Voice Feature**:
