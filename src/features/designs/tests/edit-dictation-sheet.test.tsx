@@ -1,4 +1,4 @@
-import { act, screen, userEvent, waitFor } from "@testing-library/react-native";
+import { act, screen, userEvent, waitFor, within } from "@testing-library/react-native";
 import * as Haptics from "expo-haptics";
 import { getDesign } from "@/features/designs";
 import { listDesignEvents } from "@/features/history";
@@ -176,7 +176,10 @@ describe("the footer's composition", () => {
     await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "a wool coat" });
     await waitFor(() => expect(hostIndex()).toBe(2));
 
-    expect(screen.getByTestId("dictation-lines")).toHaveTextContent("Bias cut a wool coat");
+    const lines = screen.getByTestId("dictation-lines");
+
+    expect(within(lines).getByText("Bias cut")).toBeTruthy();
+    expect(within(lines).getByTestId("dictation-final")).toHaveTextContent("a wool coat");
 
     await userEvent.press(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
@@ -260,7 +263,11 @@ describe("the strip's moves", () => {
     await hear(speech, { type: "slice-settled", sliceIndex: 1, text: "in silk" });
 
     expect(hostIndex()).toBe(1);
-    expect(screen.getByTestId("dictation-lines")).toHaveTextContent("Bias cut in silk");
+
+    const finals = screen.getAllByTestId("dictation-final");
+
+    expect(finals[0]).toHaveTextContent("Bias cut");
+    expect(finals[1]).toHaveTextContent("in silk");
   });
 
   test("a tap on the peeked strip expands the sheet", async () => {
@@ -384,7 +391,7 @@ describe("the widened inertness", () => {
     await waitFor(() => expect(screen.getByTestId("dictation-sheet")).toBeTruthy());
 
     expectInert();
-    expect(screen.getByTestId("dictation-body")).toHaveProp("pointerEvents", "none");
+    expect(screen.getByTestId("dictation-body")).toHaveProp("pointerEvents", "auto");
     expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
     expect(screen.getByRole("button", { name: "Peek dictation" })).toBeTruthy();
@@ -395,7 +402,7 @@ describe("the widened inertness", () => {
 
     await waitFor(() => expect(screen.getByText("Transcribing…")).toBeTruthy());
     expectInert();
-    expect(screen.getByTestId("dictation-body")).toHaveProp("pointerEvents", "none");
+    expect(screen.getByTestId("dictation-body")).toHaveProp("pointerEvents", "auto");
 
     await hear(speech, { type: "transcript", transcript: TRANSCRIPT });
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());

@@ -51,7 +51,7 @@ function engineFact(event: EngineEvent): DictationEvent {
  * Runs Edit's dictation reducer and the speech work it asks for. It is the one
  * bridge between the pure band and the injected engine: the subscription turns
  * engine facts into reducer facts, and each declared effect makes one call. A
- * cancellation bumps a generation so a start that resolves after the ✕ never
+ * cancellation bumps a generation so a start that resolves after a cancel never
  * claims the microphone is listening.
  *
  * `enabled` is the build-time flag: without it the screen still owns the
@@ -77,7 +77,7 @@ export function useDictation(
         return;
 
       case "create-corpus-recording":
-        // The outcome always comes back, even after the ✕ or a leave, so the
+        // The outcome always comes back, even after a cancel or a leave, so the
         // reducer can delete a WAV it no longer adopts; the run id names which
         // run asked, so a late outcome never starts the run now on screen.
         speech.corpus.createRecording(effect.folder).then(

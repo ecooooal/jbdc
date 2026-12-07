@@ -141,18 +141,6 @@ export function EditDesignScreen({
     };
   }, [sendDictation]);
 
-  const handedOff = dictation.phase === "listening" && dictation.slices.length > 0;
-
-  /**
-   * The reducer records the intent: its `sheet-expanded` case names the handoff
-   * at the first final. This bridge reports that the run went from no final to
-   * one — the boolean's edge — once per run, so a manual peek inside the same
-   * run survives later text.
-   */
-  useEffect(() => {
-    if (handedOff) sendDictation({ type: "sheet-expanded" });
-  }, [handedOff, dictation.runId, sendDictation]);
-
   /** One control: while the microphone is live the same press is its stop. */
   function pressDictation(): void {
     const fact = dictationControlFact(dictation);

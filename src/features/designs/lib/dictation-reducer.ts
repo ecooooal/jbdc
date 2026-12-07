@@ -224,11 +224,18 @@ function withKeptText(keptText: string, next: string): string {
 }
 
 /**
- * The one settle Stop and the engine's cap share: the run finalizes and the
- * sheet rests at its peek strip while the transcript settles.
+ * The one settle Stop and the engine's cap share: the run finalizes, and a run
+ * that holds text rests the sheet at its peek strip while the transcript
+ * settles.
  */
 function settling(state: DictationState): DictationState {
-  return { ...state, phase: "finalizing", sheet: "peek" };
+  // A run that holds text rests at its peek while the transcript settles; a run
+  // with none keeps the sheet where it was, so an empty card never rises.
+  return {
+    ...state,
+    phase: "finalizing",
+    sheet: dictationHasText(state) ? "peek" : state.sheet,
+  };
 }
 
 /** The delete a discarded run owes its WAV, or no effect when none was written. */
@@ -267,8 +274,9 @@ export function dictationCaption(state: DictationState): string {
 
 /**
  * True while the microphone owns the surface: opening, listening, or the
- * finals settling. The form and the sheet's body go inert through all three;
- * at settled the form is live again and the sheet can peek beside it.
+ * finals settling. The form goes inert through all three; the sheet's body
+ * stays scrollable so the Owner can suspend the tail follow, and at settled the
+ * form is live again.
  */
 export function dictationIsLive(state: DictationState): boolean {
   return isLive(state.phase);
@@ -314,6 +322,16 @@ export function dictationFooter(state: DictationState): DictationFooter {
   }
 
   return "none";
+}
+
+/**
+ * The waveform's beat: the live run's draft cadence once a final holds the
+ * sheet, and null everywhere else. A heartbeat, never a level.
+ */
+export function dictationWaveformBeat(state: DictationState): number | null {
+  if (state.phase !== "listening" || state.slices.length === 0) return null;
+
+  return state.draftCount;
 }
 
 /** Replaces or inserts one finalized slice, keeping the sheet in recording order. */
@@ -369,12 +387,11 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       // itself changes nothing else.
       return only({ ...state, keyboardVisible: event.visible });
     case "sheet-peeked":
-      // The ✕ and a drag's end report the detent the sheet rests at; the
-      // finger's position during the gesture belongs to the host, not here.
+      // The chevron-down and a drag's end report the detent the sheet rests at;
+      // the finger's position during the gesture belongs to the host, not here.
       return only({ ...state, sheet: "peek" });
     case "sheet-expanded":
-      // A tap on the peek strip, or the handoff at the first final, asks the
-      // sheet to open fully.
+      // A tap on the peek strip asks the sheet to open fully.
       return only({ ...state, sheet: "full" });
     case "start-pressed": {
       // The two unavailable captions are doors, not dead ends.
@@ -428,19 +445,27 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       if (state.phase !== "listening") return only(state);
 
       return only({ ...state, draftCount: state.draftCount + 1 });
-    case "final":
+    case "final": {
       if (state.phase !== "listening" && state.phase !== "finalizing") return only(state);
+
+      // The first final is the handoff: a live run rises the sheet to full, and
+      // a run stopped before its first final raises it already peeked. A later
+      // final never moves it.
+      const first = state.slices.length === 0;
+      const sheet = first ? (state.phase === "listening" ? "full" : "peek") : state.sheet;
 
       return only({
         ...state,
         slices: withSlice(state.slices, event.sliceIndex, event.text),
         draftCount: 0,
+        sheet,
       });
+    }
     case "stop-pressed":
       // The one way to end a run once a final or kept text exists: the footer's
       // Stop and the microphone's pre-text tap send this same fact, and it lands
-      // the run where the sixty-second cap lands it — finalizing, the sheet
-      // peeked, the transcript settling.
+      // the run where the sixty-second cap lands it — finalizing, the transcript
+      // settling, and the sheet peeked once it holds text.
       if (state.phase === "listening") {
         return { state: settling(state), effects: [{ type: "stop" }] };
       }
@@ -497,13 +522,19 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
                   },
             ];
 
+      const keptText = withKeptText(state.keptText, event.transcript.text);
+
       return {
         state: {
           ...state,
           phase: "settled",
           slices: [],
           draftCount: 0,
-          keptText: withKeptText(state.keptText, event.transcript.text),
+          keptText,
+          // A final normally raised the sheet before the transcript; a run whose
+          // only text is the transcript's own still rests peeked, never hidden
+          // with inked text and no card.
+          sheet: keptText === "" || state.sheet !== "hidden" ? state.sheet : "peek",
           transcript: event.transcript,
           notice: null,
           noticeUntil: null,

@@ -1,27 +1,33 @@
 import * as Haptics from "expo-haptics";
 import { ChevronDown, Mic, RotateCcw, Square } from "lucide-react-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Pressable,
   ScrollView,
   useWindowDimensions,
   View,
   type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ScrollViewInstance,
 } from "react-native";
-import Animated from "react-native-reanimated";
+import Animated, { FadeInDown, ReduceMotion, useReducedMotion } from "react-native-reanimated";
 import { RECORDING_LIMIT_MS } from "@/features/speech";
 import { Sheet, SheetBody, SheetFooter, type SheetRest } from "@/shared/components/sheet";
 import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";
 import { Progress } from "@/shared/components/ui/progress";
 import { Text } from "@/shared/components/ui/text";
+import { QUIET_MOTION_DURATION_MS } from "@/shared/lib/motion";
 import {
   dictationFooter,
   dictationIsLive,
   dictationRemainingMs,
+  dictationWaveformBeat,
   type DictationEvent,
   type DictationState,
 } from "../lib/dictation-reducer";
+import { DictationWaveform } from "./dictation-waveform";
 
 /** bodySm's 20px leading is the line the four- and eight-line rules count. */
 const BODY_LINE_HEIGHT = 20;
@@ -29,6 +35,11 @@ const BODY_LINE_HEIGHT = 20;
 const LIVE_LINES = 4;
 /** A settled paragraph grows to eight lines before it scrolls. */
 const SETTLED_LINES = 8;
+
+/** Each final's arrival: a fade and a short rise, inside the Quiet Turn. */
+const FINAL_ARRIVAL = FadeInDown.duration(QUIET_MOTION_DURATION_MS)
+  .withInitialValues({ transform: [{ translateY: 12 }] })
+  .reduceMotion(ReduceMotion.System);
 
 /**
  * `SheetBody`'s p-6 gutter is the plate's inset above the header. The peek
@@ -49,8 +60,13 @@ function formatCountdown(ms: number): string {
  * decision. Its strip is the index line — "Listening" with the Sage live
  * glyph, "Transcribing…", or "Heard" — with the run's countdown and draining
  * bar while a run is live, a chevron that only peeks, and a tap that expands
- * it. The body carries the whole text so far: an appending run's new words
- * continue beneath the kept text, every finalized slice in ink, never a draft.
+ * it. The body carries the finals so far and nothing else: an appending run's
+ * new words continue beneath the kept text, every finalized slice in ink,
+ * never a draft, four lines while live with a tail follow that a manual scroll
+ * up suspends, and the Sage waveform holding the next sentence's slot while the
+ * run is live. Each final arrives in a fade and a short rise; at settle the
+ * whole post-speech text is ink, eight lines and the first word at settle, and
+ * scrolls from that first word.
  *
  * The footer's composition is a selector over the phase: Stop alone while a
  * live run holds a final or kept text, Continue and Clear once the run has
@@ -83,6 +99,24 @@ export function DictationSheet({
           ? "Transcribing…"
           : "Heard";
   const footer = dictationFooter(state);
+  const beat = dictationWaveformBeat(state);
+  const reduced = useReducedMotion();
+  const scroll = useRef<ScrollViewInstance>(null);
+  const following = useRef(true);
+
+  /** The tail follow: the body sticks to its newest final until the Owner scrolls up. */
+  function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>): void {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+
+    // The body counts as following while its bottom sits within two points of its end.
+    following.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 2;
+  }
+
+  function handleContentSizeChange(): void {
+    if (!following.current) return;
+
+    scroll.current?.scrollToEnd({ animated: !reduced });
+  }
 
   /** A measured strip is the plate's top gutter plus the header it holds. */
   function measureStrip(event: LayoutChangeEvent): void {
@@ -198,9 +232,10 @@ export function DictationSheet({
           )
         }
       >
-        <View testID="dictation-body" pointerEvents={live ? "none" : "auto"}>
+        <View testID="dictation-body" pointerEvents="auto">
           {settled ? (
             <ScrollView
+              key="settled"
               testID="dictation-scroll"
               contentOffset={{ x: 0, y: 0 }}
               style={{ maxHeight: BODY_LINE_HEIGHT * SETTLED_LINES * fontScale }}
@@ -208,15 +243,37 @@ export function DictationSheet({
               <Text variant="bodySm">{state.keptText}</Text>
             </ScrollView>
           ) : (
-            <Text variant="bodySm" numberOfLines={LIVE_LINES} testID="dictation-lines">
-              {state.keptText ? `${state.keptText} ` : null}
-              {state.slices.map((slice, index) => (
-                <Animated.Text key={slice.sliceIndex} className="text-foreground">
-                  {slice.text}
-                  {index === state.slices.length - 1 ? "" : " "}
-                </Animated.Text>
-              ))}
-            </Text>
+            <ScrollView
+              key="live"
+              ref={scroll}
+              testID="dictation-scroll"
+              onScroll={handleScroll}
+              onContentSizeChange={handleContentSizeChange}
+              scrollEventThrottle={16}
+              style={{ maxHeight: BODY_LINE_HEIGHT * LIVE_LINES * fontScale }}
+            >
+              <View testID="dictation-lines" className="gap-1">
+                {state.keptText ? (
+                  <Text variant="bodySm" className="text-foreground">
+                    {state.keptText}
+                  </Text>
+                ) : null}
+                {state.slices.map((slice) => (
+                  <Animated.View
+                    key={slice.sliceIndex}
+                    testID="dictation-final"
+                    entering={FINAL_ARRIVAL}
+                  >
+                    <Text variant="bodySm" className="text-foreground">
+                      {slice.text}
+                    </Text>
+                  </Animated.View>
+                ))}
+                {beat === null ? null : (
+                  <DictationWaveform key={`${state.slices.length}:${beat}`} />
+                )}
+              </View>
+            </ScrollView>
           )}
         </View>
       </SheetBody>

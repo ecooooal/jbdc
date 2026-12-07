@@ -108,8 +108,10 @@ export function DictationControl({
   const caption = dictationCaption(state);
   const bounce = useSharedValue(1);
 
-  // A peeked sheet means the mic is not the whole show: the Sage fill alone
-  // carries the live state while an append run rests under the strip.
+  // The mic renders only before the first text: no final and no kept text, so
+  // the sheet is hidden and these waves are the whole live indication. A hidden
+  // sheet is exactly that pre-text window; once a final hands the run to the
+  // sheet the mic is gone, and at settled only Clear brings it back.
   const showingWaves =
     !reduced &&
     state.sheet === "hidden" &&
