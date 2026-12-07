@@ -15,8 +15,6 @@ import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";
 import { Progress } from "@/shared/components/ui/progress";
 import { Text } from "@/shared/components/ui/text";
-import { EASE_OUT_CSS, STATE_MOTION_DURATION_MS } from "@/shared/lib/motion";
-import { cn } from "@/shared/lib/utils";
 import {
   dictationIsLive,
   dictationRemainingMs,
@@ -51,12 +49,12 @@ function formatCountdown(ms: number): string {
  * "Heard" — with the run's countdown and draining bar while a run is live, a
  * ghost ✕ that only peeks, and a tap that expands it. The body carries the
  * whole text so far: an appending run's new words continue beneath the kept
- * text, every earlier final in ink and the open draft muted. The footer owns
- * the two endings: Keep while a live run holds text, sending the same
- * `stop-pressed` fact as the mic's tap, and Clear, the card's one closing door,
- * which never stops a live run and answers only once the run has settled. The
- * mic's tap and the drag that catches the strip are the surface's only haptics;
- * nothing here fires one.
+ * text, every finalized slice in ink, never a draft. The footer owns the two
+ * endings: Keep while a live run holds text, sending the same `stop-pressed`
+ * fact as the mic's tap, and Clear, the card's one closing door, which never
+ * stops a live run and answers only once the run has settled. The mic's tap and
+ * the drag that catches the strip are the surface's only haptics; nothing here
+ * fires one.
  */
 export function DictationSheet({
   state,
@@ -188,15 +186,7 @@ export function DictationSheet({
             <Text variant="bodySm" numberOfLines={LIVE_LINES} testID="dictation-lines">
               {state.keptText ? `${state.keptText} ` : null}
               {state.slices.map((slice, index) => (
-                <Animated.Text
-                  key={slice.sliceIndex}
-                  className={cn(slice.final ? "text-foreground" : "text-muted-foreground")}
-                  style={{
-                    transitionProperty: "color",
-                    transitionDuration: `${STATE_MOTION_DURATION_MS}ms`,
-                    transitionTimingFunction: EASE_OUT_CSS,
-                  }}
-                >
+                <Animated.Text key={slice.sliceIndex} className="text-foreground">
                   {slice.text}
                   {index === state.slices.length - 1 ? "" : " "}
                 </Animated.Text>

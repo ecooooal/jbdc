@@ -206,7 +206,7 @@ describe("the dictation waves", () => {
     expect(screen.getAllByTestId("dictation-wave")).toHaveLength(1);
   });
 
-  test("the rings play while listening holds no text and stop at the first slice", async () => {
+  test("the rings play while listening holds no final and stop at the first final", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
@@ -215,7 +215,7 @@ describe("the dictation waves", () => {
 
     expect(screen.getByTestId("dictation-waves")).toBeTruthy();
 
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
 
     expect(screen.queryByTestId("dictation-waves")).toBeNull();
   });
@@ -358,14 +358,14 @@ describe("the dictation backdrop", () => {
     expect(screen.getByTestId("dictation-backdrop")).toBeTruthy();
   });
 
-  test("the first slice ends the patch and it does not return at settled", async () => {
+  test("the first final ends the patch and it does not return at settled", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
     await openDictation(speech, design.id);
     await startRecording();
 
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
 
     expect(screen.queryByTestId("dictation-backdrop")).toBeNull();
 
@@ -433,7 +433,7 @@ describe("leaving Edit", () => {
     const view = await openDictation(speech, design.id);
 
     await startRecording();
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
 
     await act(async () => {
       view.unmount();

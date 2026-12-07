@@ -31,7 +31,7 @@ describe("the dictation sheet's detent", () => {
 
     expect(tester.getState().sheet).toBe("hidden");
 
-    tester.send({ type: "provisional", sliceIndex: 0, text: "Bias" });
+    tester.send({ type: "final", sliceIndex: 0, text: "Bias" });
     tester.send({ type: "sheet-expanded" });
 
     expect(tester.getState()).toMatchObject({ phase: "listening", sheet: "full" });
@@ -49,12 +49,12 @@ describe("the dictation sheet's detent", () => {
   test("peeking never ends the run", () => {
     const tester = listening();
 
-    tester.send({ type: "provisional", sliceIndex: 0, text: "Bias" });
+    tester.send({ type: "final", sliceIndex: 0, text: "Bias" });
     tester.send({ type: "sheet-peeked" });
-    tester.send({ type: "provisional", sliceIndex: 0, text: "Bias cut" });
+    tester.send({ type: "draft" });
 
     expect(tester.getState()).toMatchObject({ phase: "listening", sheet: "peek" });
-    expect(tester.getState().slices).toEqual([{ sliceIndex: 0, text: "Bias cut", final: false }]);
+    expect(tester.getState().slices).toEqual([{ sliceIndex: 0, text: "Bias" }]);
   });
 });
 
@@ -121,7 +121,7 @@ describe("Clear", () => {
   test("Clear outside settled declares nothing and the run keeps going", () => {
     const live = listening();
 
-    live.send({ type: "provisional", sliceIndex: 0, text: "Bias cut" });
+    live.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
     live.send({ type: "sheet-expanded" });
     const listeningState = live.getState();
     const beforeListening = live.getEffects().length;
@@ -176,7 +176,7 @@ describe("the append rule", () => {
   test("a start at settled keeps the text and the new run continues beneath it", () => {
     const tester = listening();
 
-    tester.send({ type: "provisional", sliceIndex: 0, text: "Bias cut" });
+    tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
     tester.send({ type: "stop-pressed" });
     tester.send({ type: "transcript", transcript: TRANSCRIPT });
     const before = tester.getEffects().length;
@@ -197,12 +197,10 @@ describe("the append rule", () => {
     ]);
 
     tester.send({ type: "engine-started", now: 2_000 });
-    tester.send({ type: "provisional", sliceIndex: 0, text: "a wool coat" });
+    tester.send({ type: "final", sliceIndex: 0, text: "a wool coat" });
 
     expect(tester.getState().transcript).toBe(TRANSCRIPT);
-    expect(tester.getState().slices).toEqual([
-      { sliceIndex: 0, text: "a wool coat", final: false },
-    ]);
+    expect(tester.getState().slices).toEqual([{ sliceIndex: 0, text: "a wool coat" }]);
   });
 });
 
@@ -252,7 +250,7 @@ describe("the kept text", () => {
     tester.send({ type: "transcript", transcript: TRANSCRIPT });
     tester.send({ type: "start-pressed" });
     tester.send({ type: "engine-started", now: 2_000 });
-    tester.send({ type: "provisional", sliceIndex: 0, text: "a wool coat" });
+    tester.send({ type: "final", sliceIndex: 0, text: "a wool coat" });
     tester.send({ type: "stop-pressed" });
     tester.send({ type: "transcript", transcript: SECOND });
 
@@ -260,14 +258,14 @@ describe("the kept text", () => {
     expect(tester.getState().transcript).toBe(SECOND);
   });
 
-  test("a mid-run failure keeps the settled text and drops only the failed run's drafts", () => {
+  test("a mid-run failure keeps the settled text and drops only the failed run's finals", () => {
     const tester = listening();
 
     tester.send({ type: "stop-pressed" });
     tester.send({ type: "transcript", transcript: TRANSCRIPT });
     tester.send({ type: "start-pressed" });
     tester.send({ type: "engine-started", now: 2_000 });
-    tester.send({ type: "provisional", sliceIndex: 0, text: "a wool" });
+    tester.send({ type: "final", sliceIndex: 0, text: "a wool" });
     const before = tester.getEffects().length;
 
     tester.send({ type: "failed", error: { stage: "engine", message: "The model stopped." } });
@@ -354,7 +352,11 @@ describe("the footer's composition", () => {
 
     expect(dictationFooter(tester.getState())).toBe("none");
 
-    tester.send({ type: "provisional", sliceIndex: 0, text: "Bias cut" });
+    tester.send({ type: "draft" });
+
+    expect(dictationFooter(tester.getState())).toBe("none");
+
+    tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
 
     expect(dictationFooter(tester.getState())).toBe("stop");
 
@@ -375,12 +377,16 @@ describe("the footer's composition", () => {
     expect(dictationFooter(tester.getState())).toBe("none");
   });
 
-  test("the sheet has text when a slice or the kept text says so", () => {
+  test("the sheet has text when a final or the kept text says so", () => {
     const tester = listening();
 
     expect(dictationHasText(tester.getState())).toBe(false);
 
-    tester.send({ type: "provisional", sliceIndex: 0, text: "Bias cut" });
+    tester.send({ type: "draft" });
+
+    expect(dictationHasText(tester.getState())).toBe(false);
+
+    tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
 
     expect(dictationHasText(tester.getState())).toBe(true);
 

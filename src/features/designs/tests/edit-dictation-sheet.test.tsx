@@ -103,8 +103,8 @@ function expectLive(): void {
   expect(form).toHaveProp("accessibilityElementsHidden", false);
 }
 
-describe("the handoff at first text", () => {
-  test("the first text hands the mic to the sheet at full", async () => {
+describe("the handoff at the first final", () => {
+  test("the first final hands the mic to the sheet at full", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
@@ -115,7 +115,7 @@ describe("the handoff at first text", () => {
     expect(hostIndex()).toBe(0);
     expect(screen.getByTestId("dictation-waves")).toBeTruthy();
 
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
     await waitFor(() => expect(screen.getByTestId("dictation-sheet")).toBeTruthy());
 
     expect(screen.queryByTestId("dictation-control")).toBeNull();
@@ -133,7 +133,7 @@ describe("the footer's two facts", () => {
 
     await openDictation(speech, design.id);
     await startRecording();
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
     await waitFor(() => expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy());
 
     await userEvent.press(screen.getByRole("button", { name: "Keep" }));
@@ -151,7 +151,7 @@ describe("the footer's two facts", () => {
 
     await openDictation(speech, design.id);
     await startRecording();
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
     await waitFor(() => expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy());
     await userEvent.press(screen.getByRole("button", { name: "Keep" }));
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
@@ -174,7 +174,7 @@ describe("the strip's two moves", () => {
 
     await openDictation(speech, design.id);
     await startRecording();
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
     await waitFor(() => expect(hostIndex()).toBe(2));
 
     await userEvent.press(screen.getByRole("button", { name: "Peek dictation" }));
@@ -182,7 +182,7 @@ describe("the strip's two moves", () => {
     expect(hostIndex()).toBe(1);
     expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
 
-    await hear(speech, { type: "provisional", sliceIndex: 1, text: "in silk" });
+    await hear(speech, { type: "slice-settled", sliceIndex: 1, text: "in silk" });
 
     expect(hostIndex()).toBe(1);
     expect(screen.getByTestId("dictation-lines")).toHaveTextContent("Bias cut in silk");
@@ -194,7 +194,7 @@ describe("the strip's two moves", () => {
 
     await openDictation(speech, design.id);
     await startRecording();
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
     await waitFor(() => expect(hostIndex()).toBe(2));
     await userEvent.press(screen.getByRole("button", { name: "Peek dictation" }));
 
@@ -210,7 +210,7 @@ describe("the strip's two moves", () => {
 
     await openDictation(speech, design.id);
     await startRecording();
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
     await waitFor(() => expect(hostIndex()).toBe(2));
 
     // One Light for the mic's tap; the sheet has not answered yet.
@@ -266,7 +266,7 @@ describe("the widened inertness", () => {
 
     expectInert();
 
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
     await waitFor(() => expect(screen.getByTestId("dictation-sheet")).toBeTruthy());
 
     expectInert();
@@ -315,7 +315,7 @@ describe("the mic and the keys", () => {
 
     await openDictation(speech, design.id);
     await startRecording();
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
     await waitFor(() => expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy());
     await userEvent.press(screen.getByRole("button", { name: "Keep" }));
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
@@ -339,7 +339,7 @@ describe("the mic and the keys", () => {
 
     await openDictation(speech, design.id);
     await startRecording();
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
     await waitFor(() => expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy());
     await userEvent.press(screen.getByRole("button", { name: "Keep" }));
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
@@ -365,7 +365,7 @@ describe("the run's other endings", () => {
 
     await openDictation(speech, design.id);
     await startRecording();
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut in silk" });
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut in silk" });
 
     await act(async () => appState[0]("background"));
 
@@ -379,7 +379,7 @@ describe("the run's other endings", () => {
 
     await openDictation(speech, design.id);
     await startRecording();
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut in silk" });
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut in silk" });
 
     await hear(speech, { type: "limit-reached" });
     await hear(speech, { type: "transcript", transcript: TRANSCRIPT });
@@ -397,7 +397,7 @@ describe("the run's other endings", () => {
 
     await openDictation(speech, design.id);
     await startRecording();
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut in silk" });
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut in silk" });
     await waitFor(() => expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy());
     await userEvent.press(screen.getByRole("button", { name: "Keep" }));
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
@@ -408,13 +408,13 @@ describe("the run's other endings", () => {
 });
 
 describe("the append", () => {
-  test("the new run's first text expands the sheet again and the second Keep accumulates", async () => {
+  test("the new run's first final expands the sheet again and the second Keep accumulates", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
     await openDictation(speech, design.id);
     await startRecording();
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
     await waitFor(() => expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy());
     await userEvent.press(screen.getByRole("button", { name: "Keep" }));
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
@@ -424,7 +424,7 @@ describe("the append", () => {
     await waitFor(() => expect(screen.getByText("Tap to stop")).toBeTruthy());
     expect(hostIndex()).toBe(1);
 
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "a wool coat" });
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "a wool coat" });
     await waitFor(() => expect(hostIndex()).toBe(2));
 
     expect(screen.getByTestId("dictation-lines")).toHaveTextContent("Bias cut a wool coat");

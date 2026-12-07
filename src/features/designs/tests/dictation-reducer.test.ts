@@ -141,29 +141,30 @@ describe("dictation recording", () => {
     ]);
   });
 
-  test("a draft rewrites the open slice in place and a final keeps its text", () => {
+  test("a draft is only a beat; a final writes the sheet's slice", () => {
     const tester = listening();
 
-    tester.send({ type: "provisional", sliceIndex: 0, text: "Bias" });
-    tester.send({ type: "provisional", sliceIndex: 0, text: "Bias cut" });
-    tester.send({ type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
-    tester.send({ type: "provisional", sliceIndex: 1, text: "in silk" });
+    tester.send({ type: "draft" });
+    tester.send({ type: "draft" });
 
-    expect(tester.getState().slices).toEqual([
-      { sliceIndex: 0, text: "Bias cut", final: true },
-      { sliceIndex: 1, text: "in silk", final: false },
-    ]);
-    expect(tester.getEffects()).toEqual([
-      { type: "request-permission" },
-      { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
-    ]);
+    expect(tester.getState().slices).toEqual([]);
+    expect(tester.getState().draftCount).toBe(2);
+
+    tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
+
+    expect(tester.getState().slices).toEqual([{ sliceIndex: 0, text: "Bias cut" }]);
+    expect(tester.getState().draftCount).toBe(0);
+
+    tester.send({ type: "draft" });
+
+    expect(tester.getState().slices).toEqual([{ sliceIndex: 0, text: "Bias cut" }]);
+    expect(tester.getState().draftCount).toBe(1);
   });
 
-  test("stop finalizes and the settled Transcript replaces the drafts", () => {
+  test("stop finalizes and the settled Transcript replaces the live slices", () => {
     const tester = listening();
 
-    tester.send({ type: "provisional", sliceIndex: 0, text: "Bias cut" });
+    tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
     tester.send({ type: "stop-pressed" });
 
     expect(tester.getState()).toMatchObject({ phase: "finalizing" });
@@ -175,7 +176,7 @@ describe("dictation recording", () => {
       { type: "stop" },
     ]);
 
-    tester.send({ type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
+    tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
     tester.send({ type: "transcript", transcript: TRANSCRIPT });
 
     expect(tester.getState()).toEqual({
@@ -260,7 +261,7 @@ describe("dictation recording", () => {
   test("backgrounding stops and settles the text it heard", () => {
     const tester = listening();
 
-    tester.send({ type: "provisional", sliceIndex: 0, text: "Bias cut" });
+    tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
     tester.send({ type: "backgrounded" });
 
     expect(tester.getState()).toMatchObject({ phase: "finalizing" });
@@ -303,7 +304,7 @@ describe("dictation clearing", () => {
   test("leaving Edit stops, discards, and releases the services", () => {
     const live = listening();
 
-    live.send({ type: "provisional", sliceIndex: 0, text: "Bias cut" });
+    live.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
     live.send({ type: "visit-closed" });
 
     expect(live.getState()).toEqual(INITIAL);

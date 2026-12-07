@@ -27,9 +27,10 @@ type EngineEvent = Parameters<Parameters<SpeechEngine["subscribe"]>[0]>[0];
 function engineFact(event: EngineEvent): DictationEvent {
   switch (event.type) {
     case "provisional":
-      return { type: "provisional", sliceIndex: event.sliceIndex, text: event.text };
+      // The draft's words never enter the reducer: only a final is text.
+      return { type: "draft" };
     case "slice-settled":
-      return { type: "slice-settled", sliceIndex: event.sliceIndex, text: event.text };
+      return { type: "final", sliceIndex: event.sliceIndex, text: event.text };
     case "transcript":
       return { type: "transcript", transcript: event.transcript };
     case "run":
