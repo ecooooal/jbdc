@@ -34,7 +34,9 @@ const BOUNCE_DAMPING_RATIO = 0.6;
  */
 const WAVE_MOTION_MS = 1_200;
 const WAVE_BASE_OPACITY = 0.45;
-const WAVE_END_SCALE = 1.55;
+// The ring lands inside the bar's 12px shoulder: 1.4 × 56 extends 11.2, so a
+// pulse never crosses the Thread Line.
+const WAVE_END_SCALE = 1.4;
 
 /**
  * The one keyframes rule the control owns: a Sage ring leaves the 56px circle
@@ -48,21 +50,20 @@ const WAVE = css.keyframes({
 });
 
 /**
- * The form's clearance: the bar stands 16 (top padding) + 56 (the circle) + 6
- * (the gap) + 16 (labelSm's line) + 12 (bottom padding) = 106 above the
- * safe-area line, plus a field's 16px gap, so no field's text sits under the
- * bar.
+ * The form's clearance: the bar stands 12 (top padding) + 56 (the circle) + 12
+ * (bottom padding) = 80 above the safe-area line, plus a field's 16px gap, so
+ * no field's text sits under the bar.
  */
-export const DICTATION_SCROLL_CLEARANCE = 122;
+export const DICTATION_SCROLL_CLEARANCE = 96;
 
 /**
  * The Design Edit screen's dictation footer: a full-bleed bar at the screen's
- * bottom with the Library FAB's 56px twin centered above its caption. Its
- * background is the form's own blur under an 80% Unbleached Paper veil with one
- * top Thread Line — square, edge to edge, no shadow, and inert, so the form
- * above stays crisp. Deep Wood at rest, Sage while the microphone is open, and
- * half-strength while the feature is unavailable or the finals settle. It is
- * the stop control while listening, so the way to stop never disappears. The
+ * bottom holding the Library FAB's 56px twin with its caption beside it on one
+ * row. Its background is the form's own blur under an 80% Unbleached Paper veil
+ * with one top Thread Line — square, edge to edge, no shadow, and inert, so the
+ * form above stays crisp. Deep Wood at rest, Sage while the microphone is open,
+ * and half-strength while the feature is unavailable or the finals settle. It
+ * is the stop control while listening, so the way to stop never disappears. The
  * caption is the same state in the calm voice; no caption takes an error
  * colour.
  *
@@ -152,7 +153,7 @@ export function DictationControl({
 
       <View
         pointerEvents="box-none"
-        className="items-center gap-1.5 px-6 pt-4"
+        className="flex-row items-center justify-center gap-3 px-6 pt-3"
         style={{ paddingBottom: insets.bottom + 12 }}
       >
         <View pointerEvents="box-none" style={{ width: CIRCLE_SIZE, height: CIRCLE_SIZE }}>
@@ -221,7 +222,11 @@ export function DictationControl({
           </Pressable>
         </View>
 
-        <Text pointerEvents="none" variant="labelSm" className="text-muted-foreground text-center">
+        <Text
+          pointerEvents="none"
+          variant="labelSm"
+          className="text-muted-foreground max-w-[200px] shrink text-left"
+        >
           {caption}
         </Text>
       </View>

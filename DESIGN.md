@@ -300,7 +300,7 @@ components:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.foreground}"
     typography: "{typography.label-sm}"
-    height: "106px"
+    height: "80px"
   dictation-control:
     backgroundColor: "{colors.selection}"
     textColor: "{colors.selection-foreground}"
