@@ -23,7 +23,7 @@ A design pass commits its own diff when `pnpm check` passes, as `fix (impeccable
 
 ## Expo has changed — do not trust your training data
 
-For an API's shape, the installed package's own `.d.ts` files are the authority — read them, not the docs. Where they live varies by package (`build/`, `lib/typescript/`, …), so look, don't assume a path. Search the docs (`npx @expo/agent-cli docs:search <query>`, which prints `file:line`) when the question is behaviour, a deprecation, or how a config plugin acts on native — the places types cannot answer. Read the `expo` major in `package.json` first, and fetch `https://docs.expo.dev/versions/v<major>.0.0/` only when the search has no match. For anything else, start at https://docs.expo.dev/llms.txt. Never answer from memory.
+For an API's shape, the installed package's own `.d.ts` files are the authority — read them, not the docs. Where they live varies by package (`build/`, `lib/typescript/`, …), so look, don't assume a path: the `exports` map in the package's own `package.json` names the `.d.ts` each entry point serves — read the file it names, and grep the symbol only there. Search the docs (`npx @expo/agent-cli docs:search <query>`, which prints `file:line`) when the question is behaviour, a deprecation, or how a config plugin acts on native — the places types cannot answer. Read the `expo` major in `package.json` first, and fetch `https://docs.expo.dev/versions/v<major>.0.0/` only when the search has no match. For anything else, start at https://docs.expo.dev/llms.txt. Never answer from memory.
 
 ## Pointers
 
@@ -56,4 +56,6 @@ Repo docs win on architecture, tests, imports, and naming; `DESIGN.md` wins on v
 - Decisions are tested on the reducer; rendered tests cover wiring only. Never cover one rule in both layers.
 - Resolve every colour, type, spacing, and radius through `DESIGN.md` / `src/global.css`; no hardcoded values.
 - If the design needs a new rule, stop and file a ticket; do not smuggle it into the diff.
-- When the impeccable skill is active, route all source-code edits through the `impeccable-worker` subagent; the main thread owns design direction, review, and fix briefs.
+- When the impeccable skill is active, route all source-code edits through the `impeccable-worker` subagent; the main thread owns design direction, review, fix briefs, and the commit — the worker never commits.
+- Dispatch a fresh worker session per step, and reuse the session only inside that step's fix rounds. A worker's window only grows: a long one asserts from memory instead of reading files, and a mid-ticket compaction is the worst moment to lose the design context.
+- Write every brief to run cold: name the canonical mechanism file for each behavior it specifies (`usePressFeedback`, never "copy the neighbors"), and state the landed context as commits. A pointer the brief carries is a fact the worker never re-derives.

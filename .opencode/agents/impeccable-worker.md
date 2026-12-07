@@ -143,4 +143,4 @@ Report only this:
 - the files changed, with a one-line summary of each change
 - `pnpm check` result, plus the result of every test file your diff touches
 - any ambiguity or design decision you stopped on, and where the brief was silent
-- adjacent problems you saw but did not touch
+- adjacent problems you saw but did not touch, each cited as its file, line, and the exact class or style that makes it one — read the file before naming it; a defect cited from memory is a rumor
