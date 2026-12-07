@@ -93,6 +93,12 @@ describe("the unavailable captions", () => {
       expect(screen.getByRole("button", { name: "Voice not ready" })).toBeTruthy(),
     );
 
+    // The caption is a door, and the mic's hint names where it leads.
+    expect(screen.getByTestId("dictation-control")).toHaveProp(
+      "accessibilityHint",
+      "Opens the Voice Feature screen",
+    );
+
     expect(speech.engineCalls).not.toContain("request-permission");
     expect(speech.engineCalls).not.toContain("prepare");
 
@@ -113,6 +119,12 @@ describe("the unavailable captions", () => {
     await openDictation(speech, design.id);
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Microphone off" })).toBeTruthy(),
+    );
+
+    // The caption is a door, and the mic's hint names where it leads.
+    expect(screen.getByTestId("dictation-control")).toHaveProp(
+      "accessibilityHint",
+      "Opens the microphone settings",
     );
 
     await userEvent.press(screen.getByRole("button", { name: "Microphone off" }));
@@ -180,7 +192,9 @@ describe("the dictation control's press", () => {
     expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
     expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Light);
 
-    await waitFor(() => expect(screen.getByText("Tap to stop")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText("Tap to stop", { includeHiddenElements: true })).toBeTruthy(),
+    );
 
     // The keyboard moves the control but is not a press either.
     await moveKeyboard(true);
@@ -236,11 +250,13 @@ describe("the dictation waves", () => {
 
     await userEvent.press(screen.getByTestId("dictation-control"));
 
-    expect(screen.getByText("Starting…")).toBeTruthy();
+    expect(screen.getByText("Starting…", { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByTestId("dictation-waves")).toBeTruthy();
 
     await act(async () => openMicrophone());
-    await waitFor(() => expect(screen.getByText("Tap to stop")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText("Tap to stop", { includeHiddenElements: true })).toBeTruthy(),
+    );
 
     expect(screen.getByTestId("dictation-waves")).toBeTruthy();
   });
@@ -282,7 +298,7 @@ describe("the dictation waves", () => {
 
     // The Sage fill and the caption carry the live state as tones.
     expect(screen.getByTestId("dictation-bounce").props.className).toContain("bg-secondary");
-    expect(screen.getByText("Tap to stop")).toBeTruthy();
+    expect(screen.getByText("Tap to stop", { includeHiddenElements: true })).toBeTruthy();
   });
 });
 
@@ -323,6 +339,19 @@ describe("the dictation dock's blur", () => {
     expect(screen.queryByText("Edit with voice")).toBeNull();
   });
 
+  test("the listening caption is hidden from the reader behind the mic's label", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+    await startRecording();
+
+    const caption = screen.getByText("Tap to stop", { includeHiddenElements: true });
+
+    expect(caption).toHaveProp("accessibilityElementsHidden", true);
+    expect(caption).toHaveProp("importantForAccessibility", "no");
+  });
+
   test("the background stays while the microphone opens", async () => {
     const design = newDesign();
     const speech = readySpeech();
@@ -339,11 +368,13 @@ describe("the dictation dock's blur", () => {
 
     await userEvent.press(screen.getByTestId("dictation-control"));
 
-    expect(screen.getByText("Starting…")).toBeTruthy();
+    expect(screen.getByText("Starting…", { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByTestId("dictation-backdrop")).toBeTruthy();
 
     await act(async () => openMicrophone());
-    await waitFor(() => expect(screen.getByText("Tap to stop")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText("Tap to stop", { includeHiddenElements: true })).toBeTruthy(),
+    );
   });
 
   test("the background stays through pre-text listening", async () => {

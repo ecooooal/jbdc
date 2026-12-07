@@ -143,12 +143,16 @@ describe("dictation recording", () => {
 
   test("a draft is only a beat; a final writes the sheet's slice", () => {
     const tester = listening();
+    const before = tester.getState();
 
     tester.send({ type: "draft" });
     tester.send({ type: "draft" });
 
+    // The waveform needs a slice, so a pre-text draft draws nothing and the
+    // form is not re-rendered for it.
+    expect(tester.getState()).toBe(before);
     expect(tester.getState().slices).toEqual([]);
-    expect(tester.getState().draftCount).toBe(2);
+    expect(tester.getState().draftCount).toBe(0);
 
     tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
 

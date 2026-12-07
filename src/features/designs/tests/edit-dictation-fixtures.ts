@@ -36,7 +36,8 @@ export async function openDictation(speech: Speech, designId: string) {
 /** Presses the control and waits for the microphone to report open. */
 export async function startRecording() {
   await userEvent.press(screen.getByTestId("dictation-control"));
-  await waitFor(() => expect(screen.getByText("Tap to stop")).toBeTruthy());
+  // The caption is hidden from the reader; the mic's label carries the state.
+  await waitFor(() => expect(screen.getByRole("button", { name: "Tap to stop" })).toBeTruthy());
 }
 
 /** Reports one engine fact, the way the real subscription carries it. */

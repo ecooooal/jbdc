@@ -302,6 +302,12 @@ components:
     typography: "{typography.label-sm}"
     height: "40px"
     peek: "28px"
+  dictation-caption:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.foreground-secondary}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.full}"
+    padding: "4px 12px"
   dictation-control:
     backgroundColor: "{colors.selection}"
     textColor: "{colors.selection-foreground}"

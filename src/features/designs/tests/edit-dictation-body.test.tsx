@@ -318,7 +318,8 @@ describe("the sheet's rise", () => {
 
     jest.spyOn(speech.engine, "stop").mockImplementationOnce(() => new Promise<void>(() => {}));
     await userEvent.press(screen.getByTestId("dictation-control"));
-    await waitFor(() => expect(screen.getByText("Transcribing…")).toBeTruthy());
+    // The dock is the only place that says this while no sheet holds text.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Transcribing…" })).toBeTruthy());
 
     expect(hostIndex()).toBe(0);
 

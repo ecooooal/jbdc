@@ -1,4 +1,10 @@
-import { cubicBezier, Easing, FadeIn, ReduceMotion } from "react-native-reanimated";
+import {
+  cubicBezier,
+  Easing,
+  type EasingFunction,
+  FadeIn,
+  ReduceMotion,
+} from "react-native-reanimated";
 
 /** The world's motion budget: nothing announces, nothing outlives it. */
 export const QUIET_MOTION_DURATION_MS = 200;
@@ -34,14 +40,15 @@ export const PRESS_SCALE = 0.98;
 export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 
 /**
- * The same curve for a CSS transition, which takes a `cubicBezier` worklet.
- * Reanimated types the worklet as its own interface while the style prop types
- * the field as `Function`, so the cast keeps the runtime value and satisfies
- * the prop.
+ * The same curve for a CSS transition or animation. Reanimated types a
+ * transition's field as a function and an animation's as its own easing
+ * interface, so the one value carries both faces; either way the runtime value
+ * is the `cubicBezier` easing object.
  */
-export const EASE_OUT_CSS = cubicBezier(0.23, 1, 0.32, 1) as unknown as (
-  progress: number,
-) => number;
+export const EASE_OUT_CSS = cubicBezier(0.23, 1, 0.32, 1) as unknown as ReturnType<
+  typeof cubicBezier
+> &
+  EasingFunction;
 
 /**
  * The Library's Detail arrival: the screen fades while its content settles

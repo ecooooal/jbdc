@@ -379,11 +379,13 @@ describe("the widened inertness", () => {
 
     await userEvent.press(screen.getByTestId("dictation-control"));
 
-    expect(screen.getByText("Starting…")).toBeTruthy();
+    expect(screen.getByText("Starting…", { includeHiddenElements: true })).toBeTruthy();
     expectInert();
 
     await act(async () => openMicrophone());
-    await waitFor(() => expect(screen.getByText("Tap to stop")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText("Tap to stop", { includeHiddenElements: true })).toBeTruthy(),
+    );
 
     expectInert();
 

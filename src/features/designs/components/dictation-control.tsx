@@ -13,6 +13,7 @@ import Animated, {
 import { Icon } from "@/shared/components/ui/icon";
 import { Text } from "@/shared/components/ui/text";
 import { usePressFeedback } from "@/shared/hooks/use-press-feedback";
+import { EASE_OUT_CSS } from "@/shared/lib/motion";
 import { cn } from "@/shared/lib/utils";
 import { dictationCaption, type DictationState } from "../lib/dictation-reducer";
 
@@ -25,6 +26,8 @@ const CIRCLE_SIZE = 56;
  */
 const BAR_HEIGHT = 40;
 const PEEK = 28;
+// The capsule clears the circle's top edge by one gap of the world's own.
+const CAPTION_GAP = 16;
 
 /**
  * The press's one overshoot: the circle lifts a hair past its rest size and the
@@ -72,8 +75,9 @@ export const DICTATION_SCROLL_CLEARANCE = 84;
  * bar. Deep Wood at rest, Sage while the microphone is open, and half-strength
  * while the feature is unavailable or the finals settle. It is the stop control
  * while listening, so the way to stop never disappears. The state caption rides
- * above the dock only when it has words; the resting dock is the mic alone. No
- * caption takes an error colour.
+ * above the dock only when it has words, in a full-round Unbleached Paper
+ * capsule with one Thread Line edge that absorbs touches; the resting dock is
+ * the mic alone. No caption takes an error colour.
  *
  * Its press answers on press-in with the shared press beat — the 0.98 dip under
  * the chosen row's ink veil — one light haptic, and one small overshoot, all
@@ -99,6 +103,13 @@ export function DictationControl({
   const unavailable = state.phase === "unavailable";
   const settling = state.phase === "finalizing";
   const caption = dictationCaption(state);
+  // The two unavailable captions are doors; the hint names the destination.
+  const hint =
+    state.phase === "unavailable"
+      ? state.readiness === "missing"
+        ? "Opens the Voice Feature screen"
+        : "Opens the microphone settings"
+      : undefined;
   // The resting dock is the mic alone; the caption only speaks when the state
   // has words beyond the resting invitation.
   const showCaption = state.phase !== "idle" || state.notice !== null;
@@ -143,14 +154,22 @@ export function DictationControl({
   return (
     <View pointerEvents="box-none" className="w-full">
       {showCaption ? (
-        <Text
-          pointerEvents="none"
-          variant="labelSm"
-          className="text-muted-foreground absolute inset-x-0 px-6 text-center"
-          style={{ bottom: insets.bottom + DICTATION_SCROLL_CLEARANCE }}
+        <View
+          pointerEvents="box-none"
+          className="absolute inset-x-0 items-center px-6"
+          style={{ bottom: insets.bottom + BAR_HEIGHT + PEEK + CAPTION_GAP }}
         >
-          {caption}
-        </Text>
+          <View className="bg-card border-border max-w-full rounded-full border px-3 py-1">
+            <Text
+              variant="labelSm"
+              className="text-muted-foreground text-center"
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            >
+              {caption}
+            </Text>
+          </View>
+        </View>
       ) : null}
 
       {/* The dock: a full-bleed ledge of the form's own blur under an
@@ -191,7 +210,7 @@ export function DictationControl({
                   animationIterationCount: "infinite",
                   // The ring answers at the circle and eases into its edge,
                   // the world's one curve for an arrival.
-                  animationTimingFunction: "ease-out",
+                  animationTimingFunction: EASE_OUT_CSS,
                 }}
               />
             </View>
@@ -201,6 +220,7 @@ export function DictationControl({
             testID="dictation-control"
             accessibilityRole="button"
             accessibilityLabel={caption}
+            accessibilityHint={hint}
             hitSlop={4}
             onPressIn={handlePressIn}
             onPressOut={press.onPressOut}

@@ -10,7 +10,7 @@ import {
 } from "@/features/speech";
 
 /**
- * The Edit screen's dictation slice: the sheet and the floating control. The
+ * The Edit screen's dictation slice: the sheet and the dock. The
  * visit reducer owns the Design's drafts; this reducer owns everything the
  * microphone does. Finals are its only text: a draft is a beat that never
  * reaches the sheet. It never reads the clock — a tick carries the time — and
@@ -53,8 +53,8 @@ export type DictationState = {
   /** The whole finalized text so far, in slice order; a draft never enters it. */
   slices: DictationSlice[];
   /**
-   * The live run's draft beat: bumps on every draft, resets on every final;
-   * nothing renders from it but the waveform.
+   * The live run's draft beat: bumps on every draft once the sheet can show the
+   * beat, resets on every final; nothing renders from it but the waveform.
    */
   draftCount: number;
   /**
@@ -443,6 +443,10 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       return only({ ...state, phase: "listening", startedAt: event.now, elapsedMs: 0 });
     case "draft":
       if (state.phase !== "listening") return only(state);
+
+      // The beat is the waveform's alone, and the waveform needs a slice: a
+      // pre-text provisional would re-render the form for a value nothing draws.
+      if (state.slices.length === 0) return only(state);
 
       return only({ ...state, draftCount: state.draftCount + 1 });
     case "final": {
