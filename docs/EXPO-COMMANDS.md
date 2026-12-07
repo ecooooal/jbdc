@@ -8,7 +8,8 @@ pnpm start                   # start the dev server
 pnpm lint                    # lint
 pnpm typecheck               # typecheck
 pnpm test                    # jest
-pnpm check                   # typecheck + lint + both guards + tests
+pnpm check                   # typecheck + lint + the guard scripts + tests
+pnpm format                  # prettier --write over the same globs — run it before check
 pnpm db:generate             # drizzle-kit generate + idempotency rewrite
 npx expo-doctor              # diagnose dependency and config issues
 pnpm expo install --fix      # fix incompatible package versions
