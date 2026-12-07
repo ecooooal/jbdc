@@ -62,6 +62,10 @@ checked is not a source.
   The Spec review reads the ticket from the subject; a no-ticket commit is
   reviewed against the plan or critique that produced it. `.githooks/commit-msg`
   rejects a subject that names no change.
+- **An Impeccable design pass keeps its own subject.** Ticket-driven included,
+  it commits as `fix (impeccable, <surfaces>): <what>` on the branch carrying
+  the ticket, not as `implement`/`review` and not on a new
+  `ticket/<number>-<slug>` branch. The PR links the ticket.
 
 ## Architecture
 
