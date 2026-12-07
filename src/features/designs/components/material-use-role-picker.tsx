@@ -1,7 +1,9 @@
 import * as RadioGroupPrimitive from "@rn-primitives/radio-group";
 import { View } from "react-native";
+import Animated from "react-native-reanimated";
 import { cn } from "@/shared/lib/utils";
 import { Text } from "@/shared/components/ui/text";
+import { usePressFeedback } from "@/shared/hooks/use-press-feedback";
 import { MATERIAL_USE_ROLES, type MaterialUseRole } from "@/features/database";
 import { materialUseRoleLabel } from "../lib/material-use-role";
 
@@ -31,26 +33,55 @@ export function MaterialUseRolePicker({
       onValueChange={(role) => onChange(role as MaterialUseRole)}
       className="border-border overflow-hidden rounded-xl border"
     >
-      {MATERIAL_USE_ROLES.map((role, index) => {
-        const label = materialUseRoleLabel(role);
-
-        return (
-          <RadioGroupPrimitive.Item
-            key={role}
-            value={role}
-            accessibilityLabel={label}
-            className={cn(
-              "active:bg-accent active:scale-[0.98] flex min-h-11 flex-row items-center justify-between gap-3 px-4 py-3",
-              index > 0 && "border-border border-t",
-            )}
-          >
-            <Text className={cn("flex-1", value === role && "font-medium")}>{label}</Text>
-            <View className="border-muted-foreground aspect-square size-4 shrink-0 items-center justify-center rounded-full border">
-              <RadioGroupPrimitive.Indicator className="bg-primary size-2 rounded-full" />
-            </View>
-          </RadioGroupPrimitive.Item>
-        );
-      })}
+      {MATERIAL_USE_ROLES.map((role, index) => (
+        <RoleRow
+          key={role}
+          role={role}
+          label={materialUseRoleLabel(role)}
+          selected={value === role}
+          divided={index > 0}
+        />
+      ))}
     </RadioGroupPrimitive.Root>
+  );
+}
+
+/** One role in the picker: a full-width row, so the wash answers the press alone. */
+function RoleRow({
+  role,
+  label,
+  selected,
+  divided,
+}: {
+  role: MaterialUseRole;
+  label: string;
+  selected: boolean;
+  divided: boolean;
+}) {
+  const press = usePressFeedback();
+
+  return (
+    <RadioGroupPrimitive.Item
+      value={role}
+      accessibilityLabel={label}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
+      pressRetentionOffset={16}
+      className={cn(
+        "flex min-h-11 flex-row items-center justify-between gap-3 px-4 py-3",
+        divided && "border-border border-t",
+      )}
+    >
+      <Animated.View
+        pointerEvents="none"
+        testID={`material-use-role-wash-${role}`}
+        style={press.wash}
+        className="bg-accent absolute inset-0"
+      />
+      <Text className={cn("flex-1", selected && "font-medium")}>{label}</Text>
+      <View className="border-muted-foreground aspect-square size-4 shrink-0 items-center justify-center rounded-full border">
+        <RadioGroupPrimitive.Indicator className="bg-primary size-2 rounded-full" />
+      </View>
+    </RadioGroupPrimitive.Item>
   );
 }

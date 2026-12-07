@@ -25,9 +25,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
  * copy that outlives its ticket stays listed until its diff lands; the first
  * new file to carry the class fails, so the list only ever shrinks.
  */
-const PENDING = new Map([
-  ["src/features/designs/components/material-use-role-picker.tsx", "issue #165 retires it"],
-]);
+const PENDING = new Map();
 
 const SCANNED_FILE = /\.(?:ts|tsx)$/;
 
