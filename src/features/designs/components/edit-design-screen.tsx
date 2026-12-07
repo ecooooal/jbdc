@@ -602,7 +602,7 @@ export function EditDesignScreen({
         <View
           testID="dictation-anchor"
           pointerEvents="box-none"
-          className="absolute end-6 start-6 z-30 items-end gap-3"
+          className="absolute end-6 start-6 z-30 items-center gap-3"
           style={{ bottom: insets.bottom + 24 }}
         >
           {bandShown ? <DictationBand state={dictation} onClear={clearDictation} /> : null}

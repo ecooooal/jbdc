@@ -78,6 +78,14 @@ jest.mock("react-native-reanimated", () => {
     // The delete control's press dip and the stage word's shift name their
     // curves as CSS timing functions; the transition itself never runs here.
     cubicBezier: () => "cubic-bezier(0.23, 1, 0.32, 1)",
+    // The dictation waves name one CSS keyframes rule at module scope. The
+    // stand-in hands the rule back untouched, since no frame ever runs here;
+    // the root alias mirrors the spelling a suite may reach for.
+    keyframes: (frames) => frames,
+    css: {
+      keyframes: (frames) => frames,
+      create: (styles) => styles,
+    },
     // The stage tabs' selection curve is only handed to withTiming, which the
     // stand-in resolves to its target; the curve itself never runs.
     Easing: { bezier: () => (t) => t },
@@ -120,8 +128,9 @@ jest.mock("react-native-reanimated", () => {
     },
     ReduceMotion: { System: "system" },
     // The image detail follows its growing question without a slide when the
-    // system asks; the stand-in reports the default, motion allowed.
-    useReducedMotion: () => false,
+    // system asks, and the dictation control drops its bounce and rings. A
+    // suite flips this global before mounting and restores it in afterEach.
+    useReducedMotion: () => globalThis.__reducedMotion === true,
     // The Detail's arrival builder is only read when the screen mounts; the
     // stand-in keeps the chain callable without a worklets runtime.
     ZoomIn: {
@@ -131,6 +140,23 @@ jest.mock("react-native-reanimated", () => {
     },
   };
 });
+
+// Haptics are native. The dictation control fires one light impact on the
+// press and nothing else yet; the stand-in records that call, and the other
+// two families wait for the steps that use them.
+jest.mock("expo-haptics", () => ({
+  impactAsync: jest.fn(),
+  selectionAsync: jest.fn(),
+  notificationAsync: jest.fn(),
+  ImpactFeedbackStyle: {
+    Light: "light",
+    Medium: "medium",
+    Heavy: "heavy",
+    Soft: "soft",
+    Rigid: "rigid",
+  },
+  NotificationFeedbackType: { Success: "success", Warning: "warning", Error: "error" },
+}));
 
 // Uniwind compiles classNames to styles at build time; Jest has no stylesheet,
 // so the resolver hands back a stand-in per style family. The rendered suites

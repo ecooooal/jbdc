@@ -1,9 +1,10 @@
-import { act, screen, userEvent, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, userEvent, waitFor } from "@testing-library/react-native";
+import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { AppState, Dimensions, Linking } from "react-native";
 import { getDesign } from "@/features/designs";
 import { listDesignEvents } from "@/features/history";
-import type { DictationRun, Speech } from "@/features/speech";
+import type { Speech } from "@/features/speech";
 import { createFakeSpeech, type FakeSpeech } from "@/features/speech/testing";
 import {
   database,
@@ -48,19 +49,27 @@ jest.mock("expo-router", () => jest.requireActual("./edit-router-mock"));
 
 setupEditDesignFixtures();
 
-let consoleLog: jest.SpyInstance;
-
 beforeEach(() => {
   jest.clearAllMocks();
-  // Every run logs one structured line; suites read it from this spy.
-  consoleLog = jest.spyOn(console, "log").mockImplementation();
+  // Every run logs one structured line; this suite only keeps it out of the
+  // test output. The diagnostics suite reads the line itself.
+  jest.spyOn(console, "log").mockImplementation();
 });
 
 afterEach(() => {
   jest.restoreAllMocks();
+  setReducedMotion(false);
   mockKeyboard.visible = false;
   mockKeyboardListeners.clear();
 });
+
+/**
+ * The reanimated stand-in's reduce-motion switch: the setup mock reads this
+ * global, so a suite sets it before mounting and restores it afterwards.
+ */
+function setReducedMotion(reduced: boolean): void {
+  (globalThis as { __reducedMotion?: boolean }).__reducedMotion = reduced;
+}
 
 /** A fake whose Voice Feature is downloaded and whose microphone is granted. */
 function readySpeech(): FakeSpeech {
@@ -90,19 +99,6 @@ async function hear(speech: FakeSpeech, event: Parameters<FakeSpeech["emit"]>[0]
     speech.emit(event);
   });
 }
-
-const RUN: DictationRun = {
-  audioMs: 15_000,
-  activationMs: 400,
-  firstSpeechMs: 600,
-  finalizeMs: 1_800,
-  draftCount: 3,
-  sliceCount: 2,
-  sliceEndReasons: ["silence", "end_of_stream"],
-  rawFinalCharacters: 16,
-  rawFinalPreview: "Bias cut in silk",
-  settings: { drafts: true, maxSliceSeconds: 15, audioSource: 6, minAvgLogprob: null },
-};
 
 /** Moves the stand-in keyboard and lets every screen listener hear it. */
 async function moveKeyboard(visible: boolean) {
@@ -342,98 +338,6 @@ describe("dictating while Edit is busy elsewhere", () => {
   });
 });
 
-describe("the diagnostics strip", () => {
-  test("the collapsed strip is one mono line for the last run", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
-    await hear(speech, { type: "run", run: RUN });
-
-    const summary = screen.getByTestId("diagnostics-summary");
-
-    expect(summary).toHaveTextContent("audio 15.0s · final 1.8s · 3 drafts · 2 slices");
-    expect(summary.props.numberOfLines).toBe(1);
-    expect(summary.props.className).toContain("font-mono");
-  });
-
-  test("each switch carries its setting into the next run", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
-    await userEvent.press(screen.getByTestId("diagnostics-toggle"));
-
-    await userEvent.press(screen.getByRole("switch", { name: "Drafts" }));
-    await userEvent.press(screen.getByRole("switch", { name: "Max slice" }));
-    await userEvent.press(screen.getByRole("switch", { name: "Audio source" }));
-    await userEvent.press(screen.getByRole("switch", { name: "Min avg logprob" }));
-
-    await startRecording();
-
-    expect(speech.startSettings).toHaveLength(1);
-  });
-
-  test("every run emits one structured log line for logcat", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
-    await hear(speech, { type: "run", run: RUN });
-    await hear(speech, { type: "run", run: { ...RUN, audioMs: 30_000 } });
-
-    expect(consoleLog).toHaveBeenCalledTimes(2);
-
-    const [line] = consoleLog.mock.calls[0];
-
-    expect(line.startsWith("[dictation] ")).toBe(true);
-    expect(JSON.parse(line.slice("[dictation] ".length))).toMatchObject({
-      audioMs: 15_000,
-      draftCount: 3,
-    });
-  });
-
-  test("a stop with no text still emits one run line", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
-    await startRecording();
-    await userEvent.press(screen.getByTestId("dictation-control"));
-
-    await waitFor(() => expect(consoleLog).toHaveBeenCalledTimes(1));
-
-    const [line] = consoleLog.mock.calls[0];
-
-    expect(JSON.parse(line.slice("[dictation] ".length))).toMatchObject({
-      sliceCount: 0,
-      rawFinalCharacters: 0,
-      rawFinalPreview: "",
-    });
-  });
-
-  test("the expanded strip shows the last run's timings, counts, ends, raw final, and settings", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
-    await hear(speech, { type: "run", run: RUN });
-
-    await userEvent.press(screen.getByTestId("diagnostics-toggle"));
-
-    expect(
-      screen.getByText("audio 15.0s · activation 0.4s · first speech 0.6s · final 1.8s"),
-    ).toBeTruthy();
-    expect(screen.getByText("3 drafts · 2 slices")).toBeTruthy();
-    expect(screen.getByText("slice 0 silence · slice 1 end_of_stream")).toBeTruthy();
-    expect(screen.getByText("raw final 16 chars: Bias cut in silk")).toBeTruthy();
-    expect(
-      screen.getByText("settings: drafts on · slice 15s · source 6 · logprob unset"),
-    ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Pick f16" })).toBeNull();
-  });
-});
-
 describe("the unavailable captions", () => {
   test("missing models never ask for the microphone and open the Voice Feature screen", async () => {
     const design = newDesign();
@@ -475,87 +379,188 @@ describe("the unavailable captions", () => {
   });
 });
 
-describe("the A7 corpus in the flag build", () => {
-  const FOLDER = { uri: "file:///storage/corpus", name: "corpus" };
-
-  /** Picks the fake's corpus folder from the expanded diagnostics strip. */
-  async function pickCorpusFolder() {
-    await userEvent.press(screen.getByTestId("diagnostics-toggle"));
-    await userEvent.press(screen.getByRole("button", { name: "Pick corpus folder" }));
-
-    await waitFor(() =>
-      expect(screen.getByTestId("diagnostics-corpus")).toHaveTextContent("corpus: corpus"),
-    );
-  }
-
-  test("a picked folder writes the settled run's WAV and pairs it with the typed expected text", async () => {
-    const design = newDesign();
-    const speech = createFakeSpeech({
-      readiness: { status: "ready" },
-      corpusFolder: FOLDER,
-    });
-
-    await openDictation(speech, design.id);
-
-    await userEvent.press(screen.getByTestId("diagnostics-toggle"));
-    expect(screen.queryByLabelText("Expected text")).toBeNull();
-
-    await userEvent.press(screen.getByRole("button", { name: "Pick corpus folder" }));
-
-    await waitFor(() =>
-      expect(screen.getByTestId("diagnostics-corpus")).toHaveTextContent("corpus: corpus"),
-    );
-    await userEvent.type(screen.getByLabelText("Expected text"), "Bias cut in raw silk");
-    await startRecording();
-
-    expect(speech.corpusCalls).toEqual(["pick", "create"]);
-    expect(speech.startAudioPaths).toEqual(["file:///storage/corpus/corpus-001.wav"]);
-
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut in silk" });
-    await userEvent.press(screen.getByTestId("dictation-control"));
-
-    await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
-    expect(speech.corpusEntries).toEqual([
-      { audio: "corpus-001.wav", text: "Bias cut in raw silk" },
-    ]);
-  });
-
-  test("with no folder picked the run asks for no WAV and lands no manifest entry", async () => {
+describe("the dictation control's press", () => {
+  test("the anchor centers the mic at the screen's bottom", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
     await openDictation(speech, design.id);
-    await userEvent.press(screen.getByTestId("diagnostics-toggle"));
 
-    expect(screen.getByTestId("diagnostics-corpus")).toHaveTextContent("corpus off");
-
-    await startRecording();
-
-    expect(speech.startAudioPaths).toEqual([undefined]);
-
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut in silk" });
-    await userEvent.press(screen.getByTestId("dictation-control"));
-    await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
-
-    expect(speech.corpusCalls).toEqual([]);
-    expect(speech.corpusEntries).toEqual([]);
+    expect(screen.getByTestId("dictation-anchor").props.className).toContain("items-center");
   });
 
-  test("a silent press deletes the WAV its run wrote", async () => {
+  test("the shared press beat dips the circle under its ink veil for 120ms", async () => {
     const design = newDesign();
-    const speech = createFakeSpeech({
-      readiness: { status: "ready" },
-      corpusFolder: FOLDER,
-    });
+    const speech = readySpeech();
 
     await openDictation(speech, design.id);
-    await pickCorpusFolder();
-    await userEvent.type(screen.getByLabelText("Expected text"), "Bias cut in raw silk");
+
+    const control = screen.getByTestId("dictation-control");
+    const dip = screen.getByTestId("dictation-dip");
+    const wash = screen.getByTestId("dictation-wash");
+
+    // At rest the dip is declared at 120ms over the transform, and the wash is
+    // already there but clear.
+    expect(dip).toHaveStyle({
+      transform: [{ scale: 1 }],
+      transitionProperty: "transform",
+      transitionDuration: "120ms",
+    });
+    expect(wash).toHaveStyle({
+      opacity: 0,
+      transitionProperty: "opacity",
+      transitionDuration: "120ms",
+    });
+
+    await fireEvent(control, "pressIn");
+
+    expect(dip).toHaveStyle({ transform: [{ scale: 0.98 }] });
+    expect(wash).toHaveStyle({ opacity: 1 });
+
+    await fireEvent(control, "pressOut");
+
+    expect(dip).toHaveStyle({ transform: [{ scale: 1 }] });
+    expect(wash).toHaveStyle({ opacity: 0 });
+  });
+
+  test("each tap answers with exactly one light haptic and no other moment does", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+
+    // Readiness settling and the first paint are not presses.
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(0);
+
+    await userEvent.press(screen.getByTestId("dictation-control"));
+
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
+    expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Light);
+
+    await waitFor(() => expect(screen.getByText("Listening")).toBeTruthy());
+
+    // Text arriving is the engine's fact, not a press.
+    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
+
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
+
+    // The keyboard moves the control but is not a press either.
+    await moveKeyboard(true);
+    await moveKeyboard(false);
+
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
+
+    await userEvent.press(screen.getByTestId("dictation-control"));
+
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("the dictation waves", () => {
+  test("the rings play while listening holds no text and stop at the first slice", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
     await startRecording();
 
-    await hear(speech, { type: "silence" });
+    expect(screen.getByTestId("dictation-waves")).toBeTruthy();
 
-    expect(speech.corpusDiscards).toEqual(["file:///storage/corpus/corpus-001.wav"]);
-    expect(speech.corpusEntries).toEqual([]);
+    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
+
+    expect(screen.queryByTestId("dictation-waves")).toBeNull();
+  });
+
+  test("the rings also play while the microphone is still opening", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+
+    let openMicrophone!: () => void;
+    jest.spyOn(speech.engine, "start").mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          openMicrophone = resolve;
+        }),
+    );
+
+    await userEvent.press(screen.getByTestId("dictation-control"));
+
+    expect(screen.getByText("Starting…")).toBeTruthy();
+    expect(screen.getByTestId("dictation-waves")).toBeTruthy();
+
+    await act(async () => openMicrophone());
+    await waitFor(() => expect(screen.getByText("Listening")).toBeTruthy());
+
+    expect(screen.getByTestId("dictation-waves")).toBeTruthy();
+  });
+
+  test("reduced motion keeps the wash and the fills and drops the dip, the bounce, and the rings", async () => {
+    setReducedMotion(true);
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+    await startRecording();
+
+    const control = screen.getByTestId("dictation-control");
+    const dip = screen.getByTestId("dictation-dip");
+    const wash = screen.getByTestId("dictation-wash");
+
+    expect(screen.queryByTestId("dictation-waves")).toBeNull();
+    expect(screen.getByTestId("dictation-bounce").props.style?.transform).toBeUndefined();
+
+    // The dip's declaration is still there, but reduced motion resolves it to
+    // rest with no time; the wash still turns up, on the spot.
+    expect(dip).toHaveStyle({
+      transform: [{ scale: 1 }],
+      transitionProperty: "transform",
+      transitionDuration: "0ms",
+    });
+    expect(wash).toHaveStyle({
+      opacity: 0,
+      transitionProperty: "opacity",
+      transitionDuration: "0ms",
+    });
+
+    await fireEvent(control, "pressIn");
+
+    expect(dip).toHaveStyle({ transform: [{ scale: 1 }] });
+    expect(wash).toHaveStyle({ opacity: 1 });
+
+    await fireEvent(control, "pressOut");
+
+    // The Sage fill and the caption carry the live state as tones.
+    expect(screen.getByTestId("dictation-bounce").props.className).toContain("bg-secondary");
+    expect(screen.getByText("Tap to stop")).toBeTruthy();
+  });
+
+  test("a peeked sheet leaves the live state to the Sage fill alone", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+    await startRecording();
+
+    // The engine's cap settles the run and rests the sheet at its peek strip;
+    // the next start appends with that strip still over the run.
+    await hear(speech, { type: "limit-reached" });
+    await hear(speech, {
+      type: "transcript",
+      transcript: {
+        text: "Bias cut in silk",
+        segments: [],
+        language: "en",
+        audioMs: 60_000,
+        finalizeMs: 900,
+      },
+    });
+
+    await userEvent.press(screen.getByTestId("dictation-control"));
+    await waitFor(() => expect(screen.getByText("Listening")).toBeTruthy());
+
+    expect(screen.getByTestId("dictation-bounce").props.className).toContain("bg-secondary");
+    expect(screen.queryByTestId("dictation-waves")).toBeNull();
   });
 });
