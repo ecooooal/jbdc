@@ -1,8 +1,12 @@
+import { BlurView } from "expo-blur";
 import * as Haptics from "expo-haptics";
 import { Mic } from "lucide-react-native";
+import { type ComponentRef, type RefObject } from "react";
 import { Pressable, View } from "react-native";
 import Animated, {
   css,
+  FadeOut,
+  ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -10,6 +14,7 @@ import Animated, {
 import { Icon } from "@/shared/components/ui/icon";
 import { Text } from "@/shared/components/ui/text";
 import { usePressFeedback } from "@/shared/hooks/use-press-feedback";
+import { QUIET_ARRIVAL, QUIET_MOTION_DURATION_MS } from "@/shared/lib/motion";
 import { cn } from "@/shared/lib/utils";
 import { dictationCaption, type DictationState } from "../lib/dictation-reducer";
 
@@ -28,24 +33,47 @@ const BOUNCE_MOTION_MS = 120;
 const BOUNCE_DAMPING_RATIO = 0.6;
 
 /**
- * The rings while the microphone is the whole show: one expansion lasts 1.2s,
- * and each of the three starts 400ms after the one before, so the loop never
- * has more than three in flight. A ring waits at the circle's own edge until
- * its delay ends, which the zero base opacity keeps unpainted.
+ * The microphone's one announcement, on a 1.2s loop. One ring only, so the
+ * control never pulses.
  */
 const WAVE_MOTION_MS = 1_200;
-const WAVE_STAGGER_MS = 400;
-const WAVE_DELAYS = [0, WAVE_STAGGER_MS, WAVE_STAGGER_MS * 2] as const;
+const WAVE_BASE_OPACITY = 0.45;
+const WAVE_END_SCALE = 1.55;
 
 /**
- * The one keyframes rule the control owns: a Sage ring leaves the 56px circle,
- * grows to twice its size, and fades to nothing at its edge. It is declared at
- * module scope so the loop registers one rule rather than one per render.
+ * The one keyframes rule the control owns: a Sage ring leaves the 56px circle
+ * and fades before it has travelled far — quiet, not an announcement. It is
+ * declared at module scope so the loop registers one rule rather than one per
+ * render.
  */
 const WAVE = css.keyframes({
-  from: { transform: [{ scale: 1 }], opacity: 0.7 },
-  to: { transform: [{ scale: 2 }], opacity: 0 },
+  from: { transform: [{ scale: 1 }], opacity: WAVE_BASE_OPACITY },
+  to: { transform: [{ scale: WAVE_END_SCALE }], opacity: 0 },
 });
+
+/** The anchor's gap above the safe-area line, shared with the screen. */
+export const DICTATION_ANCHOR_GAP = 24;
+
+/**
+ * The backdrop patch is light falling off the circle, never a card (the
+ * Flat-Archive Rule): a blurred disc wider than the circle with an Ink veil
+ * over it, so its edge dissolves instead of drawing a frame.
+ */
+export const DICTATION_PATCH_SIZE = 128;
+/** Centred on the 56px circle: (56 − 128) / 2. */
+export const DICTATION_PATCH_LEFT = -36;
+/** Its bottom sits 40 below the circle's, leaving 32 of the patch above it. */
+export const DICTATION_PATCH_BOTTOM = -40;
+
+/**
+ * The form's clearance: the patch's top reaches 24 (the anchor's gap) + 56
+ * (the circle) + 32 (the patch above the circle) = 112 above the safe-area
+ * line, plus a field's 16px gap, so no field's text sits under the fall-off.
+ */
+export const DICTATION_SCROLL_CLEARANCE = 128;
+
+/** The patch's exit: the fall-off leaves the way it arrived, inside the Quiet Turn. */
+const BACKDROP_EXIT = FadeOut.duration(QUIET_MOTION_DURATION_MS).reduceMotion(ReduceMotion.System);
 
 /**
  * The Design Edit screen's floating microphone: the Library FAB's 56px twin.
@@ -55,18 +83,22 @@ const WAVE = css.keyframes({
  * same state in the calm voice; no caption takes an error colour.
  *
  * Its press answers on press-in with the shared press beat — the 0.98 dip under
- * the chosen row's ink veil — one light haptic, and one small overshoot; while the
- * microphone opens or listens with no text yet and no sheet rests over it, up
- * to three Sage rings leave the circle and fade. The bounce and the rings run
- * on the UI thread over shared values; reduced motion keeps the wash and the
- * fills and drops the dip, the overshoot, and the rings.
+ * the chosen row's ink veil — one light haptic, and one small overshoot, all
+ * unchanged. While the microphone opens or listens with no text yet, one Sage
+ * ring leaves the circle and fades, and a soft Ink-and-blur patch falls off
+ * beneath it. The patch is inert and reads as light, never as a card; reduced
+ * motion keeps every tonal change, the patch included, and drops the dip, the
+ * overshoot, and the ring.
  */
 export function DictationControl({
   state,
   onPress,
+  blurTarget,
 }: {
   state: DictationState;
   onPress: () => void;
+  /** What the patch's blur reads: the form beneath the control. */
+  blurTarget: RefObject<ComponentRef<typeof View> | null>;
 }) {
   const press = usePressFeedback();
   const reduced = press.reduced;
@@ -82,6 +114,10 @@ export function DictationControl({
     !reduced &&
     state.sheet === "hidden" &&
     (state.phase === "activating" || (listening && state.slices.length === 0));
+
+  // The veil is tonal, so reduced motion keeps it. It belongs to the
+  // microphone's first moments only: while it opens, or listens with no text.
+  const showingBackdrop = state.phase === "activating" || (listening && state.slices.length === 0);
 
   // Reduced motion declares no bounce at all: the style carries no transform
   // and the shared value is never moved.
@@ -112,23 +148,47 @@ export function DictationControl({
 
   return (
     <View className="h-14 w-14 self-center">
+      {/* The patch is light falling off the circle, not a card: a blurred disc
+          wider than the target under an Ink veil. It takes no touches. */}
+      {showingBackdrop ? (
+        <Animated.View
+          testID="dictation-backdrop"
+          pointerEvents="none"
+          entering={QUIET_ARRIVAL}
+          exiting={BACKDROP_EXIT}
+          className="absolute overflow-hidden rounded-full"
+          style={{
+            left: DICTATION_PATCH_LEFT,
+            bottom: DICTATION_PATCH_BOTTOM,
+            width: DICTATION_PATCH_SIZE,
+            height: DICTATION_PATCH_SIZE,
+          }}
+        >
+          <BlurView
+            intensity={30}
+            tint="default"
+            blurMethod="dimezisBlurViewSdk31Plus"
+            blurTarget={blurTarget}
+            style={{ flex: 1 }}
+          />
+          <View className="bg-foreground/5 absolute inset-0" />
+        </Animated.View>
+      ) : null}
+
       {showingWaves ? (
         <View testID="dictation-waves" pointerEvents="none" className="absolute inset-0">
-          {WAVE_DELAYS.map((delay) => (
-            <Animated.View
-              key={delay}
-              className="border-secondary absolute inset-0 rounded-full border-2 opacity-0"
-              style={{
-                animationName: WAVE,
-                animationDuration: `${WAVE_MOTION_MS}ms`,
-                animationDelay: `${delay}ms`,
-                animationIterationCount: "infinite",
-                // The ring answers at the circle and eases into its edge,
-                // the world's one curve for an arrival.
-                animationTimingFunction: "ease-out",
-              }}
-            />
-          ))}
+          <Animated.View
+            testID="dictation-wave"
+            className="border-secondary absolute inset-0 rounded-full border-2 opacity-0"
+            style={{
+              animationName: WAVE,
+              animationDuration: `${WAVE_MOTION_MS}ms`,
+              animationIterationCount: "infinite",
+              // The ring answers at the circle and eases into its edge,
+              // the world's one curve for an arrival.
+              animationTimingFunction: "ease-out",
+            }}
+          />
         </View>
       ) : null}
 

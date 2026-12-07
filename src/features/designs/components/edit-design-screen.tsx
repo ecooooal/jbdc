@@ -1,6 +1,14 @@
+import { BlurTargetView } from "expo-blur";
 import { router, useFocusEffect } from "expo-router";
 import { ChevronLeft, Trash2 } from "lucide-react-native";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+} from "react";
 import { AppState, Keyboard, Pressable, View, type TextInputInstance } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -34,7 +42,11 @@ import { useDictation } from "../lib/use-dictation";
 import { useEditVisit, type MoveToTrash } from "../lib/use-edit-visit";
 import { DesignStatusBadge } from "./design-status-badge";
 import { DiagnosticsStrip } from "./diagnostics-strip";
-import { DictationControl } from "./dictation-control";
+import {
+  DictationControl,
+  DICTATION_ANCHOR_GAP,
+  DICTATION_SCROLL_CLEARANCE,
+} from "./dictation-control";
 import { DictationSheet } from "./dictation-sheet";
 import { FieldRows } from "./field-rows";
 import { MaterialUseSheets } from "./material-use-sheets";
@@ -79,6 +91,8 @@ export function EditDesignScreen({
   const [dictation, sendDictation] = useDictation(speech, DICTATION_ENABLED);
   const nameInput = useRef<TextInputInstance | null>(null);
   const descriptionInput = useRef<TextInputInstance | null>(null);
+  /** The form beneath the mic, so the control's backdrop can blur it. */
+  const formBlurTarget = useRef<ComponentRef<typeof View> | null>(null);
   /**
    * The peek strip's measured height, so the mic can park above a resting
    * card instead of colliding with it. Presentation only; no rule reads it.
@@ -372,176 +386,180 @@ export function EditDesignScreen({
         </View>
       ) : !state.isSeeded ? null : (
         <>
-          <KeyboardAwareScrollView
-            testID="edit-form"
-            style={{ flex: 1 }}
-            scrollEnabled={!live}
-            pointerEvents={live ? "none" : "auto"}
-            accessibilityElementsHidden={live}
-            importantForAccessibility={live ? "no-hide-descendants" : "auto"}
-            bottomOffset={24}
-            contentContainerStyle={{
-              gap: 24,
-              paddingHorizontal: 24,
-              paddingTop: 8,
-              paddingBottom: 48,
-            }}
-            keyboardShouldPersistTaps="handled"
-          >
-            <View>
-              <Text variant="muted" className="mb-2">
-                Design name
-              </Text>
-
-              <View className="border-border overflow-hidden rounded-md border">
-                <Input
-                  key="name-input"
-                  ref={nameInput}
-                  value={state.draft.name}
-                  onChangeText={(value) => changeText("name", value)}
-                  onBlur={() => textRowLeft("name")}
-                  onSubmitEditing={() => nameInput.current?.blur()}
-                  returnKeyType="done"
-                  maxLength={DESIGN_NAME_POLICY.cap}
-                  className={cn(
-                    editingName
-                      ? "h-auto min-h-0 border-0 bg-transparent px-4 py-4 text-2xl font-serif leading-tight shadow-none"
-                      : "absolute inset-0 opacity-0",
-                  )}
-                  pointerEvents={editingName ? "auto" : "none"}
-                  accessible={editingName}
-                  accessibilityElementsHidden={!editingName}
-                  importantForAccessibility={editingName ? "auto" : "no-hide-descendants"}
-                  accessibilityLabel={editingName ? "Design name" : undefined}
-                />
-                {editingName ? (
-                  fieldError("name") ? (
-                    <View className="px-4 pb-3">{fieldError("name")}</View>
-                  ) : null
-                ) : (
-                  <Pressable
-                    onPress={() => openTextRow("name")}
-                    accessibilityRole="button"
-                    accessibilityLabel="Design name"
-                    accessibilityValue={{ text: state.draft.name }}
-                    className="active:bg-accent flex-row items-start justify-between gap-3 p-4"
-                  >
-                    <Text variant="h3" className="flex-1">
-                      {state.draft.name}
-                    </Text>
-                    <RowPencil />
-                  </Pressable>
-                )}
-              </View>
-
-              <View testID="design-status" className="mt-2 self-start">
-                <DesignStatusBadge status={design.status} />
-              </View>
-
-              <Text variant="muted" className="mt-3 mb-2">
-                Category and collection
-              </Text>
-
-              <Pressable
-                onPress={openTaxonomy}
-                accessibilityRole="button"
-                accessibilityLabel="Category and collection"
-                accessibilityValue={{ text: taxonomy.sentence.text }}
-                className="border-border active:bg-accent flex-row items-center justify-between gap-3 rounded-md border p-4"
-              >
-                <TaxonomyParts sentence={taxonomy.sentence} />
-                <RowPencil />
-              </Pressable>
-
-              <Text variant="muted" className="mt-4 mb-2">
-                Description
-              </Text>
-
-              <View className="border-border overflow-hidden rounded-md border">
-                <Input
-                  key="description-input"
-                  ref={descriptionInput}
-                  value={state.draft.description}
-                  onChangeText={(value) => changeText("description", value)}
-                  onBlur={() => textRowLeft("description")}
-                  multiline
-                  textAlignVertical="top"
-                  placeholder={editingDescription ? "What the design is" : undefined}
-                  className={cn(
-                    editingDescription
-                      ? "h-28 border-0 bg-transparent px-4 py-4 text-base leading-6 shadow-none"
-                      : "absolute inset-0 opacity-0",
-                  )}
-                  pointerEvents={editingDescription ? "auto" : "none"}
-                  accessible={editingDescription}
-                  accessibilityElementsHidden={!editingDescription}
-                  importantForAccessibility={editingDescription ? "auto" : "no-hide-descendants"}
-                  accessibilityLabel={editingDescription ? "Description" : undefined}
-                />
-                {editingDescription ? (
-                  fieldError("description") ? (
-                    <View className="px-4 pb-3">{fieldError("description")}</View>
-                  ) : null
-                ) : (
-                  <Pressable
-                    onPress={() => openTextRow("description")}
-                    accessibilityRole="button"
-                    accessibilityLabel="Description"
-                    accessibilityValue={{ text: state.draft.description || "No description" }}
-                    className="active:bg-accent flex-row items-start justify-between gap-3 p-4"
-                  >
-                    {state.draft.description ? (
-                      <Text className="flex-1 text-base leading-6">{state.draft.description}</Text>
-                    ) : (
-                      <Text variant="muted" className="flex-1">
-                        No description
-                      </Text>
-                    )}
-                    <RowPencil />
-                  </Pressable>
-                )}
-              </View>
-            </View>
-
-            {taxonomyError ? (
-              <ReadError
-                message="The Category and Collection lists could not be loaded."
-                error={taxonomyError}
-              />
-            ) : null}
-
-            <Tabs
-              value={state.tab}
-              className="gap-4"
-              onValueChange={(value) => {
-                if (isDesignSectionTab(value)) changeTab(value);
+          <BlurTargetView ref={formBlurTarget} style={{ flex: 1 }}>
+            <KeyboardAwareScrollView
+              testID="edit-form"
+              style={{ flex: 1 }}
+              scrollEnabled={!live}
+              pointerEvents={live ? "none" : "auto"}
+              accessibilityElementsHidden={live}
+              importantForAccessibility={live ? "no-hide-descendants" : "auto"}
+              bottomOffset={24}
+              contentContainerStyle={{
+                gap: 24,
+                paddingHorizontal: 24,
+                paddingTop: 8,
+                paddingBottom: insets.bottom + DICTATION_SCROLL_CLEARANCE,
               }}
+              keyboardShouldPersistTaps="handled"
             >
-              <EditSectionTabs />
-              {DESIGN_SECTIONS.map(({ tab, fields }) => (
-                <TabsContent key={tab} value={tab}>
-                  <Animated.View entering={QUIET_ARRIVAL} className="gap-4">
-                    <FieldRows
-                      fields={fields}
-                      draft={state.draft}
-                      editing={state.editing}
-                      error={state.error}
-                      onOpen={openRow}
-                      onChange={changeText}
-                      onCommit={textRowLeft}
-                    />
-                    {tab === "specification" ? (
-                      <MaterialUsesSection
-                        uses={design.materialUses}
-                        panel={state.materialUsePanel}
-                        send={send}
+              <View>
+                <Text variant="muted" className="mb-2">
+                  Design name
+                </Text>
+
+                <View className="border-border overflow-hidden rounded-md border">
+                  <Input
+                    key="name-input"
+                    ref={nameInput}
+                    value={state.draft.name}
+                    onChangeText={(value) => changeText("name", value)}
+                    onBlur={() => textRowLeft("name")}
+                    onSubmitEditing={() => nameInput.current?.blur()}
+                    returnKeyType="done"
+                    maxLength={DESIGN_NAME_POLICY.cap}
+                    className={cn(
+                      editingName
+                        ? "h-auto min-h-0 border-0 bg-transparent px-4 py-4 text-2xl font-serif leading-tight shadow-none"
+                        : "absolute inset-0 opacity-0",
+                    )}
+                    pointerEvents={editingName ? "auto" : "none"}
+                    accessible={editingName}
+                    accessibilityElementsHidden={!editingName}
+                    importantForAccessibility={editingName ? "auto" : "no-hide-descendants"}
+                    accessibilityLabel={editingName ? "Design name" : undefined}
+                  />
+                  {editingName ? (
+                    fieldError("name") ? (
+                      <View className="px-4 pb-3">{fieldError("name")}</View>
+                    ) : null
+                  ) : (
+                    <Pressable
+                      onPress={() => openTextRow("name")}
+                      accessibilityRole="button"
+                      accessibilityLabel="Design name"
+                      accessibilityValue={{ text: state.draft.name }}
+                      className="active:bg-accent flex-row items-start justify-between gap-3 p-4"
+                    >
+                      <Text variant="h3" className="flex-1">
+                        {state.draft.name}
+                      </Text>
+                      <RowPencil />
+                    </Pressable>
+                  )}
+                </View>
+
+                <View testID="design-status" className="mt-2 self-start">
+                  <DesignStatusBadge status={design.status} />
+                </View>
+
+                <Text variant="muted" className="mt-3 mb-2">
+                  Category and collection
+                </Text>
+
+                <Pressable
+                  onPress={openTaxonomy}
+                  accessibilityRole="button"
+                  accessibilityLabel="Category and collection"
+                  accessibilityValue={{ text: taxonomy.sentence.text }}
+                  className="border-border active:bg-accent flex-row items-center justify-between gap-3 rounded-md border p-4"
+                >
+                  <TaxonomyParts sentence={taxonomy.sentence} />
+                  <RowPencil />
+                </Pressable>
+
+                <Text variant="muted" className="mt-4 mb-2">
+                  Description
+                </Text>
+
+                <View className="border-border overflow-hidden rounded-md border">
+                  <Input
+                    key="description-input"
+                    ref={descriptionInput}
+                    value={state.draft.description}
+                    onChangeText={(value) => changeText("description", value)}
+                    onBlur={() => textRowLeft("description")}
+                    multiline
+                    textAlignVertical="top"
+                    placeholder={editingDescription ? "What the design is" : undefined}
+                    className={cn(
+                      editingDescription
+                        ? "h-28 border-0 bg-transparent px-4 py-4 text-base leading-6 shadow-none"
+                        : "absolute inset-0 opacity-0",
+                    )}
+                    pointerEvents={editingDescription ? "auto" : "none"}
+                    accessible={editingDescription}
+                    accessibilityElementsHidden={!editingDescription}
+                    importantForAccessibility={editingDescription ? "auto" : "no-hide-descendants"}
+                    accessibilityLabel={editingDescription ? "Description" : undefined}
+                  />
+                  {editingDescription ? (
+                    fieldError("description") ? (
+                      <View className="px-4 pb-3">{fieldError("description")}</View>
+                    ) : null
+                  ) : (
+                    <Pressable
+                      onPress={() => openTextRow("description")}
+                      accessibilityRole="button"
+                      accessibilityLabel="Description"
+                      accessibilityValue={{ text: state.draft.description || "No description" }}
+                      className="active:bg-accent flex-row items-start justify-between gap-3 p-4"
+                    >
+                      {state.draft.description ? (
+                        <Text className="flex-1 text-base leading-6">
+                          {state.draft.description}
+                        </Text>
+                      ) : (
+                        <Text variant="muted" className="flex-1">
+                          No description
+                        </Text>
+                      )}
+                      <RowPencil />
+                    </Pressable>
+                  )}
+                </View>
+              </View>
+
+              {taxonomyError ? (
+                <ReadError
+                  message="The Category and Collection lists could not be loaded."
+                  error={taxonomyError}
+                />
+              ) : null}
+
+              <Tabs
+                value={state.tab}
+                className="gap-4"
+                onValueChange={(value) => {
+                  if (isDesignSectionTab(value)) changeTab(value);
+                }}
+              >
+                <EditSectionTabs />
+                {DESIGN_SECTIONS.map(({ tab, fields }) => (
+                  <TabsContent key={tab} value={tab}>
+                    <Animated.View entering={QUIET_ARRIVAL} className="gap-4">
+                      <FieldRows
+                        fields={fields}
+                        draft={state.draft}
+                        editing={state.editing}
+                        error={state.error}
+                        onOpen={openRow}
+                        onChange={changeText}
+                        onCommit={textRowLeft}
                       />
-                    ) : null}
-                  </Animated.View>
-                </TabsContent>
-              ))}
-            </Tabs>
-          </KeyboardAwareScrollView>
+                      {tab === "specification" ? (
+                        <MaterialUsesSection
+                          uses={design.materialUses}
+                          panel={state.materialUsePanel}
+                          send={send}
+                        />
+                      ) : null}
+                    </Animated.View>
+                  </TabsContent>
+                ))}
+              </Tabs>
+            </KeyboardAwareScrollView>
+          </BlurTargetView>
 
           <Sheet open={state.editing === "taxonomy"} onClose={closeRow}>
             {state.editing === "taxonomy" ? (
@@ -622,9 +640,18 @@ export function EditDesignScreen({
           testID="dictation-anchor"
           pointerEvents="box-none"
           className="absolute end-6 start-6 z-30 items-center gap-3"
-          style={{ bottom: insets.bottom + 24 + (micLifted ? stripHeight + SHEET_INSET : 0) }}
+          style={{
+            bottom:
+              insets.bottom + DICTATION_ANCHOR_GAP + (micLifted ? stripHeight + SHEET_INSET : 0),
+          }}
         >
-          {controlShown ? <DictationControl state={dictation} onPress={pressDictation} /> : null}
+          {controlShown ? (
+            <DictationControl
+              state={dictation}
+              onPress={pressDictation}
+              blurTarget={formBlurTarget}
+            />
+          ) : null}
         </View>
       ) : null}
     </View>

@@ -5,6 +5,7 @@ import { Linking } from "react-native";
 import { getDesign } from "@/features/designs";
 import { listDesignEvents } from "@/features/history";
 import { createFakeSpeech } from "@/features/speech/testing";
+import { DICTATION_SCROLL_CLEARANCE } from "../components/dictation-control";
 import { database, newDesign, setupEditDesignFixtures } from "./edit-design-screen-fixtures";
 import {
   hear,
@@ -76,6 +77,9 @@ afterEach(() => {
 function setReducedMotion(reduced: boolean): void {
   (globalThis as { __reducedMotion?: boolean }).__reducedMotion = reduced;
 }
+
+/** The fixtures mount the SafeAreaProvider with this bottom inset. */
+const BOTTOM_INSET = 34;
 
 describe("the unavailable captions", () => {
   test("missing models never ask for the microphone and open the Voice Feature screen", async () => {
@@ -191,6 +195,17 @@ describe("the dictation control's press", () => {
 });
 
 describe("the dictation waves", () => {
+  test("the microphone draws one ring, not three", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+    await startRecording();
+
+    expect(screen.getByTestId("dictation-waves")).toBeTruthy();
+    expect(screen.getAllByTestId("dictation-wave")).toHaveLength(1);
+  });
+
   test("the rings play while listening holds no text and stop at the first slice", async () => {
     const design = newDesign();
     const speech = readySpeech();
@@ -296,6 +311,103 @@ describe("the dictation waves", () => {
 
     expect(screen.getByTestId("dictation-bounce").props.className).toContain("bg-secondary");
     expect(screen.queryByTestId("dictation-waves")).toBeNull();
+  });
+});
+
+describe("the dictation backdrop", () => {
+  test("the patch waits at idle", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+
+    expect(screen.getByTestId("dictation-control")).toBeTruthy();
+    expect(screen.queryByTestId("dictation-backdrop")).toBeNull();
+  });
+
+  test("the patch falls off while the microphone opens and takes no touches", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+
+    let openMicrophone!: () => void;
+    jest.spyOn(speech.engine, "start").mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          openMicrophone = resolve;
+        }),
+    );
+
+    await userEvent.press(screen.getByTestId("dictation-control"));
+
+    expect(screen.getByText("Starting…")).toBeTruthy();
+    expect(screen.getByTestId("dictation-backdrop")).toHaveProp("pointerEvents", "none");
+
+    await act(async () => openMicrophone());
+    await waitFor(() => expect(screen.getByText("Tap to stop")).toBeTruthy());
+  });
+
+  test("the patch stays through pre-text listening", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+    await startRecording();
+
+    expect(screen.getByTestId("dictation-backdrop")).toBeTruthy();
+  });
+
+  test("the first slice ends the patch and it does not return at settled", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+    await startRecording();
+
+    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
+
+    expect(screen.queryByTestId("dictation-backdrop")).toBeNull();
+
+    await hear(speech, {
+      type: "transcript",
+      transcript: {
+        text: "Bias cut in silk",
+        segments: [],
+        language: "en",
+        audioMs: 60_000,
+        finalizeMs: 900,
+      },
+    });
+    await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
+
+    expect(screen.getByTestId("dictation-control")).toBeTruthy();
+    expect(screen.queryByTestId("dictation-backdrop")).toBeNull();
+  });
+
+  test("reduced motion keeps the patch and drops the ring", async () => {
+    setReducedMotion(true);
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+    await startRecording();
+
+    expect(screen.queryByTestId("dictation-waves")).toBeNull();
+    expect(screen.getByTestId("dictation-backdrop")).toBeTruthy();
+  });
+});
+
+describe("the form under the control", () => {
+  test("the scroll's clearance clears the backdrop patch, not just the circle", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+
+    expect(screen.getByTestId("edit-form").props.contentContainerStyle.paddingBottom).toBe(
+      BOTTOM_INSET + DICTATION_SCROLL_CLEARANCE,
+    );
   });
 });
 
