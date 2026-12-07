@@ -100,11 +100,12 @@ describe("the dictation sheet's detent", () => {
     expect(tester.getState()).toMatchObject({
       phase: "settled",
       keptText: TRANSCRIPT.text,
-      sheet: "peek",
+      sheet: "full",
     });
 
     tester.send({ type: "start-pressed" });
     tester.send({ type: "engine-started", now: 2_000 });
+    tester.send({ type: "sheet-peeked" });
     tester.send({ type: "final", sliceIndex: 0, text: "a wool coat" });
 
     expect(tester.getState()).toMatchObject({ phase: "listening", sheet: "full" });
@@ -124,7 +125,7 @@ describe("the settle funnel", () => {
     capped.send({ type: "limit-reached" });
 
     expect(stopped.getState()).toEqual(capped.getState());
-    expect(stopped.getState()).toMatchObject({ phase: "finalizing", sheet: "peek" });
+    expect(stopped.getState()).toMatchObject({ phase: "finalizing", sheet: "full" });
     expect(stopped.getEffects().slice(stoppedEffects)).toEqual([{ type: "stop" }]);
     expect(capped.getEffects().slice(cappedEffects)).toEqual([]);
 
@@ -135,8 +136,34 @@ describe("the settle funnel", () => {
     expect(stopped.getState()).toMatchObject({
       phase: "settled",
       transcript: TRANSCRIPT,
-      sheet: "peek",
+      sheet: "full",
     });
+  });
+
+  test("backgrounding is the one settle that peeks", () => {
+    const tester = listening();
+
+    tester.send({ type: "final", sliceIndex: 0, text: "Bias" });
+    tester.send({ type: "backgrounded" });
+
+    expect(tester.getState()).toMatchObject({ phase: "finalizing", sheet: "peek" });
+    expect(tester.getEffects().slice(-1)).toEqual([{ type: "stop" }]);
+
+    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+
+    expect(tester.getState()).toMatchObject({ phase: "settled", sheet: "peek" });
+  });
+
+  test("backgrounding before any text keeps the hidden sheet until its first final raises it peeked", () => {
+    const tester = listening();
+
+    tester.send({ type: "backgrounded" });
+
+    expect(tester.getState()).toMatchObject({ phase: "finalizing", sheet: "hidden" });
+
+    tester.send({ type: "final", sliceIndex: 0, text: "Bias" });
+
+    expect(tester.getState()).toMatchObject({ phase: "finalizing", sheet: "peek" });
   });
 
   test("Stop outside a live run declares nothing", () => {
@@ -152,11 +179,14 @@ describe("the settle funnel", () => {
     expect(tester.getEffects().slice(before)).toEqual([]);
   });
 
-  test("a Stop during activating returns a Continue run's kept text to settled at its peek", () => {
+  test("a Stop during activating returns a Continue run's kept text to settled where the sheet rests", () => {
     const tester = listening();
 
+    tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
     tester.send({ type: "stop-pressed" });
     tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    expect(tester.getState()).toMatchObject({ phase: "settled", sheet: "full" });
+
     tester.send({ type: "start-pressed" });
     const before = tester.getEffects().length;
 
@@ -166,7 +196,7 @@ describe("the settle funnel", () => {
       phase: "settled",
       keptText: TRANSCRIPT.text,
       slices: [],
-      sheet: "peek",
+      sheet: "full",
     });
     expect(tester.getEffects().slice(before)).toEqual([{ type: "cancel" }]);
   });
@@ -222,13 +252,13 @@ describe("Clear", () => {
     expect(settling.getState()).toMatchObject({ phase: "settled", transcript: TRANSCRIPT });
   });
 
-  test("Clear on a settled run wipes the kept text and closes the peeked sheet without stopping", () => {
+  test("Clear on a settled run wipes the kept text and closes the sheet without stopping", () => {
     const tester = listening();
 
     tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
     tester.send({ type: "stop-pressed" });
     tester.send({ type: "transcript", transcript: TRANSCRIPT });
-    expect(tester.getState()).toMatchObject({ phase: "settled", sheet: "peek" });
+    expect(tester.getState()).toMatchObject({ phase: "settled", sheet: "full" });
 
     const before = tester.getEffects().length;
 
@@ -262,7 +292,7 @@ describe("the append rule", () => {
       runId: 2,
       startedAt: null,
       elapsedMs: 0,
-      sheet: "peek",
+      sheet: "full",
     });
     expect(tester.getEffects().slice(before)).toEqual([
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
@@ -328,7 +358,7 @@ describe("the kept text", () => {
 
     expect(tester.getState().keptText).toBe("Bias cut in silk a wool coat");
     expect(tester.getState().transcript).toBe(SECOND);
-    expect(tester.getState().sheet).toBe("peek");
+    expect(tester.getState().sheet).toBe("full");
   });
 
   test("a mid-run failure keeps the settled text and drops only the failed run's finals", () => {
@@ -354,11 +384,13 @@ describe("the kept text", () => {
     expect(tester.getEffects().slice(before)).toEqual([{ type: "cancel" }]);
   });
 
-  test("a silent Continue run keeps the kept text, rests the sheet peeked, and shows the notice", () => {
+  test("a silent Continue run keeps the kept text, leaves the sheet at its detent, and shows the notice", () => {
     const tester = listening();
 
+    tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
     tester.send({ type: "stop-pressed" });
     tester.send({ type: "transcript", transcript: TRANSCRIPT });
+    expect(tester.getState()).toMatchObject({ phase: "settled", sheet: "full" });
     tester.send({ type: "start-pressed" });
     tester.send({ type: "engine-started", now: 2_000 });
     const before = tester.getEffects().length;
@@ -369,7 +401,7 @@ describe("the kept text", () => {
       phase: "settled",
       keptText: TRANSCRIPT.text,
       slices: [],
-      sheet: "peek",
+      sheet: "full",
       notice: "nothing-heard",
       noticeUntil: 12_000,
     });

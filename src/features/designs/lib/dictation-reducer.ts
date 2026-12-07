@@ -224,18 +224,11 @@ function withKeptText(keptText: string, next: string): string {
 }
 
 /**
- * The one settle Stop and the engine's cap share: the run finalizes, and a run
- * that holds text rests the sheet at its peek strip while the transcript
- * settles.
+ * The one settle Stop, the engine's cap, and a Continue run's early stop share:
+ * the run finalizes and the sheet keeps the detent it rests at.
  */
 function settling(state: DictationState): DictationState {
-  // A run that holds text rests at its peek while the transcript settles; a run
-  // with none keeps the sheet where it was, so an empty card never rises.
-  return {
-    ...state,
-    phase: "finalizing",
-    sheet: dictationHasText(state) ? "peek" : state.sheet,
-  };
+  return { ...state, phase: "finalizing" };
 }
 
 /** The delete a discarded run owes its WAV, or no effect when none was written. */
@@ -449,10 +442,16 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       if (state.phase !== "listening" && state.phase !== "finalizing") return only(state);
 
       // The first final is the handoff: a live run rises the sheet to full, and
-      // a run stopped before its first final raises it already peeked. A later
-      // final never moves it.
+      // a run stopped before its first final raises the hidden sheet it left
+      // already peeked. A first final that lands after the sheet was already
+      // open leaves it at Stop's detent, and a later final never moves it.
       const first = state.slices.length === 0;
-      const sheet = first ? (state.phase === "listening" ? "full" : "peek") : state.sheet;
+      const sheet =
+        first && state.phase === "listening"
+          ? "full"
+          : first && state.sheet === "hidden"
+            ? "peek"
+            : state.sheet;
 
       return only({
         ...state,
@@ -465,15 +464,16 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       // The one way to end a run once a final or kept text exists: the footer's
       // Stop and the microphone's pre-text tap send this same fact, and it lands
       // the run where the sixty-second cap lands it — finalizing, the transcript
-      // settling, and the sheet peeked once it holds text.
+      // settling, and the sheet left at the detent Stop found it at.
       if (state.phase === "listening") {
         return { state: settling(state), effects: [{ type: "stop" }] };
       }
 
       // A Continue run can be stopped while the microphone is still opening.
-      // Nothing new was captured, so the kept text returns to settled intact; a
-      // stop before any text exists is the same free exit the microphone's
-      // activating tap gives, and it cancels the start.
+      // Nothing new was captured, so the kept text returns to settled intact at
+      // the detent the sheet already rests at; a stop before any text exists is
+      // the same free exit the microphone's activating tap gives, and it
+      // cancels the start.
       if (state.phase === "activating") {
         const cancels: DictationEffect[] = [{ type: "cancel" }, ...corpusDiscard(state)];
 
@@ -483,7 +483,7 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
               ...startingRun(state),
               phase: "settled",
               slices: [],
-              sheet: "peek",
+              sheet: state.sheet,
               error: null,
             },
             effects: cancels,
@@ -629,16 +629,15 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
 
       // The engine only emits silence before speech was heard, so any text a
       // silent run holds is an earlier run's kept text. That run never wipes it:
-      // a silent Continue run returns to settled with its text intact and the
-      // notice riding the peek strip's line. Only a first run, with nothing to
-      // keep, exits to idle and opens no sheet.
+      // a silent Continue run returns to settled with its text intact at the
+      // detent it rests at, the notice on the strip's line. Only a first run,
+      // with nothing to keep, exits to idle and opens no sheet.
       if (dictationHasText(state)) {
         return {
           state: {
             ...startingRun(state),
             phase: "settled",
             slices: [],
-            sheet: "peek",
             error: null,
             notice: "nothing-heard",
             noticeUntil: event.now + NOTHING_HEARD_MS,
@@ -701,7 +700,17 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
     }
     case "backgrounded":
       if (state.phase === "listening") {
-        return { state: settling(state), effects: [{ type: "stop" }] };
+        // Backgrounding is the one settle that peeks: the Owner is leaving the
+        // screen, so a run with text stops and rests at its strip while the
+        // transcript settles. A run with no text keeps the hidden sheet Stop
+        // leaves, and its first final raises it already peeked.
+        return {
+          state: {
+            ...settling(state),
+            sheet: dictationHasText(state) ? "peek" : state.sheet,
+          },
+          effects: [{ type: "stop" }],
+        };
       }
 
       if (state.phase === "activating") {
