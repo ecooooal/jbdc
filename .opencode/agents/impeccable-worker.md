@@ -1,7 +1,7 @@
 ---
 description: Applies Impeccable build and fix edit briefs — code only, no design decisions. Reports the diff and check results back to the parent.
 mode: subagent
-model: openrouter/deepseek/deepseek-v4.1-flash-1017#max
+model: opencode-go/deepseek-v4.1-flash#max
 permissions:
   - action: shell
     resource: "*"
