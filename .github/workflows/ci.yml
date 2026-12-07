@@ -28,13 +28,5 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check:routes
-      - run: pnpm format:check
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: node scripts/check-feature-boundaries.mjs
-      - run: node scripts/check-entry-exports.mjs
-      - run: node scripts/check-frontend-state.mjs
-      - run: node scripts/check-test-size.mjs
-      - run: node scripts/check-retired-terms.mjs
-      - run: pnpm test
+      # One command, so a guard added to `pnpm check` cannot be missing here.
+      - run: pnpm check
