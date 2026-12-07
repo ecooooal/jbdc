@@ -183,6 +183,7 @@ describe("dictation recording", () => {
       phase: "settled",
       readiness: "ready",
       permission: "granted",
+      keptText: TRANSCRIPT.text,
       transcript: TRANSCRIPT,
       startedAt: 1_000,
       elapsedMs: 0,
@@ -190,7 +191,7 @@ describe("dictation recording", () => {
     });
   });
 
-  test("a new recording clears the settled Transcript when it starts", () => {
+  test("a new recording starts a fresh run without touching the kept Transcript", () => {
     const tester = listening();
 
     tester.send({ type: "transcript", transcript: TRANSCRIPT });
@@ -198,7 +199,7 @@ describe("dictation recording", () => {
 
     expect(tester.getState()).toMatchObject({
       phase: "activating",
-      transcript: null,
+      transcript: TRANSCRIPT,
       slices: [],
     });
   });

@@ -7,6 +7,7 @@
  * uses the fake.
  */
 export { DEFAULT_DICTATION_SETTINGS, SttError } from "./lib/contracts";
+export { RECORDING_LIMIT_MS } from "./lib/recording-rule";
 export { formatDictationRun } from "./lib/dictation-run";
 export type {
   CorpusFolder,

@@ -1,5 +1,6 @@
 import {
   DEFAULT_DICTATION_SETTINGS,
+  RECORDING_LIMIT_MS,
   type CorpusFolder,
   type CorpusRecording,
   type DictationRun,
@@ -32,6 +33,9 @@ export type DictationSlice = {
 export type DictationPhase =
   "idle" | "activating" | "listening" | "finalizing" | "settled" | "unavailable" | "error";
 
+/** Where the dictation sheet rests. Only Clear sends it home; a fact can peek it. */
+export type DictationDetent = "hidden" | "peek" | "full";
+
 /** What the Voice Feature's disk read answered on the last open or focus. */
 export type DictationReadiness = "unknown" | "ready" | "missing";
 
@@ -44,9 +48,17 @@ export type DictationState = {
   permission: DictationPermission;
   /** Whether the keyboard is up, as the controller reported it. */
   keyboardVisible: boolean;
+  /** The detent the dictation sheet rests at; mid-gesture position is the host's. */
+  sheet: DictationDetent;
   /** The whole text so far, in slice order: finals in ink, the open draft muted. */
   slices: DictationSlice[];
-  /** The one Transcript this visit settled; memory only. */
+  /**
+   * The accumulated kept text the sheet shows under its "Heard" line. Clear,
+   * a pre-flight failure, silence, and the visit's end wipe it; a new start
+   * appends beneath it (GLOSSARY.md, Transcript).
+   */
+  keptText: string;
+  /** The last recording's settled Transcript; its text folds into `keptText`. */
   transcript: Transcript | null;
   /** The diagnostics strip's last run this visit; memory only, one at a time. */
   lastRun: DictationRun | null;
@@ -86,11 +98,14 @@ export type DictationEvent =
   | { type: "readiness-changed"; ready: boolean }
   | { type: "permission-changed"; granted: boolean }
   | { type: "keyboard-changed"; visible: boolean }
+  | { type: "sheet-peeked" }
+  | { type: "sheet-expanded" }
   | { type: "start-pressed" }
   | { type: "engine-started"; now: number }
   | { type: "provisional"; sliceIndex: number; text: string }
   | { type: "slice-settled"; sliceIndex: number; text: string }
   | { type: "stop-pressed" }
+  | { type: "keep-pressed" }
   | { type: "transcript"; transcript: Transcript }
   | { type: "run"; run: DictationRun }
   | { type: "diagnostics-toggled" }
@@ -109,6 +124,7 @@ export type DictationEvent =
   | { type: "backgrounded" }
   | { type: "visit-closed" }
   | { type: "cleared" }
+  | { type: "clear-pressed" }
   | { type: "tick"; now: number };
 
 /**
@@ -141,7 +157,9 @@ export function createInitialDictationState(): DictationState {
     readiness: "unknown",
     permission: "unknown",
     keyboardVisible: false,
+    sheet: "hidden",
     slices: [],
+    keptText: "",
     transcript: null,
     lastRun: null,
     diagnosticsExpanded: false,
@@ -168,18 +186,44 @@ function isLive(phase: DictationPhase): boolean {
   return phase === "activating" || phase === "listening" || phase === "finalizing";
 }
 
-/** The text the band shows is cleared whenever a recording is discarded. */
-function withoutText(state: DictationState): DictationState {
+/** A new run resets its own bookkeeping; the kept text is Clear's to wipe. */
+function startingRun(state: DictationState): DictationState {
   return {
     ...state,
-    slices: [],
-    transcript: null,
     notice: null,
     noticeUntil: null,
     startedAt: null,
     elapsedMs: 0,
     corpusRecording: null,
   };
+}
+
+/** The text the band shows is cleared whenever a recording is discarded. */
+function withoutText(state: DictationState): DictationState {
+  return { ...startingRun(state), slices: [], keptText: "", transcript: null };
+}
+
+/**
+ * The accumulated kept text and the run's new text, joined the way
+ * `buildTranscript` joins its finals: each side trimmed, blank sides dropped,
+ * one space between them.
+ */
+function withKeptText(keptText: string, next: string): string {
+  const kept = keptText.trim();
+  const text = next.trim();
+
+  if (kept === "") return text;
+  if (text === "") return kept;
+
+  return `${kept} ${text}`;
+}
+
+/**
+ * The one settle Keep and the engine's cap share: the run finalizes and the
+ * sheet rests at its peek strip while the text turns to ink.
+ */
+function settling(state: DictationState): DictationState {
+  return { ...state, phase: "finalizing", sheet: "peek" };
 }
 
 /** The delete a discarded run owes its WAV, or no effect when none was written. */
@@ -219,6 +263,17 @@ export function dictationCaption(state: DictationState): string {
 /** True while the microphone is open; the form and band body go inert. */
 export function dictationIsListening(state: DictationState): boolean {
   return state.phase === "listening";
+}
+
+/**
+ * What remains of the run's sixty seconds, for the sheet's countdown. A
+ * selector over `startedAt` and the tick's `elapsedMs`, so the reducer never
+ * reads a clock; the cap itself stays the engine's fact (`limit-reached`).
+ */
+export function dictationRemainingMs(state: DictationState): number {
+  if (state.startedAt === null) return RECORDING_LIMIT_MS;
+
+  return Math.max(0, RECORDING_LIMIT_MS - state.elapsedMs);
 }
 
 /**
@@ -285,6 +340,14 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       // The control and the settled band decide what the keys mean; the fact
       // itself changes nothing else.
       return only({ ...state, keyboardVisible: event.visible });
+    case "sheet-peeked":
+      // The ✕ and a drag's end report the detent the sheet rests at; the
+      // finger's position during the gesture belongs to the host, not here.
+      return only({ ...state, sheet: "peek" });
+    case "sheet-expanded":
+      // A tap on the peek strip, or the handoff at first text, asks the sheet
+      // to open fully.
+      return only({ ...state, sheet: "full" });
     case "start-pressed": {
       // The two unavailable captions are doors, not dead ends.
       if (state.phase === "unavailable") {
@@ -312,9 +375,11 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
 
       const runId = state.runId + 1;
 
+      // A start at settled appends: the kept text stays and the new run's
+      // pre-speech text arrives beneath it. Clear is the one wipe.
       return {
         state: {
-          ...withoutText(state),
+          ...startingRun(state),
           phase: "activating",
           error: null,
           runId,
@@ -349,6 +414,14 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       if (state.phase !== "listening") return only(state);
 
       return { state: { ...state, phase: "finalizing" }, effects: [{ type: "stop" }] };
+    case "keep-pressed":
+      // Keep is the live run's deliberate ending: it asks the engine to stop
+      // and lands the run where the sixty-second cap lands it, so the one
+      // settle in `finalizing` owns the rest. Keep rests the sheet at its peek
+      // strip, and a later start appends beneath the kept text.
+      if (state.phase !== "listening") return only(state);
+
+      return { state: settling(state), effects: [{ type: "stop" }] };
     case "transcript": {
       // A late final from a recording the ✕ discarded finds an idle band and
       // is swallowed here.
@@ -374,6 +447,7 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
           ...state,
           phase: "settled",
           slices: [],
+          keptText: withKeptText(state.keptText, event.transcript.text),
           transcript: event.transcript,
           notice: null,
           noticeUntil: null,
@@ -480,10 +554,11 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       };
     case "limit-reached":
       // The engine's own sixty-second fact: it stops and settles itself, so
-      // the reducer only moves the control to "Transcribing…".
+      // the reducer only moves the control to "Transcribing…" — exactly where
+      // Keep lands the run it stopped.
       if (state.phase !== "listening") return only(state);
 
-      return only({ ...state, phase: "finalizing" });
+      return only(settling(state));
     case "failed": {
       if (state.phase === "settled" || state.phase === "unavailable") return only(state);
 
@@ -500,13 +575,22 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
         };
       }
 
+      // A mid-run failure keeps the text that already settled and loses only
+      // the failed run's own drafts; a pre-flight failure has nothing to keep.
+      const effects: DictationEffect[] = isLive(state.phase)
+        ? [{ type: "cancel" }, ...corpusDiscard(state)]
+        : [];
+
+      if (state.phase === "listening" || state.phase === "finalizing") {
+        return {
+          state: { ...state, phase: "error", error: event.error, slices: [] },
+          effects,
+        };
+      }
+
       return {
-        state: {
-          ...withoutText(state),
-          phase: "error",
-          error: event.error,
-        },
-        effects: isLive(state.phase) ? [{ type: "cancel" }, ...corpusDiscard(state)] : [],
+        state: { ...withoutText(state), phase: "error", error: event.error },
+        effects,
       };
     }
     case "backgrounded":
@@ -549,6 +633,23 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       // closed, so nothing is stopped.
       if (state.phase === "settled") {
         return only({ ...withoutText(state), phase: "idle", error: null });
+      }
+
+      return only(state);
+    }
+    case "clear-pressed": {
+      // Clear is the sheet's one closing door: a live run is stopped and
+      // discarded, and a settled run loses every kept word. The sheet leaves
+      // with the text, so no gesture can close a recording.
+      if (isLive(state.phase)) {
+        return {
+          state: { ...withoutText(state), phase: "idle", error: null, sheet: "hidden" },
+          effects: [{ type: "cancel" }, ...corpusDiscard(state)],
+        };
+      }
+
+      if (state.phase === "settled") {
+        return only({ ...withoutText(state), phase: "idle", error: null, sheet: "hidden" });
       }
 
       return only(state);
