@@ -190,7 +190,7 @@ describe("dictation recording", () => {
       permission: "granted",
       keptText: TRANSCRIPT.text,
       transcript: TRANSCRIPT,
-      sheet: "peek",
+      sheet: "full",
       startedAt: 1_000,
       elapsedMs: 0,
       runId: 1,
@@ -268,7 +268,7 @@ describe("dictation recording", () => {
     tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
     tester.send({ type: "backgrounded" });
 
-    expect(tester.getState()).toMatchObject({ phase: "finalizing" });
+    expect(tester.getState()).toMatchObject({ phase: "finalizing", sheet: "peek" });
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },

@@ -166,12 +166,15 @@ describe("the footer's composition", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy());
     await userEvent.press(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
-    expect(hostIndex()).toBe(1);
+    expect(hostIndex()).toBe(2);
 
     await userEvent.press(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(screen.getByText("Listening")).toBeTruthy());
 
     expect(screen.getByText("0:60")).toBeTruthy();
+
+    await userEvent.press(screen.getByRole("button", { name: "Peek dictation" }));
+    expect(hostIndex()).toBe(1);
 
     await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "a wool coat" });
     await waitFor(() => expect(hostIndex()).toBe(2));
@@ -184,7 +187,7 @@ describe("the footer's composition", () => {
     await userEvent.press(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
 
-    expect(hostIndex()).toBe(1);
+    expect(hostIndex()).toBe(2);
     expect(screen.getByTestId("dictation-scroll")).toHaveTextContent("Bias cut a wool coat");
   });
 
@@ -215,7 +218,7 @@ describe("the footer's composition", () => {
     expect(screen.queryByTestId("dictation-sheet")).toBeNull();
   });
 
-  test("a silent Continue run returns to settled with Nothing heard and the kept text intact", async () => {
+  test("a silent Continue run stays at its detent with Nothing heard and the kept text intact", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
@@ -231,9 +234,13 @@ describe("the footer's composition", () => {
     await hear(speech, { type: "silence" });
 
     await waitFor(() => expect(screen.getByText("Nothing heard")).toBeTruthy());
-    expect(hostIndex()).toBe(1);
+    expect(hostIndex()).toBe(2);
     expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Clear" })).toBeTruthy();
+    expect(screen.getByTestId("dictation-scroll")).toHaveTextContent("Bias cut");
+
+    await userEvent.press(screen.getByRole("button", { name: "Peek dictation" }));
+    expect(hostIndex()).toBe(1);
 
     await userEvent.press(screen.getByTestId("dictation-strip"));
 
@@ -345,6 +352,8 @@ describe("the live glyph", () => {
       screen.getByTestId("dictation-live-glyph", { includeHiddenElements: true }),
     ).toBeTruthy();
 
+    // Stop lives in the footer, which the peek strip does not carry.
+    await userEvent.press(screen.getByTestId("dictation-strip"));
     jest.spyOn(speech.engine, "stop").mockImplementationOnce(() => new Promise<void>(() => {}));
     await userEvent.press(screen.getByRole("button", { name: "Stop" }));
 
@@ -445,6 +454,7 @@ describe("the mic and the keys", () => {
     await userEvent.press(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
 
+    await userEvent.press(screen.getByRole("button", { name: "Peek dictation" }));
     expect(hostIndex()).toBe(1);
 
     await moveKeyboard(true);
@@ -507,7 +517,7 @@ describe("the run's other endings", () => {
     await hear(speech, { type: "transcript", transcript: TRANSCRIPT });
 
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
-    expect(hostIndex()).toBe(1);
+    expect(hostIndex()).toBe(2);
     expect(screen.queryByTestId("dictation-control")).toBeNull();
     expect(screen.getByTestId("dictation-scroll")).toHaveTextContent("Bias cut in silk");
   });

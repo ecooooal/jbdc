@@ -339,10 +339,13 @@ describe("the sheet's rise", () => {
 
     await userEvent.press(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
-    expect(hostIndex()).toBe(1);
+    expect(hostIndex()).toBe(2);
 
     await userEvent.press(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(screen.getByText("Listening")).toBeTruthy());
+    await userEvent.press(screen.getByRole("button", { name: "Peek dictation" }));
+    expect(hostIndex()).toBe(1);
+
     await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "a wool coat" });
 
     expect(hostIndex()).toBe(2);
