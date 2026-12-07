@@ -19,6 +19,14 @@ import { dictationCaption, type DictationState } from "../lib/dictation-reducer"
 const CIRCLE_SIZE = 56;
 
 /**
+ * The dock: a 40px ledge of blurred paper with the circle peeking 28px out of
+ * its top edge, its centre on the Thread Line. The bar below the line is the
+ * only paper; the circle above it is the only control.
+ */
+const BAR_HEIGHT = 40;
+const PEEK = 28;
+
+/**
  * The press's one overshoot: the circle lifts a hair past its rest size and the
  * spring carries it back through rest once. The 120ms is perceptual — the
  * spring's actual time is 1.5× — so the whole bounce still lands inside the
@@ -50,22 +58,22 @@ const WAVE = css.keyframes({
 });
 
 /**
- * The form's clearance: the bar stands 12 (top padding) + 56 (the circle) + 12
- * (bottom padding) = 80 above the safe-area line, plus a field's 16px gap, so
- * no field's text sits under the bar.
+ * The form's clearance: the circle peeks 28 above a 40px bar, so the dock tops
+ * out 68 above the safe-area line; a field's 16px gap sits above that.
  */
-export const DICTATION_SCROLL_CLEARANCE = 96;
+export const DICTATION_SCROLL_CLEARANCE = 84;
 
 /**
- * The Design Edit screen's dictation footer: a full-bleed bar at the screen's
- * bottom holding the Library FAB's 56px twin with its caption beside it on one
- * row. Its background is the form's own blur under an 80% Unbleached Paper veil
- * with one top Thread Line — square, edge to edge, no shadow, and inert, so the
- * form above stays crisp. Deep Wood at rest, Sage while the microphone is open,
- * and half-strength while the feature is unavailable or the finals settle. It
- * is the stop control while listening, so the way to stop never disappears. The
- * caption is the same state in the calm voice; no caption takes an error
- * colour.
+ * The Design Edit screen's dictation dock: a 40px full-bleed ledge of blurred
+ * paper at the screen's bottom with the Library FAB's 56px twin peeking out of
+ * its top edge, centred on the Thread Line. Its background is the form's own
+ * blur under an 80% Unbleached Paper veil — square, edge to edge, no shadow —
+ * and it absorbs touches, so the form behind it can never be hit through the
+ * bar. Deep Wood at rest, Sage while the microphone is open, and half-strength
+ * while the feature is unavailable or the finals settle. It is the stop control
+ * while listening, so the way to stop never disappears. The state caption rides
+ * above the dock only when it has words; the resting dock is the mic alone. No
+ * caption takes an error colour.
  *
  * Its press answers on press-in with the shared press beat — the 0.98 dip under
  * the chosen row's ink veil — one light haptic, and one small overshoot, all
@@ -91,6 +99,9 @@ export function DictationControl({
   const unavailable = state.phase === "unavailable";
   const settling = state.phase === "finalizing";
   const caption = dictationCaption(state);
+  // The resting dock is the mic alone; the caption only speaks when the state
+  // has words beyond the resting invitation.
+  const showCaption = state.phase !== "idle" || state.notice !== null;
   const bounce = useSharedValue(1);
 
   // The mic renders only before the first text: no final and no kept text, so
@@ -131,14 +142,26 @@ export function DictationControl({
 
   return (
     <View pointerEvents="box-none" className="w-full">
-      {/* The bar's background: the form's own blur under an Unbleached Paper
-          veil, with one top Thread Line. It is clipped to the bar and takes no
-          touches; the content above is not clipped, so the ring can leave the
-          circle. */}
+      {showCaption ? (
+        <Text
+          pointerEvents="none"
+          variant="labelSm"
+          className="text-muted-foreground absolute inset-x-0 px-6 text-center"
+          style={{ bottom: insets.bottom + DICTATION_SCROLL_CLEARANCE }}
+        >
+          {caption}
+        </Text>
+      ) : null}
+
+      {/* The dock: a full-bleed ledge of the form's own blur under an
+          Unbleached Paper veil, with one top Thread Line at the circle's centre.
+          It absorbs touches, so the form behind it can never be hit through the
+          bar; the circle above the line is the only control. */}
       <View
         testID="dictation-backdrop"
-        pointerEvents="none"
-        className="absolute inset-0 overflow-hidden"
+        pointerEvents="auto"
+        className="absolute inset-x-0 bottom-0 overflow-hidden"
+        style={{ height: insets.bottom + BAR_HEIGHT }}
       >
         <BlurView
           intensity={30}
@@ -147,14 +170,14 @@ export function DictationControl({
           blurTarget={blurTarget}
           style={{ flex: 1 }}
         />
-        <View className="bg-card/80 absolute inset-0" />
-        <View className="bg-border absolute inset-x-0 top-0 h-hairline" />
+        <View pointerEvents="none" className="bg-card/80 absolute inset-0" />
+        <View pointerEvents="none" className="bg-border absolute inset-x-0 top-0 h-hairline" />
       </View>
 
       <View
         pointerEvents="box-none"
-        className="flex-row items-center justify-center gap-3 px-6 pt-3"
-        style={{ paddingBottom: insets.bottom + 12 }}
+        className="w-full items-center"
+        style={{ height: insets.bottom + BAR_HEIGHT + PEEK }}
       >
         <View pointerEvents="box-none" style={{ width: CIRCLE_SIZE, height: CIRCLE_SIZE }}>
           {showingWaves ? (
@@ -221,14 +244,6 @@ export function DictationControl({
             </Animated.View>
           </Pressable>
         </View>
-
-        <Text
-          pointerEvents="none"
-          variant="labelSm"
-          className="text-muted-foreground max-w-[200px] shrink text-left"
-        >
-          {caption}
-        </Text>
       </View>
     </View>
   );

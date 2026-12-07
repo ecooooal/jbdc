@@ -311,15 +311,16 @@ describe("the mic's visibility", () => {
   });
 });
 
-describe("the dictation footer's blur", () => {
-  test("the bar's background is present at idle and takes no touches", async () => {
+describe("the dictation dock's blur", () => {
+  test("the bar takes touches and the resting dock has no caption", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
     await openDictation(speech, design.id);
 
     expect(screen.getByTestId("dictation-control")).toBeTruthy();
-    expect(screen.getByTestId("dictation-backdrop")).toHaveProp("pointerEvents", "none");
+    expect(screen.getByTestId("dictation-backdrop")).toHaveProp("pointerEvents", "auto");
+    expect(screen.queryByText("Edit with voice")).toBeNull();
   });
 
   test("the background stays while the microphone opens", async () => {
