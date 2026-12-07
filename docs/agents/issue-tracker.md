@@ -45,6 +45,10 @@ Four conventions every published ticket follows:
 - **A `## Decisions` bullet claims behaviour, and behaviour is checked.** When a bullet names a precedence, forbids a branch the design avoids, or cites a rule the code already follows, read the file it cites before recording it: a claim the code or a `docs/` invariant contradicts sets the ticket up to mandate a defect. A criterion that counts where a word appears ("named only in X") is prose-defeatable; write the observable instead ("X maps it in exactly one place").
 - **Every `## What to build` claim maps to a criterion.** A `## Decisions` bullet narrows a headline only by rewording it: a headline that promises an invariant while the criteria check one entry point authors a residual — the unguarded path ships with the ticket's blessing, and closing it later costs a follow-up ticket that re-opens a settled area. Either some criterion covers each claim, or the headline says the narrower thing the criteria check.
 
+## Ticket steps
+
+A step brief quotes the criteria from the ticket's `### Verifiable in the repo` side that the step must satisfy — the criterion lines themselves, not a paraphrase — so the worker builds to the box it will be judged against. The worker's report ends with that criterion list, each line marked **satisfied**, **open** (with what remains), or **not yet addressable** (a later step owns it). Review checks the diff against the list, and ticking the issue afterwards copies from it instead of re-deriving which boxes the step honestly earned.
+
 ## When a skill says "fetch the relevant ticket"
 
 Read it as in **Read an issue** above.
