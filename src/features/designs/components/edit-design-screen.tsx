@@ -1,14 +1,7 @@
 import { BlurTargetView } from "expo-blur";
 import { router, useFocusEffect } from "expo-router";
 import { ChevronLeft, Trash2 } from "lucide-react-native";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ComponentRef,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type ComponentRef } from "react";
 import { AppState, Keyboard, Pressable, View, type TextInputInstance } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -22,7 +15,7 @@ import { DESIGN_NAME_POLICY } from "../lib/records";
 import { useTaxonomy } from "@/features/taxonomy/react";
 import { useSpeech } from "@/features/speech/react";
 import { FieldError } from "@/shared/components/field-error";
-import { SHEET_INSET, Sheet, SheetBody, SheetFooter } from "@/shared/components/sheet";
+import { Sheet, SheetBody, SheetFooter } from "@/shared/components/sheet";
 import { SheetHeader } from "@/shared/components/sheet-header";
 import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";
@@ -34,7 +27,7 @@ import { QUIET_ARRIVAL } from "@/shared/lib/motion";
 import { cn } from "@/shared/lib/utils";
 import type { DesignTextEditableField } from "../lib/fields";
 import type { EditDesignRow } from "../lib/edit-design-reducer";
-import { dictationControlFact, dictationIsLive } from "../lib/dictation-reducer";
+import { dictationControlFact, dictationHasText, dictationIsLive } from "../lib/dictation-reducer";
 import { DESIGN_SECTIONS, isDesignSectionTab, type DesignSectionTab } from "../lib/sections";
 import { taxonomySelection } from "../lib/taxonomy-selection";
 import { useDesignDetail } from "../lib/use-design-detail";
@@ -93,11 +86,6 @@ export function EditDesignScreen({
   const descriptionInput = useRef<TextInputInstance | null>(null);
   /** The form beneath the mic, so the control's backdrop can blur it. */
   const formBlurTarget = useRef<ComponentRef<typeof View> | null>(null);
-  /**
-   * The peek strip's measured height, so the mic can park above a resting
-   * card instead of colliding with it. Presentation only; no rule reads it.
-   */
-  const [stripHeight, setStripHeight] = useState(0);
 
   /**
    * The Voice Feature's disk is read whenever Edit gains the focus. The same
@@ -303,14 +291,14 @@ export function EditDesignScreen({
   const sheetOpen =
     state.editing !== null || state.materialUsePanel !== null || state.confirmingTrash;
   const dictationShown = DICTATION_ENABLED && state.isSeeded;
+  // The mic shows only while the sheet has nothing to show — no final and no
+  // kept text — so a settle never brings it back; only the settled footer's
+  // Clear does.
   const controlShown =
     dictationShown &&
     !sheetOpen &&
     !(dictation.keyboardVisible && !live) &&
-    !(live && dictation.slices.length > 0);
-  // At settled the mic returns beside the peeked strip; lift it clear of the
-  // card's plate and its strip so Keep's resting home and the mic coexist.
-  const micLifted = controlShown && dictation.sheet === "peek";
+    !dictationHasText(dictation);
 
   return (
     <View
@@ -631,19 +619,14 @@ export function EditDesignScreen({
         </>
       )}
 
-      {dictationShown ? (
-        <DictationSheet state={dictation} send={sendDictation} onStripHeight={setStripHeight} />
-      ) : null}
+      {dictationShown ? <DictationSheet state={dictation} send={sendDictation} /> : null}
 
       {dictationShown ? (
         <View
           testID="dictation-anchor"
           pointerEvents="box-none"
           className="absolute end-6 start-6 z-30 items-center gap-3"
-          style={{
-            bottom:
-              insets.bottom + DICTATION_ANCHOR_GAP + (micLifted ? stripHeight + SHEET_INSET : 0),
-          }}
+          style={{ bottom: insets.bottom + DICTATION_ANCHOR_GAP }}
         >
           {controlShown ? (
             <DictationControl

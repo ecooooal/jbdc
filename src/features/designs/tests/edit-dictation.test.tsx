@@ -284,33 +284,30 @@ describe("the dictation waves", () => {
     expect(screen.getByTestId("dictation-bounce").props.className).toContain("bg-secondary");
     expect(screen.getByText("Tap to stop")).toBeTruthy();
   });
+});
 
-  test("a peeked sheet leaves the live state to the Sage fill alone", async () => {
+describe("the mic's visibility", () => {
+  test("the mic is gone once any text exists and only Clear brings it back", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
     await openDictation(speech, design.id);
     await startRecording();
 
-    // The engine's cap settles the run and rests the sheet at its peek strip;
-    // the next start appends with that strip still over the run.
-    await hear(speech, { type: "limit-reached" });
-    await hear(speech, {
-      type: "transcript",
-      transcript: {
-        text: "Bias cut in silk",
-        segments: [],
-        language: "en",
-        audioMs: 60_000,
-        finalizeMs: 900,
-      },
-    });
+    expect(screen.getByTestId("dictation-control")).toBeTruthy();
 
-    await userEvent.press(screen.getByTestId("dictation-control"));
-    await waitFor(() => expect(screen.getByText("Listening")).toBeTruthy());
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
+    await waitFor(() => expect(screen.getByTestId("dictation-sheet")).toBeTruthy());
 
-    expect(screen.getByTestId("dictation-bounce").props.className).toContain("bg-secondary");
-    expect(screen.queryByTestId("dictation-waves")).toBeNull();
+    expect(screen.queryByTestId("dictation-control")).toBeNull();
+
+    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
+
+    expect(screen.queryByTestId("dictation-control")).toBeNull();
+
+    await userEvent.press(screen.getByRole("button", { name: "Clear" }));
+    await waitFor(() => expect(screen.getByTestId("dictation-control")).toBeTruthy());
   });
 });
 
@@ -381,7 +378,7 @@ describe("the dictation backdrop", () => {
     });
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
 
-    expect(screen.getByTestId("dictation-control")).toBeTruthy();
+    expect(screen.queryByTestId("dictation-control")).toBeNull();
     expect(screen.queryByTestId("dictation-backdrop")).toBeNull();
   });
 

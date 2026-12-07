@@ -126,35 +126,81 @@ describe("the handoff at the first final", () => {
   });
 });
 
-describe("the footer's two facts", () => {
-  test("Keep ends the live run and leaves the strip peeked with the kept text", async () => {
+describe("the footer's composition", () => {
+  test("Stop alone while the run holds a final, and nothing while the finals settle", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
     await openDictation(speech, design.id);
     await startRecording();
     await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy());
 
-    await userEvent.press(screen.getByRole("button", { name: "Keep" }));
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
 
+    // Hold the final settle open so the finalizing phase is observable.
+    jest.spyOn(speech.engine, "stop").mockImplementationOnce(() => new Promise<void>(() => {}));
+    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
+
+    await waitFor(() => expect(screen.getByText("Transcribing…")).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+
+    await hear(speech, { type: "transcript", transcript: TRANSCRIPT });
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
-    expect(speech.engineCalls).toContain("stop");
-    expect(hostIndex()).toBe(1);
-    expect(screen.getByTestId("dictation-control")).toBeTruthy();
-    expect(screen.getByTestId("dictation-scroll")).toHaveTextContent("Bias cut");
+
+    expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Clear" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
   });
 
-  test("Clear on a settled run closes the sheet without stopping the microphone", async () => {
+  test("Continue at settled appends beneath the kept text and its first final expands again", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
     await openDictation(speech, design.id);
     await startRecording();
     await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy());
-    await userEvent.press(screen.getByRole("button", { name: "Keep" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy());
+    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
+    expect(hostIndex()).toBe(1);
+
+    await userEvent.press(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(screen.getByText("Listening")).toBeTruthy());
+
+    expect(screen.getByText("0:60")).toBeTruthy();
+
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "a wool coat" });
+    await waitFor(() => expect(hostIndex()).toBe(2));
+
+    expect(screen.getByTestId("dictation-lines")).toHaveTextContent("Bias cut a wool coat");
+
+    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
+
+    expect(hostIndex()).toBe(1);
+    expect(screen.getByTestId("dictation-scroll")).toHaveTextContent("Bias cut a wool coat");
+  });
+
+  test("Clear waits for settled and only Clear brings the mic back", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+    await startRecording();
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy());
+
+    expect(screen.queryByTestId("dictation-control")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+
+    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
+
+    expect(screen.queryByTestId("dictation-control")).toBeNull();
 
     const calls = speech.engineCalls.length;
 
@@ -165,10 +211,36 @@ describe("the footer's two facts", () => {
     expect(screen.getByTestId("dictation-control")).toBeTruthy();
     expect(screen.queryByTestId("dictation-sheet")).toBeNull();
   });
+
+  test("a silent Continue run returns to settled with Nothing heard and the kept text intact", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+    await startRecording();
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy());
+    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
+
+    await userEvent.press(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(screen.getByText("Listening")).toBeTruthy());
+    await hear(speech, { type: "silence" });
+
+    await waitFor(() => expect(screen.getByText("Nothing heard")).toBeTruthy());
+    expect(hostIndex()).toBe(1);
+    expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Clear" })).toBeTruthy();
+
+    await userEvent.press(screen.getByTestId("dictation-strip"));
+
+    expect(hostIndex()).toBe(2);
+    expect(screen.getByTestId("dictation-scroll")).toHaveTextContent("Bias cut");
+  });
 });
 
-describe("the strip's two moves", () => {
-  test("the ✕ peeks the sheet and the run keeps recording", async () => {
+describe("the strip's moves", () => {
+  test("the chevron peeks the sheet and the run keeps recording", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
@@ -176,6 +248,9 @@ describe("the strip's two moves", () => {
     await startRecording();
     await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
     await waitFor(() => expect(hostIndex()).toBe(2));
+
+    expect(screen.getByTestId("dictation-chevron", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Peek dictation" })).toBeTruthy();
 
     await userEvent.press(screen.getByRole("button", { name: "Peek dictation" }));
 
@@ -227,17 +302,56 @@ describe("the strip's two moves", () => {
     expect(hostIndex()).toBe(2);
     expect(Haptics.impactAsync).toHaveBeenCalledTimes(2);
 
-    // The ✕, the strip's tap, and both footer actions are silent.
+    // The chevron, the strip's tap, and both footer actions are silent.
     await userEvent.press(screen.getByRole("button", { name: "Peek dictation" }));
     expect(hostIndex()).toBe(1);
     await userEvent.press(screen.getByTestId("dictation-strip"));
     expect(hostIndex()).toBe(2);
-    await userEvent.press(screen.getByRole("button", { name: "Keep" }));
+    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
     await userEvent.press(screen.getByRole("button", { name: "Clear" }));
     await waitFor(() => expect(hostIndex()).toBe(0));
 
     expect(Haptics.impactAsync).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("the live glyph", () => {
+  test("the Sage mic marks Listening, including after a peek, and no other line", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+    await startRecording();
+    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
+    await waitFor(() =>
+      expect(
+        screen.getByTestId("dictation-live-glyph", { includeHiddenElements: true }),
+      ).toBeTruthy(),
+    );
+
+    expect(screen.getByText("Listening")).toBeTruthy();
+
+    await userEvent.press(screen.getByRole("button", { name: "Peek dictation" }));
+
+    expect(
+      screen.getByTestId("dictation-live-glyph", { includeHiddenElements: true }),
+    ).toBeTruthy();
+
+    jest.spyOn(speech.engine, "stop").mockImplementationOnce(() => new Promise<void>(() => {}));
+    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
+
+    await waitFor(() => expect(screen.getByText("Transcribing…")).toBeTruthy());
+    expect(
+      screen.queryByTestId("dictation-live-glyph", { includeHiddenElements: true }),
+    ).toBeNull();
+
+    await hear(speech, { type: "transcript", transcript: TRANSCRIPT });
+    await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
+
+    expect(
+      screen.queryByTestId("dictation-live-glyph", { includeHiddenElements: true }),
+    ).toBeNull();
   });
 });
 
@@ -271,13 +385,13 @@ describe("the widened inertness", () => {
 
     expectInert();
     expect(screen.getByTestId("dictation-body")).toHaveProp("pointerEvents", "none");
-    expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Clear" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
     expect(screen.getByRole("button", { name: "Peek dictation" })).toBeTruthy();
 
     // Hold the final settle open so the finalizing phase is observable.
     jest.spyOn(speech.engine, "stop").mockImplementationOnce(() => new Promise<void>(() => {}));
-    await userEvent.press(screen.getByRole("button", { name: "Keep" }));
+    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
 
     await waitFor(() => expect(screen.getByText("Transcribing…")).toBeTruthy());
     expectInert();
@@ -289,6 +403,8 @@ describe("the widened inertness", () => {
     expectLive();
     expect(screen.getByTestId("dictation-body")).toHaveProp("pointerEvents", "auto");
     expect(screen.getByRole("button", { name: "Design name" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Clear" })).toBeTruthy();
   });
 });
 
@@ -309,51 +425,46 @@ describe("the mic and the keys", () => {
     expect(screen.getByTestId("dictation-control")).toBeTruthy();
   });
 
-  test("at settled the mic leaves with the keys while the peeked strip stays", async () => {
+  test("at settled the peeked strip stays while the keys are up", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
     await openDictation(speech, design.id);
     await startRecording();
     await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy());
-    await userEvent.press(screen.getByRole("button", { name: "Keep" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy());
+    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
 
     expect(hostIndex()).toBe(1);
-    expect(screen.getByTestId("dictation-control")).toBeTruthy();
 
     await moveKeyboard(true);
 
-    expect(screen.queryByTestId("dictation-control")).toBeNull();
     expect(screen.getByTestId("dictation-sheet")).toBeTruthy();
-
-    await moveKeyboard(false);
-
-    expect(screen.getByTestId("dictation-control")).toBeTruthy();
+    expect(hostIndex()).toBe(1);
   });
 
-  test("an editing sheet hides the mic while the settled dictation sheet stays", async () => {
+  test("a settled dictation sheet stays while an editing sheet opens", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
     await openDictation(speech, design.id);
     await startRecording();
     await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy());
-    await userEvent.press(screen.getByRole("button", { name: "Keep" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy());
+    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
 
-    expect(screen.getByTestId("dictation-control")).toBeTruthy();
+    expect(screen.queryByTestId("dictation-control")).toBeNull();
 
     await openRow("Category and collection");
 
-    expect(screen.queryByTestId("dictation-control")).toBeNull();
     expect(screen.getByTestId("dictation-sheet")).toBeTruthy();
 
     await userEvent.press(screen.getByRole("button", { name: "Close category and collection" }));
 
-    expect(screen.getByTestId("dictation-control")).toBeTruthy();
+    expect(screen.getByTestId("dictation-sheet")).toBeTruthy();
+    expect(screen.queryByTestId("dictation-control")).toBeNull();
   });
 });
 
@@ -370,10 +481,12 @@ describe("the run's other endings", () => {
     await act(async () => appState[0]("background"));
 
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
+    expect(hostIndex()).toBe(1);
+    expect(screen.queryByTestId("dictation-control")).toBeNull();
     expect(screen.getByText("Bias cut in silk")).toBeTruthy();
   });
 
-  test("the sixty-second cap settles exactly like Keep", async () => {
+  test("the sixty-second cap settles exactly like Stop", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
@@ -386,7 +499,7 @@ describe("the run's other endings", () => {
 
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
     expect(hostIndex()).toBe(1);
-    expect(screen.getByTestId("dictation-control")).toBeTruthy();
+    expect(screen.queryByTestId("dictation-control")).toBeNull();
     expect(screen.getByTestId("dictation-scroll")).toHaveTextContent("Bias cut in silk");
   });
 
@@ -398,41 +511,11 @@ describe("the run's other endings", () => {
     await openDictation(speech, design.id);
     await startRecording();
     await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut in silk" });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy());
-    await userEvent.press(screen.getByRole("button", { name: "Keep" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy());
+    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
 
     expect(getDesign(database, design.id)).toEqual(before);
     expect(listDesignEvents(database, design.id)).toEqual([]);
-  });
-});
-
-describe("the append", () => {
-  test("the new run's first final expands the sheet again and the second Keep accumulates", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
-    await startRecording();
-    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy());
-    await userEvent.press(screen.getByRole("button", { name: "Keep" }));
-    await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
-    expect(hostIndex()).toBe(1);
-
-    await userEvent.press(screen.getByTestId("dictation-control"));
-    await waitFor(() => expect(screen.getByText("Tap to stop")).toBeTruthy());
-    expect(hostIndex()).toBe(1);
-
-    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "a wool coat" });
-    await waitFor(() => expect(hostIndex()).toBe(2));
-
-    expect(screen.getByTestId("dictation-lines")).toHaveTextContent("Bias cut a wool coat");
-
-    await userEvent.press(screen.getByRole("button", { name: "Keep" }));
-    await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
-
-    expect(hostIndex()).toBe(1);
-    expect(screen.getByTestId("dictation-scroll")).toHaveTextContent("Bias cut a wool coat");
   });
 });

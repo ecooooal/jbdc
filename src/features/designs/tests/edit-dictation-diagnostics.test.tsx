@@ -165,8 +165,8 @@ describe("the A7 corpus in the flag build", () => {
     expect(speech.startAudioPaths).toEqual(["file:///storage/corpus/corpus-001.wav"]);
 
     await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut in silk" });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy());
-    await userEvent.press(screen.getByRole("button", { name: "Keep" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy());
+    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
 
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
     expect(speech.corpusEntries).toEqual([
@@ -188,8 +188,8 @@ describe("the A7 corpus in the flag build", () => {
     expect(speech.startAudioPaths).toEqual([undefined]);
 
     await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut in silk" });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy());
-    await userEvent.press(screen.getByRole("button", { name: "Keep" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy());
+    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
 
     expect(speech.corpusCalls).toEqual([]);

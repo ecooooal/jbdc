@@ -1,5 +1,5 @@
 import * as Haptics from "expo-haptics";
-import { Check, RotateCcw, X } from "lucide-react-native";
+import { ChevronDown, Mic, RotateCcw, Square } from "lucide-react-native";
 import { useState } from "react";
 import {
   Pressable,
@@ -16,6 +16,7 @@ import { Icon } from "@/shared/components/ui/icon";
 import { Progress } from "@/shared/components/ui/progress";
 import { Text } from "@/shared/components/ui/text";
 import {
+  dictationFooter,
   dictationIsLive,
   dictationRemainingMs,
   type DictationEvent,
@@ -45,26 +46,25 @@ function formatCountdown(ms: number): string {
  * The dictation sheet: the recording's home on Edit's flag build. It replaces
  * the old paper band and is hosted by the shared wrapper's inline peek host,
  * because a recording is chrome over the Owner's own screen, never a modal
- * decision. Its strip is the index line — "Listening", "Transcribing…", or
- * "Heard" — with the run's countdown and draining bar while a run is live, a
- * ghost ✕ that only peeks, and a tap that expands it. The body carries the
- * whole text so far: an appending run's new words continue beneath the kept
- * text, every finalized slice in ink, never a draft. The footer owns the two
- * endings: Keep while a live run holds text, sending the same `stop-pressed`
- * fact as the mic's tap, and Clear, the card's one closing door, which never
- * stops a live run and answers only once the run has settled. The mic's tap and
+ * decision. Its strip is the index line — "Listening" with the Sage live
+ * glyph, "Transcribing…", or "Heard" — with the run's countdown and draining
+ * bar while a run is live, a chevron that only peeks, and a tap that expands
+ * it. The body carries the whole text so far: an appending run's new words
+ * continue beneath the kept text, every finalized slice in ink, never a draft.
+ *
+ * The footer's composition is a selector over the phase: Stop alone while a
+ * live run holds a final or kept text, Continue and Clear once the run has
+ * settled, and nothing while the finals settle. The mic never returns at
+ * settle; only the settled footer's Clear brings it back. The mic's tap and
  * the drag that catches the strip are the surface's only haptics; nothing here
  * fires one.
  */
 export function DictationSheet({
   state,
   send,
-  onStripHeight,
 }: {
   state: DictationState;
   send: (event: DictationEvent) => void;
-  /** The measured strip, so the screen can park the mic above a peeked card. */
-  onStripHeight: (height: number) => void;
 }) {
   const { fontScale } = useWindowDimensions();
   const [stripHeight, setStripHeight] = useState(0);
@@ -74,21 +74,25 @@ export function DictationSheet({
   const open = state.sheet !== "hidden";
   const full = state.sheet === "full";
   const remaining = dictationRemainingMs(state);
-  const head = listening ? "Listening" : state.phase === "finalizing" ? "Transcribing…" : "Heard";
-  const keepShown = listening && state.slices.length > 0;
+  const head =
+    state.notice === "nothing-heard"
+      ? "Nothing heard"
+      : listening
+        ? "Listening"
+        : state.phase === "finalizing"
+          ? "Transcribing…"
+          : "Heard";
+  const footer = dictationFooter(state);
 
   /** A measured strip is the plate's top gutter plus the header it holds. */
   function measureStrip(event: LayoutChangeEvent): void {
-    const measured = event.nativeEvent.layout.height + SHEET_BODY_GUTTER;
-
-    setStripHeight(measured);
-    onStripHeight(measured);
+    setStripHeight(event.nativeEvent.layout.height + SHEET_BODY_GUTTER);
   }
 
   /**
    * The one gesture rest the wrapper reports. A drag that commits at the strip
    * catches the peek and answers with one light haptic; expanding is silent.
-   * The ✕ and the strip's tap move the detent programmatically, and the host's
+   * The chevron and the strip's tap move the detent programmatically, and the host's
    * `onIndexChange` fires only for a user-driven snap, so neither double-fires
    * through this path.
    */
@@ -130,6 +134,14 @@ export function DictationSheet({
             className="gap-2 pb-2"
           >
             <View className="flex-row items-center gap-2">
+              {listening ? (
+                <Icon
+                  as={Mic}
+                  testID="dictation-live-glyph"
+                  aria-hidden
+                  className="text-secondary size-3.5"
+                />
+              ) : null}
               <Text variant="labelSm" className="text-muted-foreground">
                 {head}
               </Text>
@@ -146,7 +158,11 @@ export function DictationSheet({
                 hitSlop={14}
                 onPress={() => send({ type: "sheet-peeked" })}
               >
-                <Icon as={X} className="text-muted-foreground size-4" />
+                <Icon
+                  as={ChevronDown}
+                  testID="dictation-chevron"
+                  className="text-muted-foreground size-4"
+                />
               </Pressable>
             </View>
             {live ? (
@@ -159,18 +175,27 @@ export function DictationSheet({
           </Pressable>
         }
         footer={
-          <SheetFooter>
-            {keepShown ? (
-              <Button size="sm" onPress={() => send({ type: "stop-pressed" })}>
-                <Icon as={Check} className="size-4" />
-                <Text>Keep</Text>
-              </Button>
-            ) : null}
-            <Button size="sm" variant="ghost" onPress={() => send({ type: "clear-pressed" })}>
-              <Icon as={RotateCcw} className="size-4" />
-              <Text>Clear</Text>
-            </Button>
-          </SheetFooter>
+          footer === "none" ? undefined : (
+            <SheetFooter>
+              {footer === "stop" ? (
+                <Button size="sm" onPress={() => send({ type: "stop-pressed" })}>
+                  <Icon as={Square} className="size-4" />
+                  <Text>Stop</Text>
+                </Button>
+              ) : (
+                <>
+                  <Button size="sm" onPress={() => send({ type: "start-pressed" })}>
+                    <Icon as={Mic} className="size-4" />
+                    <Text>Continue</Text>
+                  </Button>
+                  <Button size="sm" variant="ghost" onPress={() => send({ type: "clear-pressed" })}>
+                    <Icon as={RotateCcw} className="size-4" />
+                    <Text>Clear</Text>
+                  </Button>
+                </>
+              )}
+            </SheetFooter>
+          )
         }
       >
         <View testID="dictation-body" pointerEvents={live ? "none" : "auto"}>
