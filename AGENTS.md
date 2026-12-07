@@ -14,8 +14,8 @@ A frontend file is any `.tsx` under `src/`, any `.ts` under `src/app/` or a `com
 
 After the three skills, read by change class:
 
-- **Token-only** — a class or token value on an existing component, with no state, copy, layout, or new file: the critique or ticket, the target component, and `impeccable design-lookup <component>`. Skip `CODING_STANDARDS.md`, `docs/FRONTEND_STATE.md`, `docs/EXPO-FOLDER-STRUCTURE.md`, `GLOSSARY.md`, and the ADRs.
-- **Structure, state, copy, new surface, or a new test file**: read `docs/FRONTEND_STATE.md`, `docs/EXPO-FOLDER-STRUCTURE.md`, `GLOSSARY.md`, the ADRs the surface touches, and the plan or ticket; for a design pass, `DESIGN.md` and `PRODUCT.md`.
+- **Token-only** — a class or token value on an existing component, with no state, copy, layout, or new file: the critique or ticket, the target component, and `.agents/skills/impeccable/scripts/impeccable design-lookup --target <path> <component>`. Skip `CODING_STANDARDS.md`, `docs/FRONTEND_STATE.md`, `docs/EXPO-FOLDER-STRUCTURE.md`, `GLOSSARY.md`, and the ADRs.
+- **Structure, state, copy, new surface, or a new test file**: read `docs/FRONTEND_STATE.md`, `docs/EXPO-FOLDER-STRUCTURE.md`, `GLOSSARY.md`, the ADRs the surface touches, and the plan or ticket; for a design pass, `DESIGN.md`, `PRODUCT.md`, `.impeccable/design-full.md`, and `.impeccable/design.json`.
 
 A design pass commits its own diff when `pnpm check` passes, as `fix (impeccable, <surfaces>): <what>` — for ticket work, on the branch carrying the ticket. `CODING_STANDARDS.md` owns the commit rules.
 
@@ -52,6 +52,7 @@ For an API's shape, the installed package's own `.d.ts` files are the authority 
 
 Repo docs win on architecture, tests, imports, and naming; `DESIGN.md` wins on visual decisions; `PRODUCT.md` wins on voice. The skill's references never override the first.
 
+- `DESIGN.md` is the compact map; the prose record is `.impeccable/design-full.md` and its sidecar is `.impeccable/design.json`. A visual rule or component change lands in all three, and the full record states a rule more than once (overview, rules, don'ts) — grep its old wording before editing.
 - A design decision that changes state lives in the surface reducer (`src/features/<feature>/lib/<surface>-reducer.ts`). Route changes, app backgrounding, and leaving a screen are flush exits, not component `useState`. A component effect may subscribe and dispatch a fact; it never sets state and never decides.
 - Decisions are tested on the reducer; rendered tests cover wiring only. Never cover one rule in both layers.
 - Resolve every colour, type, spacing, and radius through `DESIGN.md` / `src/global.css`; no hardcoded values.
@@ -59,4 +60,5 @@ Repo docs win on architecture, tests, imports, and naming; `DESIGN.md` wins on v
 - When the impeccable skill is active, route all source-code edits through the `impeccable-worker` subagent; the main thread owns design direction, review, fix briefs, and the commit — the worker never commits.
 - Dispatch a fresh worker session per step, and reuse the session only inside that step's fix rounds. A worker's window only grows: a long one asserts from memory instead of reading files, and a mid-ticket compaction is the worst moment to lose the design context.
 - Write every brief to run cold: name the canonical mechanism file for each behavior it specifies (`usePressFeedback`, never "copy the neighbors"), and state the landed context as commits. A pointer the brief carries is a fact the worker never re-derives.
+- A brief that changes a rule names every artifact that states it and every statement of it, by heading rather than line number: `.impeccable/design-full.md` repeats a rule, so one paragraph is never the whole edit.
 - Quote the ticket's `### Verifiable in the repo` lines in the brief, and require the worker's report to mark each criterion satisfied, open, or not yet addressable. `docs/agents/issue-tracker.md` owns the loop.

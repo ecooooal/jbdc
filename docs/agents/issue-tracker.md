@@ -49,6 +49,8 @@ Four conventions every published ticket follows:
 
 A step brief quotes the criteria from the ticket's `### Verifiable in the repo` side that the step must satisfy — the criterion lines themselves, not a paraphrase — so the worker builds to the box it will be judged against. The worker's report ends with that criterion list, each line marked **satisfied**, **open** (with what remains), or **not yet addressable** (a later step owns it). Review checks the diff against the list, and ticking the issue afterwards copies from it instead of re-deriving which boxes the step honestly earned.
 
+- **A ticket can be edited mid-flight.** On resume, re-read the issue before the next dispatch; a step brief written against an older body builds the wrong work.
+
 ## When a skill says "fetch the relevant ticket"
 
 Read it as in **Read an issue** above.

@@ -177,16 +177,15 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
 
       const text = settled.map((slice) => slice.text).join(" ");
 
-      emit({
-        type: "transcript",
-        transcript: {
-          text,
-          segments: [],
-          language: "en",
-          audioMs: 0,
-          finalizeMs: 0,
-        },
-      });
+      // The open slice's final reaches the engine as the transcriber closes it,
+      // before the one Transcript is built; report it first so the fake's order
+      // is the real engine's order (`expo-speech-engine.ts`, `stop()`).
+      for (const slice of settled) {
+        if (slices.get(slice.sliceIndex)?.final === true) continue;
+
+        emit({ type: "slice-settled", sliceIndex: slice.sliceIndex, text: slice.text });
+      }
+
       emit({
         type: "run",
         run: {
@@ -200,6 +199,16 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
           rawFinalCharacters: [...text].length,
           rawFinalPreview: rawFinalPreview(text),
           settings: recordingSettings,
+        },
+      });
+      emit({
+        type: "transcript",
+        transcript: {
+          text,
+          segments: [],
+          language: "en",
+          audioMs: 0,
+          finalizeMs: 0,
         },
       });
       draftCount = 0;

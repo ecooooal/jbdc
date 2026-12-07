@@ -89,6 +89,7 @@ Two layers. The rule is which layer gets what. Every claim has one home, and own
 - Prefer `getByRole`, then accessible name and placeholder; `getByTestId` is the last resort. Prefer `userEvent` over `fireEvent`. The Jest matchers extend on import; no setup file is needed.
 - Do not mock the port or the driver. `@/features/database/testing` opens a real temporary database and supplies `createSyncSubscribe()`, whose `notify(table)` fires the listeners watching that table. A screen test that needs the catalogue passes a temp `database` and that adapter's `subscribe` to `DatabaseProvider` — the seam is the provider, not a mock of it. `src/features/designs/tests/new-design-form.test.tsx` is the first such test.
 - A native `Select` does not open in Jest. `@rn-primitives/select` positions its portal from the trigger's `measure` callback, which RNTL never fires. Test the picker's rule at the records/reducer seam; to cover trigger wiring, fire the `onValueChange` handler directly.
+- RNTL 14 exposes no `UNSAFE_*` query and no public instance access. To observe an imperative call on a host component (a `ScrollView`'s `scrollToEnd`), climb the host node's `unstable_fiber` to the composite's `stateNode`; `scrollViewInstance` in `edit-dictation-body.test.tsx` is the shape.
 - A reducer test replaces the component test for the same rule. Do not check one rule in both layers.
 
 ## The guard
