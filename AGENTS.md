@@ -15,9 +15,9 @@ A frontend file is any `.tsx` under `src/`, any `.ts` under `src/app/` or a `com
 After the three skills, read by change class:
 
 - **Token-only** — a class or token value on an existing component, with no state, copy, layout, or new file: the critique or ticket, the target component, and `impeccable design-lookup <component>`. Skip `CODING_STANDARDS.md`, `docs/FRONTEND_STATE.md`, `docs/EXPO-FOLDER-STRUCTURE.md`, `GLOSSARY.md`, and the ADRs.
-- **Structure, state, copy, or new surface**: read `docs/FRONTEND_STATE.md`, `docs/EXPO-FOLDER-STRUCTURE.md`, `GLOSSARY.md`, the ADRs the surface touches, and the plan or ticket; for a design pass, `DESIGN.md` and `PRODUCT.md`.
+- **Structure, state, copy, new surface, or a new test file**: read `docs/FRONTEND_STATE.md`, `docs/EXPO-FOLDER-STRUCTURE.md`, `GLOSSARY.md`, the ADRs the surface touches, and the plan or ticket; for a design pass, `DESIGN.md` and `PRODUCT.md`.
 
-A design pass commits its own diff when `pnpm check` passes, as `fix (impeccable, <surfaces>): <what>`.
+A design pass commits its own diff when `pnpm check` passes, as `fix (impeccable, <surfaces>): <what>` — for ticket work, on the branch carrying the ticket. `CODING_STANDARDS.md` owns the commit rules.
 
 `expo-data-fetching` and `expo-sqlite` are not part of this gate yet; load them when the work fetches or caches data, or touches the database. `pnpm check` is the exit condition.
 
@@ -59,3 +59,4 @@ Repo docs win on architecture, tests, imports, and naming; `DESIGN.md` wins on v
 - When the impeccable skill is active, route all source-code edits through the `impeccable-worker` subagent; the main thread owns design direction, review, fix briefs, and the commit — the worker never commits.
 - Dispatch a fresh worker session per step, and reuse the session only inside that step's fix rounds. A worker's window only grows: a long one asserts from memory instead of reading files, and a mid-ticket compaction is the worst moment to lose the design context.
 - Write every brief to run cold: name the canonical mechanism file for each behavior it specifies (`usePressFeedback`, never "copy the neighbors"), and state the landed context as commits. A pointer the brief carries is a fact the worker never re-derives.
+- Quote the ticket's `### Verifiable in the repo` lines in the brief, and require the worker's report to mark each criterion satisfied, open, or not yet addressable. `docs/agents/issue-tracker.md` owns the loop.

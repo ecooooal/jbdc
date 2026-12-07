@@ -133,14 +133,16 @@ The repo's Frontend Skill Gate denies a frontend edit until all three have loade
 
 ## Checks
 
-- Run `pnpm check` after your edits.
-- Run `jest --maxWorkers=2` for any test file your diff touches.
+- Run `jest --maxWorkers=2` for every test file your diff touches.
+- Run every guard your diff can fail: `node scripts/check-press-beat.mjs` for a press, and the other `node scripts/check-*.mjs` the brief names.
+- Do not run `pnpm check`: the parent runs it once before committing.
 
 ## Report
 
 Report only this:
 
 - the files changed, with a one-line summary of each change
-- `pnpm check` result, plus the result of every test file your diff touches
+- the result of every test file your diff touches and every guard you ran; the parent owns `pnpm check`
 - any ambiguity or design decision you stopped on, and where the brief was silent
 - adjacent problems you saw but did not touch, each cited as its file, line, and the exact class or style that makes it one — read the file before naming it; a defect cited from memory is a rumor
+- end with the brief's quoted criteria, each marked **satisfied**, **open** (with what remains), or **not yet addressable**
