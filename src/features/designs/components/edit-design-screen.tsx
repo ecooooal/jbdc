@@ -35,11 +35,7 @@ import { useDictation } from "../lib/use-dictation";
 import { useEditVisit, type MoveToTrash } from "../lib/use-edit-visit";
 import { DesignStatusBadge } from "./design-status-badge";
 import { DiagnosticsStrip } from "./diagnostics-strip";
-import {
-  DictationControl,
-  DICTATION_ANCHOR_GAP,
-  DICTATION_SCROLL_CLEARANCE,
-} from "./dictation-control";
+import { DictationControl, DICTATION_SCROLL_CLEARANCE } from "./dictation-control";
 import { DictationSheet } from "./dictation-sheet";
 import { FieldRows } from "./field-rows";
 import { MaterialUseSheets } from "./material-use-sheets";
@@ -613,8 +609,7 @@ export function EditDesignScreen({
         <View
           testID="dictation-anchor"
           pointerEvents="box-none"
-          className="absolute end-6 start-6 z-30 items-center gap-3"
-          style={{ bottom: insets.bottom + DICTATION_ANCHOR_GAP }}
+          className="absolute inset-x-0 bottom-0 z-30 items-center"
         >
           {controlShown ? (
             <DictationControl

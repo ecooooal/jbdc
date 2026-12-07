@@ -296,6 +296,11 @@ components:
   image-detail:
     backgroundColor: "{colors.photography}"
     textColor: "{colors.photography-ink}"
+  dictation-footer:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.foreground}"
+    typography: "{typography.label-sm}"
+    height: "106px"
   dictation-control:
     backgroundColor: "{colors.selection}"
     textColor: "{colors.selection-foreground}"
@@ -349,7 +354,7 @@ Elevation:
 - Dialog: 0 10px 15px -3px rgba(0,0,0,0.05), 0 4px 6px -4px rgba(0,0,0,0.05)
 Don't:
 - Don't introduce any accent hue beyond wood, sage, and red.
-- Don't lift a card with a shadow heavier than the 5% whisper; no glass, no gradients, no blur backdrops — the single view's details panel may blur only the photography beneath it, and the flag build's dictation microphone may blur the form beneath its fall-off patch.
+- Don't lift a card with a shadow heavier than the 5% whisper; no glass, no gradients, no blur backdrops — the single view's details panel may blur only the photography beneath it, and the flag build's dictation footer may blur the form beneath its full-bleed bar.
 - Don't set a status in anything but a pill — never a rectangle, a banner, or a colored row.
 - Don't mark a single choice with a check; the Deep Wood fill and the ink crossing are its mark. The check belongs to multiple choice.
 - Don't use a term mark alone, as a substitute for the name, or for anything that is not one of the Owner's five nouns; it never stands in for a Status's glyph.

@@ -235,7 +235,7 @@ describe("dictation recording", () => {
       permission: "granted",
       runId: 2,
     });
-    expect(dictationCaption(tester.getState())).toBe("Tap to speak");
+    expect(dictationCaption(tester.getState())).toBe("Edit with voice");
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
@@ -298,7 +298,7 @@ describe("dictation clearing", () => {
 
     tester.send({ type: "tick", now: 12_000 });
     expect(tester.getState()).toMatchObject({ notice: null, noticeUntil: null });
-    expect(dictationCaption(tester.getState())).toBe("Tap to speak");
+    expect(dictationCaption(tester.getState())).toBe("Edit with voice");
   });
 
   test("leaving Edit stops, discards, and releases the services", () => {

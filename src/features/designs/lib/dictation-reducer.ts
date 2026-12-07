@@ -268,7 +268,7 @@ export function dictationCaption(state: DictationState): string {
       return state.error?.message ?? "Speech recognition stopped.";
     case "idle":
     case "settled":
-      return "Tap to speak";
+      return "Edit with voice";
   }
 }
 

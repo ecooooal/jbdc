@@ -311,18 +311,18 @@ describe("the mic's visibility", () => {
   });
 });
 
-describe("the dictation backdrop", () => {
-  test("the patch waits at idle", async () => {
+describe("the dictation footer's blur", () => {
+  test("the bar's background is present at idle and takes no touches", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
     await openDictation(speech, design.id);
 
     expect(screen.getByTestId("dictation-control")).toBeTruthy();
-    expect(screen.queryByTestId("dictation-backdrop")).toBeNull();
+    expect(screen.getByTestId("dictation-backdrop")).toHaveProp("pointerEvents", "none");
   });
 
-  test("the patch falls off while the microphone opens and takes no touches", async () => {
+  test("the background stays while the microphone opens", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
@@ -339,13 +339,13 @@ describe("the dictation backdrop", () => {
     await userEvent.press(screen.getByTestId("dictation-control"));
 
     expect(screen.getByText("Starting…")).toBeTruthy();
-    expect(screen.getByTestId("dictation-backdrop")).toHaveProp("pointerEvents", "none");
+    expect(screen.getByTestId("dictation-backdrop")).toBeTruthy();
 
     await act(async () => openMicrophone());
     await waitFor(() => expect(screen.getByText("Tap to stop")).toBeTruthy());
   });
 
-  test("the patch stays through pre-text listening", async () => {
+  test("the background stays through pre-text listening", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
@@ -355,7 +355,7 @@ describe("the dictation backdrop", () => {
     expect(screen.getByTestId("dictation-backdrop")).toBeTruthy();
   });
 
-  test("the first final ends the patch and it does not return at settled", async () => {
+  test("the first final dismisses the footer and the background goes with it", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
@@ -382,7 +382,7 @@ describe("the dictation backdrop", () => {
     expect(screen.queryByTestId("dictation-backdrop")).toBeNull();
   });
 
-  test("reduced motion keeps the patch and drops the ring", async () => {
+  test("reduced motion keeps the background and drops the ring", async () => {
     setReducedMotion(true);
     const design = newDesign();
     const speech = readySpeech();
@@ -396,7 +396,7 @@ describe("the dictation backdrop", () => {
 });
 
 describe("the form under the control", () => {
-  test("the scroll's clearance clears the backdrop patch, not just the circle", async () => {
+  test("the scroll's clearance clears the footer bar, not just the circle", async () => {
     const design = newDesign();
     const speech = readySpeech();
 
