@@ -35,55 +35,112 @@ function renderSheet(children: ReactNode) {
   return render(<SafeAreaProvider initialMetrics={INITIAL_METRICS}>{children}</SafeAreaProvider>);
 }
 
-// The native host cannot mount in Jest. This stand-in renders the sheet's
-// children directly and exposes the two close paths a test can drive: a close
-// request (scrim, screen reader, Android Back) and a drag to the closed detent.
-// It also prints the open detent's bottom inset, the one the keyboard moves, and
-// whether the host springs the card between heights or snaps it.
+// The native hosts cannot mount in Jest. The modal stand-in renders the
+// sheet's children directly and exposes the two close paths a test can drive: a
+// close request (scrim, screen reader, Android Back) and a drag to the closed
+// detent. The inline stand-in, which a peek sheet uses, exposes the two gesture
+// rests instead and no close path at all. Both print their detents, the active
+// index, the second detent's bottom inset — the one the keyboard moves — and
+// whether the host springs the card between heights.
 jest.mock("@swmansion/react-native-bottom-sheet", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   const { Pressable, Text, View } =
     jest.requireActual<typeof import("react-native")>("react-native");
 
-  return {
-    ModalBottomSheet: ({
+  /** The detents as the test reads them: values in order, closed marked. */
+  function detentSummary(
+    detents?: ({ value: number | string; programmatic?: boolean } | number)[],
+  ) {
+    return (detents ?? [])
+      .map((detent) =>
+        typeof detent === "object"
+          ? `${detent.value}${detent.programmatic ? " programmatic" : ""}`
+          : `${detent}`,
+      )
+      .join(", ");
+  }
+
+  function StandIn({
+    children,
+    detents,
+    index,
+    animateContentHeight,
+    onIndexChange,
+    onCloseRequest,
+    closePath,
+  }: {
+    children?: import("react").ReactNode;
+    detents?: (
+      { value: number | string; programmatic?: boolean; insets?: { bottom?: number } } | number
+    )[];
+    index?: number;
+    animateContentHeight?: boolean;
+    onIndexChange?: (index: number) => void;
+    onCloseRequest?: () => void;
+    closePath: "modal" | "peek";
+  }) {
+    const openDetent = detents?.[1];
+
+    return React.createElement(
+      View,
+      null,
+      React.createElement(Text, null, `Detents ${detentSummary(detents)}`),
+      React.createElement(Text, null, `Index ${index}`),
+      React.createElement(
+        Text,
+        null,
+        `Bottom ${typeof openDetent === "object" ? openDetent?.insets?.bottom : undefined}`,
+      ),
+      React.createElement(Text, null, `Springs ${animateContentHeight}`),
       children,
-      detents,
-      index,
-      animateContentHeight,
-      onCloseRequest,
-      onIndexChange,
-    }: {
+      closePath === "modal"
+        ? React.createElement(
+            React.Fragment,
+            null,
+            React.createElement(Pressable, {
+              accessibilityLabel: "Request close",
+              onPress: onCloseRequest,
+            }),
+            React.createElement(Pressable, {
+              accessibilityLabel: "Drag to the closed detent",
+              onPress: () => onIndexChange?.(0),
+            }),
+          )
+        : React.createElement(
+            React.Fragment,
+            null,
+            React.createElement(Pressable, {
+              accessibilityLabel: "Rest at the peek detent",
+              onPress: () => onIndexChange?.(1),
+            }),
+            React.createElement(Pressable, {
+              accessibilityLabel: "Rest at the content detent",
+              onPress: () => onIndexChange?.(2),
+            }),
+          ),
+    );
+  }
+
+  return {
+    ModalBottomSheet: (props: {
       children?: import("react").ReactNode;
-      detents?: ({ insets?: { bottom?: number } } | number)[];
+      detents?: (
+        { value: number | string; programmatic?: boolean; insets?: { bottom?: number } } | number
+      )[];
       index?: number;
       animateContentHeight?: boolean;
-      onCloseRequest?: () => void;
       onIndexChange?: (index: number) => void;
-    }) => {
-      const openDetent = detents?.[1];
-
-      return React.createElement(
-        View,
-        null,
-        React.createElement(Text, null, `Index ${index}`),
-        React.createElement(
-          Text,
-          null,
-          `Bottom ${typeof openDetent === "object" ? openDetent?.insets?.bottom : undefined}`,
-        ),
-        React.createElement(Text, null, `Springs ${animateContentHeight}`),
-        children,
-        React.createElement(Pressable, {
-          accessibilityLabel: "Request close",
-          onPress: onCloseRequest,
-        }),
-        React.createElement(Pressable, {
-          accessibilityLabel: "Drag to the closed detent",
-          onPress: () => onIndexChange?.(0),
-        }),
-      );
-    },
+      onCloseRequest?: () => void;
+    }) => React.createElement(StandIn, { ...props, closePath: "modal" }),
+    BottomSheet: (props: {
+      children?: import("react").ReactNode;
+      detents?: (
+        { value: number | string; programmatic?: boolean; insets?: { bottom?: number } } | number
+      )[];
+      index?: number;
+      animateContentHeight?: boolean;
+      onIndexChange?: (index: number) => void;
+    }) => React.createElement(StandIn, { ...props, closePath: "peek" }),
   };
 });
 
@@ -277,6 +334,98 @@ test("a drag to the closed detent asks the surface to close", async () => {
   await userEvent.press(screen.getByLabelText("Drag to the closed detent"));
 
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test("a sheet without peek keeps its two detents and its close request", async () => {
+  await renderSheet(
+    <Sheet open onClose={jest.fn()}>
+      <Text>Widened the shoulder.</Text>
+    </Sheet>,
+  );
+
+  // The bare closed detent is draggable and the modal host keeps its close
+  // request, so every sheet that did not ask for peek behaves as it did.
+  expect(screen.getByText("Detents 0, content")).toBeTruthy();
+  expect(screen.getByLabelText("Request close")).toBeTruthy();
+});
+
+test("a peek sheet puts the strip between the closed and content detents", async () => {
+  await renderSheet(
+    <Sheet open onClose={jest.fn()} peek={{ height: 260, rest: "peek" }}>
+      <Text>Listening</Text>
+    </Sheet>,
+  );
+
+  // Ascending: the closed detent, the strip's measured height, then the
+  // content. The closed detent is programmatic, so a drag skips it.
+  expect(screen.getByText("Detents 0 programmatic, 260, content")).toBeTruthy();
+  expect(screen.queryByLabelText("Request close")).toBeNull();
+  expect(screen.queryByLabelText("Drag to the closed detent")).toBeNull();
+});
+
+test("a peek sheet rests where its surface's state says", async () => {
+  const sheet = (open: boolean, rest: "peek" | "full") => (
+    <SafeAreaProvider initialMetrics={INITIAL_METRICS}>
+      <Sheet open={open} onClose={jest.fn()} peek={{ height: 260, rest }}>
+        <Text>Listening</Text>
+      </Sheet>
+    </SafeAreaProvider>
+  );
+
+  const { rerender } = await render(sheet(true, "peek"));
+  expect(screen.getByText("Index 1")).toBeTruthy();
+
+  await rerender(sheet(true, "full"));
+  expect(screen.getByText("Index 2")).toBeTruthy();
+
+  // Closed is the surface's own reset: the controlled index drops to the
+  // programmatic detent even while `rest` still names the last one held.
+  await rerender(sheet(false, "full"));
+  expect(screen.getByText("Index 0")).toBeTruthy();
+});
+
+test("a gesture that ends at the strip reports the peek rest", async () => {
+  const onRestChange = jest.fn();
+
+  await renderSheet(
+    <Sheet open onClose={jest.fn()} peek={{ height: 260, rest: "full", onRestChange }}>
+      <Text>Listening</Text>
+    </Sheet>,
+  );
+  await userEvent.press(screen.getByLabelText("Rest at the peek detent"));
+
+  expect(onRestChange).toHaveBeenCalledWith("peek");
+  expect(onRestChange).toHaveBeenCalledTimes(1);
+});
+
+test("a gesture that ends at the content reports the full rest", async () => {
+  const onRestChange = jest.fn();
+
+  await renderSheet(
+    <Sheet open onClose={jest.fn()} peek={{ height: 260, rest: "peek", onRestChange }}>
+      <Text>Listening</Text>
+    </Sheet>,
+  );
+  await userEvent.press(screen.getByLabelText("Rest at the content detent"));
+
+  expect(onRestChange).toHaveBeenCalledWith("full");
+  expect(onRestChange).toHaveBeenCalledTimes(1);
+});
+
+test("the peek strip rides the keys with the card", async () => {
+  await renderSheet(
+    <Sheet open onClose={jest.fn()} peek={{ height: 260, rest: "peek" }}>
+      <Text>Listening</Text>
+    </Sheet>,
+  );
+  // The strip keeps the same floating gap above the home indicator as the
+  // content detent: its 34 plus the sheet's 12-point inset.
+  expect(screen.getByText("Bottom 46")).toBeTruthy();
+
+  await act(() => mockKeyboardListeners.get("keyboardWillShow")?.({ height: 320 }));
+
+  // The keyboard replaces the safe area it covers, plus the same 12-point gap.
+  expect(screen.getByText("Bottom 332")).toBeTruthy();
 });
 
 test("a scrolling body keeps the plate around rows that move inside it", async () => {

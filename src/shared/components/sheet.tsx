@@ -1,6 +1,7 @@
 import {
+  BottomSheet,
   ModalBottomSheet,
-  type ModalDetent,
+  type Detent,
   type SurfaceStyle,
 } from "@swmansion/react-native-bottom-sheet";
 import {
@@ -30,6 +31,9 @@ import { useSheetDepth } from "./sheet-stack";
 
 /** The floating card's gap from the screen's sides, and above its bottom safe area. */
 export const SHEET_INSET = 12;
+
+/** The detent a peeked sheet rests at: its strip, or its full content. */
+export type SheetRest = "peek" | "full";
 
 /**
  * Whether the sheet a body sits inside is open. A body that unmounts with its
@@ -131,14 +135,42 @@ function useKeyboardLift(open: boolean): number {
  * the plate. The lift begins with the keys, in either direction, and the host
  * springs the card between the two heights, so the card travels with the
  * keyboard rather than arriving after it.
+ *
+ * A surface may ask for one more detent by passing `peek`, and that sheet is
+ * hosted by the library's inline component instead of its modal one. A peeked
+ * sheet is chrome over the Owner's own screen, never a modal decision: the form
+ * beneath stays lit and reachable at the strip — the design has the Owner
+ * editing fields under a peeked card — and the scrim, the screen reader's
+ * dismiss, and Android's Back are all ways out this surface must not offer.
+ * The inline host blocks none of the screen behind it. Its strip is a low
+ * detent at its measured height, sitting between closed and content with the
+ * same floating insets and keyboard lift as the card; the closed detent is
+ * programmatic, so a drag skips it and never settles there, and closed is
+ * reachable only through the surface's own reset, which the wrapper drives
+ * through `index`. The surface hands the card the detent its state says it
+ * rests at and hears the detent a gesture ends at; mid-drag position stays in
+ * the host. A sheet without `peek` keeps the modal host, its two detents, and
+ * its drag-to-close.
  */
 export function Sheet({
   open,
   onClose,
+  peek,
   children,
 }: {
   open: boolean;
   onClose: () => void;
+  /**
+   * Ask for the peek detent. `height` is the strip's measured height in points;
+   * `rest` is the detent the surface's state says the card rests at, which
+   * controls it; `onRestChange` reports the detent a gesture ends at. The
+   * surface keeps the rest — the wrapper holds none.
+   */
+  peek?: {
+    height: number;
+    rest: SheetRest;
+    onRestChange?: (rest: SheetRest) => void;
+  };
   children?: ReactNode;
 }) {
   // DESIGN.md rounded.2xl, the corner a floating paper card takes. The class
@@ -178,25 +210,57 @@ export function Sheet({
   // The closed detent ignores insets; the open one floats the card clear of
   // the screen's sides and above the home indicator or gesture bar, and keeps
   // the same gap under the status bar when the content grows tall. An open
-  // keyboard replaces the bottom safe area it covers.
+  // keyboard replaces the bottom safe area it covers. A peek sheet adds the
+  // strip between them at its measured height, with the same floating insets
+  // and keyboard lift as the card so it clears the home indicator and rides
+  // the keys too; its closed detent is programmatic, so dragging skips it and
+  // never settles there.
   //
   // The list is held for as long as its numbers are: a fresh array on every
   // render would re-resolve the host's detents — a native layout pass over the
-  // whole card — for a screen render that never moved the sheet.
-  const detents = useMemo<ModalDetent[]>(
-    () => [
-      0,
-      {
-        value: "content",
-        insets: {
-          start: SHEET_INSET,
-          end: SHEET_INSET,
-          bottom: Math.max(insets.bottom, keyboardLift) + SHEET_INSET,
-        },
-      },
-    ],
-    [insets.bottom, keyboardLift],
-  );
+  // whole card — for a screen render that never moved the sheet. The peek
+  // object itself is not a number: it is rebuilt on every render, and only its
+  // height reaches the detents.
+  const peekHeight = peek?.height;
+  const detents = useMemo<Detent[]>(() => {
+    const floating = {
+      start: SHEET_INSET,
+      end: SHEET_INSET,
+      bottom: Math.max(insets.bottom, keyboardLift) + SHEET_INSET,
+    };
+    const content: Detent = { value: "content", insets: floating };
+
+    if (peekHeight === undefined) return [0, content];
+
+    return [{ value: 0, programmatic: true }, { value: peekHeight, insets: floating }, content];
+  }, [peekHeight, insets.bottom, keyboardLift]);
+
+  if (peek !== undefined) {
+    return (
+      <BottomSheet
+        detents={detents}
+        topInset={insets.top + SHEET_INSET}
+        index={!open ? 0 : peek.rest === "full" ? 2 : 1}
+        onIndexChange={(index) => {
+          // A gesture that commits at the strip or the content rests the card
+          // there, and the surface records the fact. The closed detent is
+          // programmatic, so index 0 only ever arrives from the controlled
+          // close above and is never a rest.
+          if (index === 1) peek.onRestChange?.("peek");
+          else if (index === 2) peek.onRestChange?.("full");
+        }}
+        // The host springs the card to what its detents resolve to, so the
+        // keyboard's lift and drop travel instead of snapping in one frame, and
+        // a row added to a sheet makes room the same way.
+        animateContentHeight
+        settleDuration={SHEET_SETTLE_MS}
+        surface={<SheetSurface depth={depth} />}
+        surfaceStyle={surfaceStyle}
+      >
+        <SheetPresent.Provider value={open}>{children}</SheetPresent.Provider>
+      </BottomSheet>
+    );
+  }
 
   return (
     <ModalBottomSheet
