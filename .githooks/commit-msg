@@ -2,8 +2,9 @@
 # Commit-subject guard. Ticket work is typed by the skill that produced it:
 # `implement (#50): …` for a step and `review (#50): …` for a repair, so
 # `git log --oneline` shows feature work from review work without a diff. A
-# ticket phase runs on the ticket's branch; work with no ticket names the
-# skill and surfaces it touches and keeps the content type. Every subject
+# ticket phase runs on the ticket's branch or the feature branch carrying it;
+# work with no ticket names the skill and surfaces it touches and keeps the
+# content type. Every subject
 # names what changed: a bare `fix (#50)` hides the repair.
 set -e
 
@@ -24,9 +25,9 @@ Commit subject must read `<type> (<ticket|files|surfaces>): <what changed>`.
   fix (impeccable, library screen, fab): the FAB's actions shut on every exit
 
 A ticket commit is typed by the skill that produced it: `implement` for a
-step, `review` for a repair, on the ticket's branch. Work with no ticket
-names the skill and surfaces it touches and keeps the content type: feat,
-fix, refactor, test, docs, chore.
+step, `review` for a repair, on the ticket's or feature branch. Work with no
+ticket names the skill and surfaces it touches and keeps the content type:
+feat, fix, refactor, test, docs, chore.
 EOF
   exit 1
 }
@@ -41,8 +42,9 @@ case "$subject" in
     ;;
 esac
 
-# A ticket phase runs on the ticket's branch. Elsewhere there is no current
-# ticket: `implement (#75)` on a plan branch names closed work as ticket work.
+# A ticket phase runs on the ticket's branch or the feature branch carrying
+# it. Elsewhere there is no current ticket: `implement (#75)` on a plan
+# branch names closed work as ticket work.
 case "$subject" in
   implement\ \(* | review\ \(*)
     # A rebase moves HEAD off its branch; the subject was checked when it landed.
@@ -52,10 +54,11 @@ case "$subject" in
     fi
     branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)
     case "$branch" in
-      ticket/*) ;;
+      ticket/* | feature/*) ;;
       *)
         cat >&2 <<EOF
-\`implement\` and \`review\` commits belong on a \`ticket/<number>-<slug>\` branch.
+\`implement\` and \`review\` commits belong on a \`ticket/<number>-<slug>\` branch
+or the feature branch carrying the ticket.
 This branch is ${branch:-detached HEAD}; name the skill and surfaces instead:
 
   fix (impeccable, library screen, fab): the FAB's actions shut on every exit
@@ -67,22 +70,20 @@ EOF
 esac
 
 # A ticket step is one commit. A `fix (#<n>)` after an `implement (#<n>)` on
-# the same ticket branch is a self-correction that belongs inside the step.
+# the same branch is a self-correction that belongs inside the step. The
+# ticket number comes from the subject: a feature branch carries many
+# tickets, so its name cannot say which one a fix belongs to.
 case "$subject" in
-  fix\ \(*)
+  "fix (#"*[0-9]")":*)
     branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)
     case "$branch" in
-      ticket/*)
-        ticket=${branch#ticket/}
-        ticket=${ticket%%-*}
-        case "$subject" in
-          "fix (#$ticket):"*)
-            if git log --format=%s -n 50 | grep -Eq "^implement \(#$ticket\): "; then
-              printf 'fix (#%s) after implement (#%s) is a step correction.\nAmend it into the step commit; do not add a fix tail.\n' "$ticket" "$ticket" >&2
-              exit 1
-            fi
-            ;;
-        esac
+      ticket/* | feature/*)
+        ticket=${subject#fix (#}
+        ticket=${ticket%%)*}
+        if git log --format=%s -n 50 | grep -Eq "^implement \(#$ticket\): "; then
+          printf 'fix (#%s) after implement (#%s) is a step correction.\nAmend it into the step commit; do not add a fix tail.\n' "$ticket" "$ticket" >&2
+          exit 1
+        fi
         ;;
     esac
     ;;

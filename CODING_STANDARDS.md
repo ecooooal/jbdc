@@ -43,13 +43,14 @@ checked is not a source.
 - **Subject names the ticket and the skill.** `<type> (#<ticket>): <reason>`,
   e.g. `implement (#14): edit a design's fields without a Save button`. A
   ticket commit is typed by the skill that produced it: `implement` for a step
-  commit, `review` for a repair commit, and both live on the ticket's
-  `ticket/<number>-<slug>` branch; `.githooks/commit-msg` rejects them
-  elsewhere. `git log --oneline` then says whether a commit is feature work or
-  review work without reading the diff. A person fixing a ticket by hand keeps
-  `fix (#<ticket>)`; on a ticket branch, a `fix (#<ticket>)` after its step
-  commit is a step correction — fold it into the step, or `.githooks/commit-msg`
-  rejects the tail.
+  commit, `review` for a repair commit, and both are born on the ticket's
+  `ticket/<number>-<slug>` branch or the feature branch carrying the ticket;
+  `.githooks/commit-msg` rejects them elsewhere. `git log --oneline` then says
+  whether a commit is feature work or review work without reading the diff. A
+  person fixing a ticket by hand keeps `fix (#<ticket>)`; after an
+  `implement (#<ticket>)` step commit on either branch, a `fix` on the same
+  ticket is a step correction — fold it into the step, or
+  `.githooks/commit-msg` rejects the tail.
   A change with no ticket names the files or surfaces it touches instead of
   inventing a number, comma-separated when there are several, and names the
   skill when a skill produced it. It keeps the content type — `feat`, `fix`,
