@@ -185,6 +185,26 @@ const RETIRED = [
     phrase: "keep-pressed",
     replacement: "stop-pressed",
   },
+  {
+    phrase: "expo-speech-engine",
+    replacement: "whisper-speech-engine",
+  },
+  {
+    phrase: "createExpoSpeechEngine",
+    replacement: "createWhisperSpeechEngine",
+  },
+  {
+    phrase: "SILENCE_LIMIT_MS",
+    replacement: "no silence limit; a run ends on Stop or the cap",
+  },
+  {
+    phrase: "SILENCE_POLL_MS",
+    replacement: "no poll interval; a run ends on Stop or the cap",
+  },
+  {
+    phrase: "recording-rule",
+    replacement: "RECORDING_LIMIT_MS in the speech contracts",
+  },
 ];
 
 /** Where prose and code are scanned; root-level Markdown is added below. */
