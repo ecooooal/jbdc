@@ -57,6 +57,16 @@ const lines = JSON.parse(raw).body.split("\n");
 const errors = [];
 const changed = [];
 
+/** The nearest heading above a line, so an ambiguous needle can be placed. */
+function sectionOf(index) {
+  for (let at = index; at >= 0; at -= 1) {
+    const heading = lines[at].match(/^#{1,6}\s+(.*)$/);
+    if (heading) return heading[1];
+  }
+
+  return "top";
+}
+
 /** Marks the one line a needle names, or records why it cannot. */
 function mark(needle, direction) {
   const from = direction === "tick" ? UNTICKED : TICKED;
@@ -70,7 +80,12 @@ function mark(needle, direction) {
   }
 
   if (hits.length > 1) {
-    errors.push(`${direction} "${needle}": ${hits.length} lines contain it`);
+    const candidates = hits
+      .map((index) => `line ${index + 1} (${sectionOf(index)}): ${lines[index].trim()}`)
+      .join("\n  ");
+    errors.push(
+      `${direction} "${needle}": ${hits.length} lines contain it; add enough of one line to name it:\n  ${candidates}`,
+    );
     return;
   }
 
