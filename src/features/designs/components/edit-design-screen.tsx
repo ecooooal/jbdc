@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from "expo-router";
 import { ChevronLeft, Trash2 } from "lucide-react-native";
-import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppState, Keyboard, Pressable, View, type TextInputInstance } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -14,7 +14,7 @@ import { DESIGN_NAME_POLICY } from "../lib/records";
 import { useTaxonomy } from "@/features/taxonomy/react";
 import { useSpeech } from "@/features/speech/react";
 import { FieldError } from "@/shared/components/field-error";
-import { Sheet, SheetBody, SheetFooter } from "@/shared/components/sheet";
+import { SHEET_INSET, Sheet, SheetBody, SheetFooter } from "@/shared/components/sheet";
 import { SheetHeader } from "@/shared/components/sheet-header";
 import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";
@@ -26,7 +26,7 @@ import { QUIET_ARRIVAL } from "@/shared/lib/motion";
 import { cn } from "@/shared/lib/utils";
 import type { DesignTextEditableField } from "../lib/fields";
 import type { EditDesignRow } from "../lib/edit-design-reducer";
-import { dictationControlFact, dictationIsListening } from "../lib/dictation-reducer";
+import { dictationControlFact, dictationIsLive } from "../lib/dictation-reducer";
 import { DESIGN_SECTIONS, isDesignSectionTab, type DesignSectionTab } from "../lib/sections";
 import { taxonomySelection } from "../lib/taxonomy-selection";
 import { useDesignDetail } from "../lib/use-design-detail";
@@ -34,8 +34,8 @@ import { useDictation } from "../lib/use-dictation";
 import { useEditVisit, type MoveToTrash } from "../lib/use-edit-visit";
 import { DesignStatusBadge } from "./design-status-badge";
 import { DiagnosticsStrip } from "./diagnostics-strip";
-import { DictationBand } from "./dictation-band";
 import { DictationControl } from "./dictation-control";
+import { DictationSheet } from "./dictation-sheet";
 import { FieldRows } from "./field-rows";
 import { MaterialUseSheets } from "./material-use-sheets";
 import { MaterialUsesSection } from "./material-uses-section";
@@ -79,6 +79,11 @@ export function EditDesignScreen({
   const [dictation, sendDictation] = useDictation(speech, DICTATION_ENABLED);
   const nameInput = useRef<TextInputInstance | null>(null);
   const descriptionInput = useRef<TextInputInstance | null>(null);
+  /**
+   * The peek strip's measured height, so the mic can park above a resting
+   * card instead of colliding with it. Presentation only; no rule reads it.
+   */
+  const [stripHeight, setStripHeight] = useState(0);
 
   /**
    * The Voice Feature's disk is read whenever Edit gains the focus. The same
@@ -113,7 +118,7 @@ export function EditDesignScreen({
 
   /**
    * The keyboard's visibility is one dictation fact: the stable control hides
-   * while the keys are up only when it is idle, and the settled band hides
+   * while the keys are up only when it is idle, and the settled sheet hides
    * with them and returns on dismiss. The controller's settled state is read
    * before paint so the first painted frame already carries it; its two
    * lead-edge events report later moves.
@@ -134,16 +139,24 @@ export function EditDesignScreen({
     };
   }, [sendDictation]);
 
+  const handedOff = dictation.phase === "listening" && dictation.slices.length > 0;
+
+  /**
+   * The reducer records the intent: its `sheet-expanded` case names the handoff
+   * at first text. This bridge reports that the run's text went from none to
+   * some — the boolean's edge — once per run, so a manual peek inside the same
+   * run survives later text.
+   */
+  useEffect(() => {
+    if (handedOff) sendDictation({ type: "sheet-expanded" });
+  }, [handedOff, dictation.runId, sendDictation]);
+
   /** One control: while the microphone is live the same press is its stop. */
   function pressDictation(): void {
     const fact = dictationControlFact(dictation);
 
     if (fact.type === "start-pressed") Keyboard.dismiss();
     sendDictation(fact);
-  }
-
-  function clearDictation(): void {
-    sendDictation({ type: "cleared" });
   }
 
   useEffect(() => {
@@ -272,17 +285,18 @@ export function EditDesignScreen({
 
   const editingName = state.editing === "name";
   const editingDescription = state.editing === "description";
-  const listening = dictationIsListening(dictation);
+  const live = dictationIsLive(dictation);
   const sheetOpen =
     state.editing !== null || state.materialUsePanel !== null || state.confirmingTrash;
   const dictationShown = DICTATION_ENABLED && state.isSeeded;
   const controlShown =
-    dictationShown && !sheetOpen && !(dictation.keyboardVisible && dictation.phase === "idle");
-  const bandShown =
     dictationShown &&
-    (dictation.phase === "listening" ||
-      dictation.phase === "finalizing" ||
-      (dictation.phase === "settled" && !dictation.keyboardVisible));
+    !sheetOpen &&
+    !(dictation.keyboardVisible && !live) &&
+    !(live && dictation.slices.length > 0);
+  // At settled the mic returns beside the peeked strip; lift it clear of the
+  // card's plate and its strip so Keep's resting home and the mic coexist.
+  const micLifted = controlShown && dictation.sheet === "peek";
 
   return (
     <View
@@ -296,9 +310,9 @@ export function EditDesignScreen({
     >
       <View
         testID="edit-header"
-        pointerEvents={listening ? "none" : "auto"}
-        accessibilityElementsHidden={listening}
-        importantForAccessibility={listening ? "no-hide-descendants" : "auto"}
+        pointerEvents={live ? "none" : "auto"}
+        accessibilityElementsHidden={live}
+        importantForAccessibility={live ? "no-hide-descendants" : "auto"}
         className="flex-row items-center gap-2 px-4 pt-2"
       >
         <Button
@@ -330,9 +344,10 @@ export function EditDesignScreen({
 
       {DICTATION_ENABLED ? (
         <View
-          pointerEvents={listening ? "none" : "auto"}
-          accessibilityElementsHidden={listening}
-          importantForAccessibility={listening ? "no-hide-descendants" : "auto"}
+          testID="diagnostics-gate"
+          pointerEvents={live ? "none" : "auto"}
+          accessibilityElementsHidden={live}
+          importantForAccessibility={live ? "no-hide-descendants" : "auto"}
         >
           <DiagnosticsStrip state={dictation} send={sendDictation} />
         </View>
@@ -360,10 +375,10 @@ export function EditDesignScreen({
           <KeyboardAwareScrollView
             testID="edit-form"
             style={{ flex: 1 }}
-            scrollEnabled={!listening}
-            pointerEvents={listening ? "none" : "auto"}
-            accessibilityElementsHidden={listening}
-            importantForAccessibility={listening ? "no-hide-descendants" : "auto"}
+            scrollEnabled={!live}
+            pointerEvents={live ? "none" : "auto"}
+            accessibilityElementsHidden={live}
+            importantForAccessibility={live ? "no-hide-descendants" : "auto"}
             bottomOffset={24}
             contentContainerStyle={{
               gap: 24,
@@ -599,13 +614,16 @@ export function EditDesignScreen({
       )}
 
       {dictationShown ? (
+        <DictationSheet state={dictation} send={sendDictation} onStripHeight={setStripHeight} />
+      ) : null}
+
+      {dictationShown ? (
         <View
           testID="dictation-anchor"
           pointerEvents="box-none"
           className="absolute end-6 start-6 z-30 items-center gap-3"
-          style={{ bottom: insets.bottom + 24 }}
+          style={{ bottom: insets.bottom + 24 + (micLifted ? stripHeight + SHEET_INSET : 0) }}
         >
-          {bandShown ? <DictationBand state={dictation} onClear={clearDictation} /> : null}
           {controlShown ? <DictationControl state={dictation} onPress={pressDictation} /> : null}
         </View>
       ) : null}

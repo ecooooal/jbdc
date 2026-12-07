@@ -207,11 +207,11 @@ describe("the A7 corpus", () => {
     expect(tester.getState().corpusRecording).toBeNull();
   });
 
-  test("a WAV allocated after the ✕ is deleted rather than adopted", () => {
+  test("a WAV allocated after Clear is deleted rather than adopted", () => {
     const tester = corpusReady();
 
     tester.send({ type: "start-pressed" });
-    tester.send({ type: "cleared" });
+    tester.send({ type: "clear-pressed" });
     tester.send({ type: "corpus-recording-created", recording: RECORDING, runId: 1 });
 
     expect(tester.getState().corpusRecording).toBeNull();
@@ -232,11 +232,11 @@ describe("the A7 corpus", () => {
     ]);
   });
 
-  test("a WAV allocated for the run the ✕ ended is discarded and the new run starts once", () => {
+  test("a WAV allocated for the run Clear ended is discarded and the new run starts once", () => {
     const tester = corpusReady();
 
     tester.send({ type: "start-pressed" });
-    tester.send({ type: "cleared" });
+    tester.send({ type: "clear-pressed" });
     tester.send({ type: "start-pressed" });
     const beforeStale = tester.getEffects().length;
     tester.send({ type: "corpus-recording-created", recording: RECORDING, runId: 1 });
@@ -259,11 +259,11 @@ describe("the A7 corpus", () => {
     ]);
   });
 
-  test("a corpus failure for the run the ✕ ended does not start the new run", () => {
+  test("a corpus failure for the run Clear ended does not start the new run", () => {
     const tester = corpusReady();
 
     tester.send({ type: "start-pressed" });
-    tester.send({ type: "cleared" });
+    tester.send({ type: "clear-pressed" });
     tester.send({ type: "start-pressed" });
     const before = tester.getEffects().length;
     tester.send({
@@ -300,10 +300,10 @@ describe("the A7 corpus", () => {
     expect(tester.getState().corpusRecording).toBeNull();
   });
 
-  test("the ✕ deletes the live WAV", () => {
+  test("Clear deletes the live WAV", () => {
     const tester = corpusListening();
 
-    tester.send({ type: "cleared" });
+    tester.send({ type: "clear-pressed" });
 
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },

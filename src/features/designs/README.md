@@ -58,7 +58,7 @@ at all, so it imports no part of History.
 ## Screens and pieces
 
 - `components/edit-design-screen.tsx`, `components/design-detail-screen.tsx` — the two screens.
-- `components/dictation-control.tsx`, `components/dictation-band.tsx` — Edit's flag-build microphone, its paper band, and the live and settled text.
+- `components/dictation-control.tsx`, `components/dictation-sheet.tsx` — Edit's flag-build microphone, its peekable recording sheet, and the live and settled text.
 - `components/diagnostics-strip.tsx` — Edit's flag-build diagnostics: the last run's one mono line collapsed, and its times, counts, slice ends, raw final text, settings, the four switches for the next run, and the corpus section expanded.
 - `components/section-tabs.tsx` — Detail's section index: two full-width label halves on the shared Tabs root, the open one inked over a wood rule on the shared hairline; Edit keeps its filled bar.
 - `components/new-design-form.tsx` — create: name, then the one Category and Collection sheet.

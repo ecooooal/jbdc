@@ -1,7 +1,7 @@
 /**
  * The dictation sheet's own reducer scenarios: the detent its facts rest at,
  * the settle Keep and the cap share, Clear's wipe, the append rule, and the
- * countdown selector. They share the band's fixtures.
+ * countdown selector. They share the dictation fixtures.
  */
 import { DEFAULT_DICTATION_SETTINGS, RECORDING_LIMIT_MS, type Transcript } from "@/features/speech";
 import { dictationRemainingMs } from "../lib/dictation-reducer";
@@ -143,6 +143,24 @@ describe("Clear", () => {
       runId: 1,
     });
     expect(tester.getEffects().slice(before)).toEqual([]);
+  });
+
+  test("Clear during the final settle cancels and discards the answer", () => {
+    const tester = listening();
+
+    tester.send({ type: "stop-pressed" });
+    const before = tester.getEffects().length;
+
+    tester.send({ type: "clear-pressed" });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT });
+
+    expect(tester.getState()).toEqual({
+      ...INITIAL,
+      readiness: "ready",
+      permission: "granted",
+      runId: 1,
+    });
+    expect(tester.getEffects().slice(before)).toEqual([{ type: "cancel" }]);
   });
 });
 

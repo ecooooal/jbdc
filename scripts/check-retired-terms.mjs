@@ -165,6 +165,22 @@ const RETIRED = [
     phrase: "releaseIfUnreferenced",
     replacement: "releaseImageFiles",
   },
+  {
+    phrase: "dictationIsListening",
+    replacement: "dictationIsLive",
+  },
+  {
+    phrase: '"cleared"',
+    replacement: '"clear-pressed"',
+  },
+  {
+    phrase: "DictationBand",
+    replacement: "DictationSheet",
+  },
+  {
+    phrase: "dictation-band",
+    replacement: "dictation-sheet",
+  },
 ];
 
 /** Where prose and code are scanned; root-level Markdown is added below. */

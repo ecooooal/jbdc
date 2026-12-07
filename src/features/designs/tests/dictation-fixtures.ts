@@ -1,5 +1,5 @@
 /**
- * Fixtures shared by the dictation reducer suites. The band's recording
+ * Fixtures shared by the dictation reducer suites. The sheet's recording
  * scenarios and the A7 corpus scenarios drive the same reducer from the same
  * ready surface, so they share one initial state, one Transcript, and the two
  * helpers that reach a ready or listening surface.

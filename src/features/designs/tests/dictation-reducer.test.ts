@@ -221,7 +221,7 @@ describe("dictation recording", () => {
     expect(tester.getState()).toMatchObject({ phase: "settled", transcript: TRANSCRIPT });
   });
 
-  test("backgrounding while the microphone opens returns the band to idle", () => {
+  test("backgrounding while the microphone opens returns the surface to idle", () => {
     const tester = readyToSpeak();
 
     tester.send({ type: "start-pressed" });
@@ -277,76 +277,6 @@ describe("dictation recording", () => {
 });
 
 describe("dictation clearing", () => {
-  test("the ✕ cancels a live recording and a late Transcript is ignored", () => {
-    const tester = listening();
-
-    tester.send({ type: "provisional", sliceIndex: 0, text: "Bias cut" });
-    tester.send({ type: "cleared" });
-
-    expect(tester.getState()).toEqual({
-      ...INITIAL,
-      readiness: "ready",
-      permission: "granted",
-      runId: 1,
-    });
-    expect(tester.getEffects()).toEqual([
-      { type: "request-permission" },
-      { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
-      { type: "cancel" },
-    ]);
-
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
-
-    expect(tester.getState()).toEqual({
-      ...INITIAL,
-      readiness: "ready",
-      permission: "granted",
-      runId: 1,
-    });
-  });
-
-  test("the ✕ during the final settle cancels and discards the answer", () => {
-    const tester = listening();
-
-    tester.send({ type: "stop-pressed" });
-    tester.send({ type: "cleared" });
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
-
-    expect(tester.getState()).toEqual({
-      ...INITIAL,
-      readiness: "ready",
-      permission: "granted",
-      runId: 1,
-    });
-    expect(tester.getEffects()).toEqual([
-      { type: "request-permission" },
-      { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
-      { type: "stop" },
-      { type: "cancel" },
-    ]);
-  });
-
-  test("the ✕ clears a settled Transcript without stopping the microphone", () => {
-    const tester = listening();
-
-    tester.send({ type: "transcript", transcript: TRANSCRIPT });
-    tester.send({ type: "cleared" });
-
-    expect(tester.getState()).toEqual({
-      ...INITIAL,
-      readiness: "ready",
-      permission: "granted",
-      runId: 1,
-    });
-    expect(tester.getEffects()).toEqual([
-      { type: "request-permission" },
-      { type: "prepare" },
-      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
-    ]);
-  });
-
   test("a silent press leaves no Transcript and says Nothing heard for two seconds", () => {
     const tester = listening();
 
@@ -400,7 +330,7 @@ describe("dictation clearing", () => {
 });
 
 describe("the keyboard's visibility", () => {
-  test("the keyboard reports one fact and the control and band derive from it", () => {
+  test("the keyboard reports one fact and the control and sheet derive from it", () => {
     const tester = dictation();
 
     tester.send({ type: "keyboard-changed", visible: true });

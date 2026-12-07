@@ -10,7 +10,7 @@ import {
 } from "@/features/speech";
 
 /**
- * The Edit screen's dictation slice: the band and the floating control. The
+ * The Edit screen's dictation slice: the sheet and the floating control. The
  * visit reducer owns the Design's drafts; this reducer owns everything the
  * microphone does. It never reads the clock — a tick carries the time — and it
  * asks for work as effects the bridge performs against the injected speech
@@ -23,7 +23,7 @@ export const NOTHING_HEARD_MS = 2_000;
 /** What the strip says when a corpus start has no expected text to pair the WAV with. */
 const CORPUS_TEXT_REQUIRED = "Type the expected text before recording.";
 
-/** One slice of the band's text: a settled final, or the draft still open. */
+/** One slice of the sheet's live text: a settled final, or the draft still open. */
 export type DictationSlice = {
   sliceIndex: number;
   text: string;
@@ -123,7 +123,6 @@ export type DictationEvent =
   | { type: "failed"; error: { stage: SttError["stage"]; message: string } }
   | { type: "backgrounded" }
   | { type: "visit-closed" }
-  | { type: "cleared" }
   | { type: "clear-pressed" }
   | { type: "tick"; now: number };
 
@@ -198,7 +197,7 @@ function startingRun(state: DictationState): DictationState {
   };
 }
 
-/** The text the band shows is cleared whenever a recording is discarded. */
+/** The text the sheet shows is cleared whenever a recording is discarded. */
 function withoutText(state: DictationState): DictationState {
   return { ...startingRun(state), slices: [], keptText: "", transcript: null };
 }
@@ -260,9 +259,13 @@ export function dictationCaption(state: DictationState): string {
   }
 }
 
-/** True while the microphone is open; the form and band body go inert. */
-export function dictationIsListening(state: DictationState): boolean {
-  return state.phase === "listening";
+/**
+ * True while the microphone owns the surface: opening, listening, or the
+ * finals settling. The form and the sheet's body go inert through all three;
+ * at settled the form is live again and the sheet can peek beside it.
+ */
+export function dictationIsLive(state: DictationState): boolean {
+  return isLive(state.phase);
 }
 
 /**
@@ -284,7 +287,7 @@ export function dictationControlFact(state: DictationState): DictationEvent {
   return state.phase === "listening" ? { type: "stop-pressed" } : { type: "start-pressed" };
 }
 
-/** Replaces or inserts one slice, keeping the band in recording order. */
+/** Replaces or inserts one slice, keeping the sheet in recording order. */
 function withSlice(
   slices: readonly DictationSlice[],
   sliceIndex: number,
@@ -337,7 +340,7 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       });
     }
     case "keyboard-changed":
-      // The control and the settled band decide what the keys mean; the fact
+      // The control and the settled sheet decide what the keys mean; the fact
       // itself changes nothing else.
       return only({ ...state, keyboardVisible: event.visible });
     case "sheet-peeked":
@@ -423,7 +426,7 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
 
       return { state: settling(state), effects: [{ type: "stop" }] };
     case "transcript": {
-      // A late final from a recording the ✕ discarded finds an idle band and
+      // A late final from a recording the ✕ discarded finds an idle sheet and
       // is swallowed here.
       if (state.phase !== "listening" && state.phase !== "finalizing") return only(state);
 
@@ -599,7 +602,7 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       }
 
       if (state.phase === "activating") {
-        // The start is cancelled, so the band returns to idle and the run's
+        // The start is cancelled, so the surface returns to idle and the run's
         // identity moves on: a corpus WAV the ended run allocated is deleted
         // instead of adopted, and the next press is accepted.
         return {
@@ -620,22 +623,6 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
           ...corpusDiscard(state),
         ],
       };
-    }
-    case "cleared": {
-      if (isLive(state.phase)) {
-        return {
-          state: { ...withoutText(state), phase: "idle", error: null },
-          effects: [{ type: "cancel" }, ...corpusDiscard(state)],
-        };
-      }
-
-      // The ✕ on a settled band clears the text; the microphone is already
-      // closed, so nothing is stopped.
-      if (state.phase === "settled") {
-        return only({ ...withoutText(state), phase: "idle", error: null });
-      }
-
-      return only(state);
     }
     case "clear-pressed": {
       // Clear is the sheet's one closing door: a live run is stopped and

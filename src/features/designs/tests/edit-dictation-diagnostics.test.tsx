@@ -1,7 +1,8 @@
-import { act, screen, userEvent, waitFor } from "@testing-library/react-native";
-import type { DictationRun, Speech } from "@/features/speech";
-import { createFakeSpeech, type FakeSpeech } from "@/features/speech/testing";
-import { newDesign, renderEdit, setupEditDesignFixtures } from "./edit-design-screen-fixtures";
+import { screen, userEvent, waitFor } from "@testing-library/react-native";
+import type { DictationRun } from "@/features/speech";
+import { createFakeSpeech } from "@/features/speech/testing";
+import { newDesign, setupEditDesignFixtures } from "./edit-design-screen-fixtures";
+import { hear, openDictation, readySpeech, startRecording } from "./edit-dictation-fixtures";
 
 // The flag build is the only build with the diagnostics strip and the A7
 // corpus controls; these suites render that build against the fake engine.
@@ -21,35 +22,6 @@ beforeEach(() => {
 afterEach(() => {
   jest.restoreAllMocks();
 });
-
-/** A fake whose Voice Feature is downloaded and whose microphone is granted. */
-function readySpeech(): FakeSpeech {
-  return createFakeSpeech({ readiness: { status: "ready" } });
-}
-
-/** Renders Edit, lets the readiness read and permission request settle, and returns the fake. */
-async function openDictation(speech: Speech, designId: string) {
-  const view = await renderEdit(designId, { speech });
-
-  // The disk read, the permission request, and the prepare are microtasks.
-  await act(async () => {});
-  await act(async () => {});
-
-  return view;
-}
-
-/** Presses the one control and waits for the microphone to report open. */
-async function startRecording() {
-  await userEvent.press(screen.getByTestId("dictation-control"));
-  await waitFor(() => expect(screen.getByText("Listening")).toBeTruthy());
-}
-
-/** Reports one engine fact, the way the real subscription carries it. */
-async function hear(speech: FakeSpeech, event: Parameters<FakeSpeech["emit"]>[0]) {
-  await act(async () => {
-    speech.emit(event);
-  });
-}
 
 const RUN: DictationRun = {
   audioMs: 15_000,
@@ -193,7 +165,8 @@ describe("the A7 corpus in the flag build", () => {
     expect(speech.startAudioPaths).toEqual(["file:///storage/corpus/corpus-001.wav"]);
 
     await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut in silk" });
-    await userEvent.press(screen.getByTestId("dictation-control"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy());
+    await userEvent.press(screen.getByRole("button", { name: "Keep" }));
 
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
     expect(speech.corpusEntries).toEqual([
@@ -215,7 +188,8 @@ describe("the A7 corpus in the flag build", () => {
     expect(speech.startAudioPaths).toEqual([undefined]);
 
     await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut in silk" });
-    await userEvent.press(screen.getByTestId("dictation-control"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy());
+    await userEvent.press(screen.getByRole("button", { name: "Keep" }));
     await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
 
     expect(speech.corpusCalls).toEqual([]);

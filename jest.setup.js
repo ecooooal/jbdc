@@ -203,7 +203,10 @@ jest.mock("react-native-keyboard-controller", () => {
 
 // The bottom sheet's host is native code and cannot mount in Jest. A sheet's
 // contents render directly in the tree that opened it, so rendered tests drive
-// the composer the way the owner does.
+// the composer the way the owner does. The inline peek host also exposes the
+// controlled index — the detent the surface rests its card at — and the snap
+// callback, so an Edit suite can read the strip's rest and drive the gesture
+// rest; the host's own contract is sheet.test.tsx's job, not this file's.
 jest.mock("@swmansion/react-native-bottom-sheet", () => {
   const React = require("react");
   const { View } = require("react-native");
@@ -211,5 +214,7 @@ jest.mock("@swmansion/react-native-bottom-sheet", () => {
   return {
     BottomSheetProvider: ({ children }) => React.createElement(View, null, children),
     ModalBottomSheet: ({ children }) => React.createElement(View, null, children),
+    BottomSheet: ({ children, index, onIndexChange }) =>
+      React.createElement(View, { testID: "bottom-sheet-host", index, onIndexChange }, children),
   };
 });

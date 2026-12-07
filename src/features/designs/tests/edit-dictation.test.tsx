@@ -1,24 +1,21 @@
 import { act, fireEvent, screen, userEvent, waitFor } from "@testing-library/react-native";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import { AppState, Dimensions, Linking } from "react-native";
+import { Linking } from "react-native";
 import { getDesign } from "@/features/designs";
 import { listDesignEvents } from "@/features/history";
-import type { Speech } from "@/features/speech";
-import { createFakeSpeech, type FakeSpeech } from "@/features/speech/testing";
+import { createFakeSpeech } from "@/features/speech/testing";
+import { database, newDesign, setupEditDesignFixtures } from "./edit-design-screen-fixtures";
 import {
-  database,
-  newDesign,
-  openRow,
-  renderEdit,
-  setupEditDesignFixtures,
-} from "./edit-design-screen-fixtures";
-
-type KeyboardListener = (event: { height: number }) => void;
-
-/** The keyboard the stand-in controller reports and the listeners it keeps. */
-const mockKeyboard = { visible: false, height: 0 };
-const mockKeyboardListeners = new Map<string, KeyboardListener>();
+  hear,
+  mockKeyboard,
+  mockKeyboardListeners,
+  moveKeyboard,
+  openDictation,
+  readySpeech,
+  resetKeyboard,
+  startRecording,
+} from "./edit-dictation-fixtures";
 
 // The controller is native; the screen only asks whether the keys are up and
 // lets it announce their lead edge, so the stand-in answers both.
@@ -29,10 +26,20 @@ jest.mock("react-native-keyboard-controller", () => {
     KeyboardProvider: View,
     KeyboardAwareScrollView: ScrollView,
     KeyboardEvents: {
-      addListener: (name: string, listener: KeyboardListener) => {
-        mockKeyboardListeners.set(name, listener);
+      addListener: (name: string, listener: (event: { height: number }) => void) => {
+        const listeners = mockKeyboardListeners.get(name) ?? [];
 
-        return { remove: () => mockKeyboardListeners.delete(name) };
+        listeners.push(listener);
+        mockKeyboardListeners.set(name, listeners);
+
+        return {
+          remove: () => {
+            const current = mockKeyboardListeners.get(name) ?? [];
+            const index = current.indexOf(listener);
+
+            if (index >= 0) current.splice(index, 1);
+          },
+        };
       },
     },
     KeyboardController: {
@@ -59,8 +66,7 @@ beforeEach(() => {
 afterEach(() => {
   jest.restoreAllMocks();
   setReducedMotion(false);
-  mockKeyboard.visible = false;
-  mockKeyboardListeners.clear();
+  resetKeyboard();
 });
 
 /**
@@ -70,273 +76,6 @@ afterEach(() => {
 function setReducedMotion(reduced: boolean): void {
   (globalThis as { __reducedMotion?: boolean }).__reducedMotion = reduced;
 }
-
-/** A fake whose Voice Feature is downloaded and whose microphone is granted. */
-function readySpeech(): FakeSpeech {
-  return createFakeSpeech({ readiness: { status: "ready" } });
-}
-
-/** Renders Edit, lets the readiness read and permission request settle, and returns the fake. */
-async function openDictation(speech: Speech, designId: string) {
-  const view = await renderEdit(designId, { speech });
-
-  // The disk read, the permission request, and the prepare are microtasks.
-  await act(async () => {});
-  await act(async () => {});
-
-  return view;
-}
-
-/** Presses the one control and waits for the microphone to report open. */
-async function startRecording() {
-  await userEvent.press(screen.getByTestId("dictation-control"));
-  await waitFor(() => expect(screen.getByText("Listening")).toBeTruthy());
-}
-
-/** Reports one engine fact, the way the real subscription carries it. */
-async function hear(speech: FakeSpeech, event: Parameters<FakeSpeech["emit"]>[0]) {
-  await act(async () => {
-    speech.emit(event);
-  });
-}
-
-/** Moves the stand-in keyboard and lets every screen listener hear it. */
-async function moveKeyboard(visible: boolean) {
-  mockKeyboard.visible = visible;
-  await act(async () => {
-    mockKeyboardListeners.get(visible ? "keyboardWillShow" : "keyboardWillHide")?.({
-      height: 300,
-    });
-  });
-}
-
-/** Keeps the screen's AppState listeners so a test can background the app. */
-function watchAppState() {
-  const listeners: ((status: string) => void)[] = [];
-
-  jest.spyOn(AppState, "addEventListener").mockImplementation(((
-    _type: string,
-    handler: (status: string) => void,
-  ) => {
-    listeners.push(handler);
-
-    return { remove: jest.fn() };
-  }) as never);
-
-  return listeners;
-}
-
-describe("dictating on Edit", () => {
-  test("the floating control starts the recording and the band listens", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
-    await startRecording();
-
-    expect(screen.getByTestId("dictation-band")).toBeTruthy();
-    expect(screen.getByTestId("dictation-control")).toBeTruthy();
-    expect(speech.engineCalls).toEqual(["request-permission", "prepare", "start"]);
-  });
-
-  test("live drafts accumulate in the band and the second press settles the text", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
-    await startRecording();
-
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
-    await hear(speech, { type: "slice-settled", sliceIndex: 0, text: "Bias cut" });
-    await hear(speech, { type: "provisional", sliceIndex: 1, text: "in silk" });
-
-    expect(screen.getByTestId("dictation-lines")).toHaveTextContent("Bias cut in silk");
-
-    await userEvent.press(screen.getByTestId("dictation-control"));
-
-    await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
-    expect(screen.getByText("Bias cut in silk")).toBeTruthy();
-    expect(speech.engineCalls).toEqual(["request-permission", "prepare", "start", "stop"]);
-  });
-
-  test("the settled paragraph grows to eight lines and starts its scroll at the top", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
-    await startRecording();
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut in silk" });
-    await userEvent.press(screen.getByTestId("dictation-control"));
-
-    await waitFor(() => expect(screen.getByTestId("dictation-scroll")).toBeTruthy());
-
-    const scroll = screen.getByTestId("dictation-scroll");
-    const { fontScale } = Dimensions.get("window");
-
-    expect(scroll).toHaveProp("contentOffset", { x: 0, y: 0 });
-    expect(scroll).toHaveStyle({ maxHeight: 20 * 8 * fontScale });
-    expect(scroll).toHaveTextContent("Bias cut in silk");
-  });
-
-  test("a dictation writes nothing to the database", async () => {
-    const design = newDesign();
-    const before = getDesign(database, design.id);
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
-    await startRecording();
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut in silk" });
-    await userEvent.press(screen.getByTestId("dictation-control"));
-    await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
-
-    expect(getDesign(database, design.id)).toEqual(before);
-    expect(listDesignEvents(database, design.id)).toEqual([]);
-  });
-});
-
-describe("dictating while Edit is busy elsewhere", () => {
-  test("the form and band body are inert while listening, leaving the control and the ✕", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
-    await startRecording();
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
-
-    expect(screen.getByTestId("edit-header", { includeHiddenElements: true })).toHaveProp(
-      "pointerEvents",
-      "none",
-    );
-    expect(screen.getByTestId("edit-form", { includeHiddenElements: true })).toHaveProp(
-      "pointerEvents",
-      "none",
-    );
-    expect(screen.getByTestId("edit-form", { includeHiddenElements: true })).toHaveProp(
-      "scrollEnabled",
-      false,
-    );
-    expect(screen.getByTestId("edit-form", { includeHiddenElements: true })).toHaveProp(
-      "accessibilityElementsHidden",
-      true,
-    );
-    expect(screen.getByTestId("dictation-body")).toHaveProp("pointerEvents", "none");
-    expect(screen.queryByRole("button", { name: "Design name" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Back to design" })).toBeNull();
-    expect(screen.getAllByRole("button")).toHaveLength(2);
-
-    await userEvent.press(screen.getByTestId("dictation-clear"));
-
-    expect(speech.engineCalls).toContain("cancel");
-    expect(screen.queryByTestId("dictation-band")).toBeNull();
-    expect(screen.getByTestId("edit-form")).toHaveProp("scrollEnabled", true);
-    expect(screen.getByTestId("edit-form")).toHaveProp("pointerEvents", "auto");
-  });
-
-  test("the resting control hides with the keyboard and returns on dismiss", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
-    expect(screen.getByTestId("dictation-control")).toBeTruthy();
-
-    await moveKeyboard(true);
-
-    expect(screen.queryByTestId("dictation-control")).toBeNull();
-
-    await moveKeyboard(false);
-
-    expect(screen.getByTestId("dictation-control")).toBeTruthy();
-  });
-
-  test("the mount read hides the resting control when the keys are already up", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-
-    // The effect's timing is not observable here: this covers the reading,
-    // not the painted frame.
-    mockKeyboard.visible = true;
-    await openDictation(speech, design.id);
-
-    expect(screen.queryByTestId("dictation-control")).toBeNull();
-  });
-
-  test("the settled band hides with the keyboard and returns on dismiss", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
-    await startRecording();
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut in silk" });
-    await userEvent.press(screen.getByTestId("dictation-control"));
-    await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
-
-    await moveKeyboard(true);
-
-    expect(screen.queryByTestId("dictation-band")).toBeNull();
-
-    await moveKeyboard(false);
-
-    expect(screen.getByTestId("dictation-band")).toBeTruthy();
-    expect(screen.getByText("Bias cut in silk")).toBeTruthy();
-  });
-
-  test("an open sheet hides the control while the settled band stays", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-
-    await openDictation(speech, design.id);
-    await startRecording();
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut in silk" });
-    await userEvent.press(screen.getByTestId("dictation-control"));
-    await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
-
-    expect(screen.getByTestId("dictation-control")).toBeTruthy();
-
-    await openRow("Category and collection");
-
-    expect(screen.queryByTestId("dictation-control")).toBeNull();
-    expect(screen.getByTestId("dictation-band")).toBeTruthy();
-
-    await userEvent.press(screen.getByRole("button", { name: "Close category and collection" }));
-
-    expect(screen.getByTestId("dictation-control")).toBeTruthy();
-    expect(screen.getByTestId("dictation-band")).toBeTruthy();
-  });
-
-  test("backgrounding settles the transcript in memory", async () => {
-    const design = newDesign();
-    const speech = readySpeech();
-    const appState = watchAppState();
-
-    await openDictation(speech, design.id);
-    await startRecording();
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut in silk" });
-
-    await act(async () => appState[0]("background"));
-
-    await waitFor(() => expect(screen.getByText("Heard")).toBeTruthy());
-    expect(screen.getByText("Bias cut in silk")).toBeTruthy();
-  });
-
-  test("leaving Edit stops the microphone, releases the services, and writes nothing", async () => {
-    const design = newDesign();
-    const before = getDesign(database, design.id);
-    const speech = readySpeech();
-    const view = await openDictation(speech, design.id);
-
-    await startRecording();
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
-
-    await act(async () => {
-      view.unmount();
-    });
-
-    expect(speech.engineCalls).toContain("cancel");
-    expect(speech.engineCalls).toContain("release");
-    expect(getDesign(database, design.id)).toEqual(before);
-    expect(listDesignEvents(database, design.id)).toEqual([]);
-  });
-});
 
 describe("the unavailable captions", () => {
   test("missing models never ask for the microphone and open the Voice Feature screen", async () => {
@@ -437,12 +176,7 @@ describe("the dictation control's press", () => {
     expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
     expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Light);
 
-    await waitFor(() => expect(screen.getByText("Listening")).toBeTruthy());
-
-    // Text arriving is the engine's fact, not a press.
-    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
-
-    expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.getByText("Tap to stop")).toBeTruthy());
 
     // The keyboard moves the control but is not a press either.
     await moveKeyboard(true);
@@ -491,7 +225,7 @@ describe("the dictation waves", () => {
     expect(screen.getByTestId("dictation-waves")).toBeTruthy();
 
     await act(async () => openMicrophone());
-    await waitFor(() => expect(screen.getByText("Listening")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Tap to stop")).toBeTruthy());
 
     expect(screen.getByTestId("dictation-waves")).toBeTruthy();
   });
@@ -562,5 +296,40 @@ describe("the dictation waves", () => {
 
     expect(screen.getByTestId("dictation-bounce").props.className).toContain("bg-secondary");
     expect(screen.queryByTestId("dictation-waves")).toBeNull();
+  });
+});
+
+describe("the control and the keys", () => {
+  test("the mount read hides the resting control when the keys are already up", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    // The effect's timing is not observable here: this covers the reading,
+    // not the painted frame.
+    mockKeyboard.visible = true;
+    await openDictation(speech, design.id);
+
+    expect(screen.queryByTestId("dictation-control")).toBeNull();
+  });
+});
+
+describe("leaving Edit", () => {
+  test("leaving Edit stops the microphone, releases the services, and writes nothing", async () => {
+    const design = newDesign();
+    const before = getDesign(database, design.id);
+    const speech = readySpeech();
+    const view = await openDictation(speech, design.id);
+
+    await startRecording();
+    await hear(speech, { type: "provisional", sliceIndex: 0, text: "Bias cut" });
+
+    await act(async () => {
+      view.unmount();
+    });
+
+    expect(speech.engineCalls).toContain("cancel");
+    expect(speech.engineCalls).toContain("release");
+    expect(getDesign(database, design.id)).toEqual(before);
+    expect(listDesignEvents(database, design.id)).toEqual([]);
   });
 });
