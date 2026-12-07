@@ -11,3 +11,4 @@ node scripts/check-entry-exports.mjs
 node scripts/check-frontend-state.mjs
 node scripts/check-test-size.mjs
 node scripts/check-retired-terms.mjs
+node scripts/check-press-beat.mjs
