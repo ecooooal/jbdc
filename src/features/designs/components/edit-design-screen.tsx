@@ -391,7 +391,12 @@ export function EditDesignScreen({
                   Design name
                 </Text>
 
-                <View className="border-border overflow-hidden rounded-md border">
+                <View
+                  className={cn(
+                    "border-border overflow-hidden rounded-md border",
+                    editingName && "bg-background dark:bg-input/30",
+                  )}
+                >
                   <Input
                     key="name-input"
                     ref={nameInput}
@@ -403,7 +408,7 @@ export function EditDesignScreen({
                     maxLength={DESIGN_NAME_POLICY.cap}
                     className={cn(
                       editingName
-                        ? "h-auto min-h-0 border-0 bg-transparent px-4 py-4 text-2xl font-serif leading-tight shadow-none"
+                        ? "h-auto min-h-0 border-0 bg-transparent! px-4 py-4 text-2xl font-serif leading-tight shadow-none"
                         : "absolute inset-0 opacity-0",
                     )}
                     pointerEvents={editingName ? "auto" : "none"}
@@ -460,7 +465,12 @@ export function EditDesignScreen({
                   Description
                 </Text>
 
-                <View className="border-border overflow-hidden rounded-md border">
+                <View
+                  className={cn(
+                    "border-border overflow-hidden rounded-md border",
+                    editingDescription && "bg-background dark:bg-input/30",
+                  )}
+                >
                   <Input
                     key="description-input"
                     ref={descriptionInput}
@@ -472,7 +482,7 @@ export function EditDesignScreen({
                     placeholder={editingDescription ? "What the design is" : undefined}
                     className={cn(
                       editingDescription
-                        ? "h-28 border-0 bg-transparent px-4 py-4 text-base leading-6 shadow-none"
+                        ? "h-28 border-0 bg-transparent! px-4 py-4 text-base leading-6 shadow-none"
                         : "absolute inset-0 opacity-0",
                     )}
                     pointerEvents={editingDescription ? "auto" : "none"}
