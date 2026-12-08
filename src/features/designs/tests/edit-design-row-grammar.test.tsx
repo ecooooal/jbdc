@@ -1,4 +1,4 @@
-import { act, screen, userEvent, within } from "@testing-library/react-native";
+import { act, fireEvent, screen, userEvent, within } from "@testing-library/react-native";
 import { Keyboard } from "react-native";
 import { createStoredMaterial } from "@/features/materials/testing";
 import { createStoredCategory } from "@/features/taxonomy/testing";
@@ -143,6 +143,45 @@ describe("the read rows", () => {
     for (const label of ["Design name", "Category and collection", "Description"]) {
       expect(screen.getByText(label)).toBeTruthy();
     }
+  });
+});
+
+describe("the field's Done check", () => {
+  test("appears while a raw text row is open and leaves when it closes", async () => {
+    const design = newDesign();
+
+    await renderEdit(design.id);
+    expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+
+    await openRow("Silhouette");
+    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
+
+    await fireEvent(screen.getByLabelText("Silhouette"), "blur");
+    expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+  });
+
+  test("the taxonomy sheet carries no Done check", async () => {
+    const design = newDesign();
+
+    await renderEdit(design.id);
+    await openRow("Category and collection");
+
+    expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+  });
+
+  test("pressing it lowers the keyboard", async () => {
+    const design = newDesign();
+
+    await renderEdit(design.id);
+    await openRow("Design name");
+
+    const dismissKeyboard = jest.spyOn(Keyboard, "dismiss");
+
+    await userEvent.press(screen.getByRole("button", { name: "Done" }));
+
+    expect(dismissKeyboard).toHaveBeenCalled();
+
+    dismissKeyboard.mockRestore();
   });
 });
 

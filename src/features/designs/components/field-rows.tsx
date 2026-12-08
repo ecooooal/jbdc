@@ -7,6 +7,7 @@ import { Text } from "@/shared/components/ui/text";
 import { cn } from "@/shared/lib/utils";
 import type { EditDesignState } from "../lib/edit-design-reducer";
 import type { DesignSectionField, DesignSectionFieldDefinition } from "../lib/sections";
+import { FieldCheck } from "./field-check";
 import { RowPencil } from "./row-pencil";
 
 /**
@@ -102,9 +103,12 @@ function FieldRow({
         accessibilityLabel={editing ? label : undefined}
       />
       {editing ? (
-        error ? (
-          <FieldError message={error} />
-        ) : null
+        <>
+          {error ? <FieldError message={error} /> : null}
+          <View className="items-end">
+            <FieldCheck />
+          </View>
+        </>
       ) : (
         <Pressable
           onPress={open}

@@ -281,6 +281,12 @@ components:
     rounded: "{rounded.full}"
     height: "56px"
     width: "56px"
+  field-check:
+    backgroundColor: "{colors.selection}"
+    textColor: "{colors.selection-foreground}"
+    rounded: "{rounded.md}"
+    height: "40px"
+    width: "40px"
   sheet:
     backgroundColor: "{colors.sheet}"
     textColor: "{colors.foreground}"

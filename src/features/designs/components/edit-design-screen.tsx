@@ -37,6 +37,7 @@ import { DesignStatusBadge } from "./design-status-badge";
 import { DiagnosticsStrip } from "./diagnostics-strip";
 import { DictationControl, DICTATION_SCROLL_CLEARANCE } from "./dictation-control";
 import { DictationSheet } from "./dictation-sheet";
+import { FieldCheck } from "./field-check";
 import { FieldRows } from "./field-rows";
 import { MaterialUseSheets } from "./material-use-sheets";
 import { MaterialUsesSection } from "./material-uses-section";
@@ -45,6 +46,14 @@ import { RowPencil } from "./row-pencil";
 import { EditSectionTabs } from "./section-tabs";
 import { TaxonomyField } from "./taxonomy-field";
 import { TaxonomyParts } from "./taxonomy-parts";
+
+/**
+ * Keyboard-aware scrolling clears the focused field, but an open text field's
+ * Done check sits after its input: the 40px check, the 8px gap above it and the
+ * block's 16px padding. This insures that row too, so the last field on screen
+ * opens with its check above the keys.
+ */
+const FOCUSED_FIELD_OFFSET = 128;
 
 /**
  * Edit for one Design. The hero holds the Design's identity, which the owner
@@ -368,7 +377,7 @@ export function EditDesignScreen({
               pointerEvents={live ? "none" : "auto"}
               accessibilityElementsHidden={live}
               importantForAccessibility={live ? "no-hide-descendants" : "auto"}
-              bottomOffset={24}
+              bottomOffset={FOCUSED_FIELD_OFFSET}
               contentContainerStyle={{
                 gap: 24,
                 paddingHorizontal: 24,
@@ -404,9 +413,14 @@ export function EditDesignScreen({
                     accessibilityLabel={editingName ? "Design name" : undefined}
                   />
                   {editingName ? (
-                    fieldError("name") ? (
-                      <View className="px-4 pb-3">{fieldError("name")}</View>
-                    ) : null
+                    <>
+                      {fieldError("name") ? (
+                        <View className="px-4 pb-3">{fieldError("name")}</View>
+                      ) : null}
+                      <View className="items-end px-4 pb-4">
+                        <FieldCheck />
+                      </View>
+                    </>
                   ) : (
                     <Pressable
                       onPress={() => openTextRow("name")}
@@ -468,9 +482,14 @@ export function EditDesignScreen({
                     accessibilityLabel={editingDescription ? "Description" : undefined}
                   />
                   {editingDescription ? (
-                    fieldError("description") ? (
-                      <View className="px-4 pb-3">{fieldError("description")}</View>
-                    ) : null
+                    <>
+                      {fieldError("description") ? (
+                        <View className="px-4 pb-3">{fieldError("description")}</View>
+                      ) : null}
+                      <View className="items-end px-4 pb-4">
+                        <FieldCheck />
+                      </View>
+                    </>
                   ) : (
                     <Pressable
                       onPress={() => openTextRow("description")}
