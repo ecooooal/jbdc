@@ -322,11 +322,8 @@ components:
     height: "56px"
     width: "56px"
   dictation-drafting:
-    backgroundColor: "{colors.sheet-stacked}"
     textColor: "{colors.primary}"
     typography: "{typography.label-sm}"
-    rounded: "{rounded.xl}"
-    padding: "8px 12px"
   dictation-sheet:
     backgroundColor: "{colors.sheet}"
     textColor: "{colors.foreground}"
@@ -360,7 +357,7 @@ Rules:
 - The Press Beat Rule. Every press answers on press-in in 120ms: a 0.98 dip under its Kraft wash; a full-width row takes the wash alone and photography takes an ink veil.
 - The Separate Exit Rule. The one Status that ends a Design never shares a box with the Statuses that move it onward.
 - The Term-Mark Rule. A mark names a noun, and the noun is always spelled out beside it — scissors for Category, layers for Collection, a spool for Material, a ruler for Specification, a compass for Creative direction; never a Status, an action, or decoration.
-- The Draft Mark Rule. While the engine drafts the open slice, the sheet's next-sentence slot carries one mark — a spool and "Drafting…" in Sanded Wood, a dashed Muslin Sage thread feeding between them — and nothing else. Its spool is the one non-noun spool: the thread's source, never a term mark and never alone. The mark carries no word of the draft, leaves in the 90ms exit on the slice's final, and is silent to assistive technology.
+- The Draft Mark Rule. While the engine drafts the open slice, the sheet's next-sentence slot carries one mark — a spool and "Drafting…" in Sanded Wood, a dashed Muslin Sage thread feeding between them — and nothing else. It is flush with the body's own text: no chip, no fill, no rule. The mark arrives in the finals' fade and short rise, half the travel, carries no word of the draft, leaves in the 90ms exit on the slice's final, and is silent to assistive technology. Its spool is the one non-noun spool: the thread's source, never a term mark and never alone.
 - The No-Error-Colour Rule. A missing Voice Feature and a denied microphone are absences, not failures — "Voice not ready" opens the Voice Feature screen and "Microphone off" opens the system settings; the caption slot keeps one muted voice, and no caption — a failed run's included — takes Rejection Red.
 Elevation:
 - Whisper: 0 1px 3px 0 rgba(0,0,0,0.05), 0 1px 2px -1px rgba(0,0,0,0.05)
