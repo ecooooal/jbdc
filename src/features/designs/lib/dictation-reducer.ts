@@ -12,10 +12,10 @@ import {
 /**
  * The Edit screen's dictation slice: the sheet and the dock. The
  * visit reducer owns the Design's drafts; this reducer owns everything the
- * microphone does. Finals are its only text: a draft never reaches the reducer
- * at all. It never reads the clock — a tick carries the time — and
- * it asks for work as effects the bridge performs against the injected speech
- * engine. Nothing here writes to the database.
+ * microphone does. Finals are its only text: a draft's words never reach the
+ * reducer, only the fact that one is in flight. It never reads the clock — a
+ * tick carries the time — and it asks for work as effects the bridge performs
+ * against the injected speech engine. Nothing here writes to the database.
  */
 
 /** How long the caption slot says "Nothing heard" after a settled Transcript with no text. */
@@ -55,6 +55,11 @@ export type DictationState = {
   sheet: DictationDetent;
   /** The whole finalized text so far, in slice order; a draft never enters it. */
   slices: DictationSlice[];
+  /**
+   * True only while the engine drafts the open slice; the reducer's one draft
+   * fact, never its words.
+   */
+  drafting: boolean;
   /**
    * The accumulated kept text the sheet shows under its "Heard" line. Clear,
    * a pre-flight failure, and the visit's end wipe it; a new start appends
@@ -106,6 +111,7 @@ export type DictationEvent =
   | { type: "start-pressed" }
   | { type: "engine-started"; now: number }
   | { type: "final"; sliceIndex: number; text: string }
+  | { type: "drafting" }
   | { type: "stop-pressed" }
   | { type: "transcript"; transcript: Transcript; now: number }
   | { type: "run"; run: DictationRun }
@@ -158,6 +164,7 @@ export function createInitialDictationState(): DictationState {
     keyboardVisible: false,
     sheet: "hidden",
     slices: [],
+    drafting: false,
     keptText: "",
     transcript: null,
     lastRun: null,
@@ -193,6 +200,7 @@ function startingRun(state: DictationState): DictationState {
     noticeUntil: null,
     startedAt: null,
     elapsedMs: 0,
+    drafting: false,
     corpusRecording: null,
   };
 }
@@ -222,7 +230,7 @@ function withKeptText(keptText: string, next: string): string {
  * the run finalizes and the sheet keeps the detent it rests at.
  */
 function settling(state: DictationState): DictationState {
-  return { ...state, phase: "finalizing" };
+  return { ...state, phase: "finalizing", drafting: false };
 }
 
 /** The delete a discarded run owes its WAV, or no effect when none was written. */
@@ -335,6 +343,7 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
           readiness: ready ? "ready" : "missing",
           phase: ready && state.permission !== "denied" ? "idle" : "unavailable",
           error: ready ? state.error : null,
+          drafting: false,
         },
         effects: [...asks],
       };
@@ -347,6 +356,7 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
         permission: event.granted ? "granted" : "denied",
         phase: event.granted && state.readiness !== "missing" ? "idle" : "unavailable",
         error: event.granted ? state.error : null,
+        drafting: false,
       });
     }
     case "keyboard-changed":
@@ -410,7 +420,19 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       // "Listening" from the tap, and the run's countdown starts from this fact.
       if (state.phase !== "activating") return only(state);
 
-      return only({ ...state, phase: "listening", startedAt: event.now, elapsedMs: 0 });
+      return only({
+        ...state,
+        phase: "listening",
+        startedAt: event.now,
+        elapsedMs: 0,
+        drafting: false,
+      });
+    case "drafting":
+      // A provisional only exists while a slice is open; a repeat is the same
+      // fact and must not allocate, so the sheet never re-renders per draft.
+      if (state.phase !== "listening" || state.drafting) return only(state);
+
+      return only({ ...state, drafting: true });
     case "final": {
       if (state.phase !== "listening" && state.phase !== "finalizing") return only(state);
 
@@ -430,6 +452,7 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
         ...state,
         slices: withSlice(state.slices, event.sliceIndex, event.text),
         sheet,
+        drafting: false,
       });
     }
     case "stop-pressed":
@@ -542,6 +565,7 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
           notice: null,
           noticeUntil: null,
           error: null,
+          drafting: false,
           corpusRecording: null,
         },
         effects,
@@ -666,6 +690,7 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
             error: event.error,
             slices: [],
             sheet: state.keptText === "" ? "hidden" : state.sheet,
+            drafting: false,
           },
           effects,
         };

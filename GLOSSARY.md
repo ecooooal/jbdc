@@ -117,7 +117,7 @@ The text one Dictation produced: its segments on the recording's timeline, each 
 _Avoid_: transcription, live text, caption, result
 
 **pre-speech text**:
-What a Dictation shows while the Owner is still speaking: the finalized slices alone, in ink in arrival order, on the sheet's Listening line with its draining waveform meter; a draft is never shown, because the engine rewrites the open slice on every draft and only a final enters the sheet. It is shown, never stored.
+What a Dictation shows while the Owner is still speaking: the finalized slices alone, in ink in arrival order, on the sheet's Listening line with its draining waveform meter, plus one body mark while the engine drafts the open slice — a spool and a Sage thread beside "Drafting…"; no draft's words are ever shown, because the engine rewrites the open slice on every draft and only a final enters the sheet. It is shown, never stored.
 _Avoid_: interim transcript, partial text, live transcript
 
 **post-speech text**:

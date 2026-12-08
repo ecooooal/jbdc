@@ -286,6 +286,58 @@ describe("dictation recording", () => {
   });
 });
 
+describe("the drafting fact", () => {
+  test("the first draft raises it while listening", () => {
+    const tester = listening();
+
+    tester.send({ type: "drafting" });
+
+    expect(tester.getState()).toMatchObject({ phase: "listening", drafting: true });
+  });
+
+  test("a repeat while already raised returns the same state object", () => {
+    const tester = listening();
+
+    tester.send({ type: "drafting" });
+    const drafted = tester.getState();
+
+    tester.send({ type: "drafting" });
+
+    expect(tester.getState()).toBe(drafted);
+  });
+
+  test("outside listening it changes nothing", () => {
+    const tester = readyToSpeak();
+    const before = tester.getState();
+
+    tester.send({ type: "drafting" });
+
+    expect(tester.getState()).toBe(before);
+  });
+
+  test("a final lowers it and the next draft raises it again", () => {
+    const tester = listening();
+
+    tester.send({ type: "drafting" });
+    tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
+
+    expect(tester.getState()).toMatchObject({ phase: "listening", drafting: false });
+
+    tester.send({ type: "drafting" });
+
+    expect(tester.getState()).toMatchObject({ phase: "listening", drafting: true });
+  });
+
+  test("stop-pressed while listening lowers it and moves to finalizing", () => {
+    const tester = listening();
+
+    tester.send({ type: "drafting" });
+    tester.send({ type: "stop-pressed" });
+
+    expect(tester.getState()).toMatchObject({ phase: "finalizing", drafting: false });
+  });
+});
+
 describe("dictation clearing", () => {
   test("a Stop with no text settles with Nothing heard for two seconds and opens no sheet", () => {
     const tester = listening();

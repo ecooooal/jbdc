@@ -23,6 +23,7 @@ import {
   type DictationEvent,
   type DictationState,
 } from "../lib/dictation-reducer";
+import { DictationDrafting } from "./dictation-drafting";
 import { DictationProgress } from "./dictation-progress";
 
 /**
@@ -56,12 +57,12 @@ const SHEET_BODY_GUTTER = 24;
  * expand a peek, down to peek a full sheet. Its target borrows the empty body
  * gutter above it, so a finger-sized slop costs no layout. The body is two
  * fifths of the screen's height from the tap until Clear, so nothing a final
- * does moves the card, and it carries the finals and nothing else: an
- * appending run's new words continue beneath the kept text, every finalized
- * slice in ink, never a draft, with a tail follow that a manual scroll up
- * suspends. Each final arrives in a fade and a short rise; at settle the whole
- * post-speech text is ink from its first word, in the same height, which
- * scrolls once it outgrows it.
+ * does moves the card, and it carries the finals and, while the open slice
+ * drafts, the drafting mark: an appending run's new words continue beneath the
+ * kept text, every finalized slice in ink, never a draft's words, with a tail
+ * follow that a manual scroll up suspends. Each final arrives in a fade and a
+ * short rise; at settle the whole post-speech text is ink from its first word,
+ * in the same height, which scrolls once it outgrows it.
  *
  * The footer's composition is a selector over the phase: Stop alone for the
  * whole live run, Continue and Clear once the run has settled, and nothing
@@ -251,6 +252,7 @@ export function DictationSheet({
                     </Text>
                   </Animated.View>
                 ))}
+                {state.drafting ? <DictationDrafting /> : null}
               </View>
             </ScrollView>
           )}

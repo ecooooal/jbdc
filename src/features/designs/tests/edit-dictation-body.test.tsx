@@ -1,5 +1,5 @@
 /**
- * Edit's rendered dictation body: the finals and nothing else, each final's
+ * Edit's rendered dictation body: the finals, the drafting mark, each final's
  * arrival, the tail follow, and the sheet's rise on a first final. The rules
  * live with the reducer; this suite covers what a renderer can see, including
  * the ScrollView's imperative follow through the renderer's fiber handle.
@@ -119,16 +119,17 @@ async function openWithFinal() {
 }
 
 describe("the body's text", () => {
-  test("a draft's words never reach the body", async () => {
+  test("a draft raises the mark but never its words", async () => {
     const speech = await openWithFinal();
 
     await hear(speech, { type: "provisional", sliceIndex: 1, text: "wrong provisional words" });
 
-    const finals = screen.getAllByTestId("dictation-final");
-
-    expect(finals).toHaveLength(1);
-    expect(finals[0]).toHaveTextContent("Bias cut");
+    expect(screen.getByTestId("dictation-drafting", { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByTestId("dictation-body")).not.toHaveTextContent("wrong");
+
+    await hear(speech, { type: "slice-settled", sliceIndex: 1, text: "in silk" });
+
+    expect(screen.queryByTestId("dictation-drafting", { includeHiddenElements: true })).toBeNull();
   });
 
   test("each final is its own block, and an append run's finals ride under the kept text", async () => {

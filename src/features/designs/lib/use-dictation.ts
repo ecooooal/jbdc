@@ -25,13 +25,13 @@ type EngineEvent = Parameters<Parameters<SpeechEngine["subscribe"]>[0]>[0];
 
 /**
  * The engine's event channel as the reducer's facts; the clock rides the event.
- * A provisional is the engine's draft, and nothing draws a draft, so it maps to
- * no fact at all.
+ * A provisional is the engine's draft: the reducer keeps only whether one is in
+ * flight, never its text.
  */
 function engineFact(event: EngineEvent): DictationEvent | null {
   switch (event.type) {
     case "provisional":
-      return null;
+      return { type: "drafting" };
     case "slice-settled":
       return { type: "final", sliceIndex: event.sliceIndex, text: event.text };
     case "transcript":
@@ -161,8 +161,8 @@ export function useDictation(
   );
 
   // One subscription for the visit: every engine fact reaches the reducer, and
-  // unmounting it with the screen leaves no listener behind. A provisional is
-  // no fact, so it never dispatches.
+  // unmounting it with the screen leaves no listener behind. A provisional
+  // dispatches the drafting fact and never its text.
   useEffect(() => {
     if (!enabled) return;
 

@@ -36,6 +36,7 @@ export const INITIAL: DictationState = {
   keyboardVisible: false,
   sheet: "hidden",
   slices: [],
+  drafting: false,
   keptText: "",
   transcript: null,
   lastRun: null,
