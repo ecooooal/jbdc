@@ -64,6 +64,51 @@ describe("the transcript builder", () => {
     expect(transcript.text).toBe("cut the bias between");
   });
 
+  test("a phrase the recognizer echoed from its prompt is spoken once", () => {
+    const transcript = buildTranscript(
+      [
+        slice({
+          sliceIndex: 0,
+          text: "I also wanna keep you. If you ever wanna play... You wanna do this one?",
+        }),
+        slice({
+          sliceIndex: 1,
+          startSample: 16_000,
+          text: "You wanna do this one? You wanna do this one? I have another move",
+        }),
+      ],
+      FACTS,
+    );
+
+    expect(transcript.text).toBe(
+      "I also wanna keep you. If you ever wanna play... You wanna do this one? I have another move",
+    );
+  });
+
+  test("a sentence repeated twice inside one final is spoken once", () => {
+    const transcript = buildTranscript(
+      [slice({ text: "Okay, let's do it. Okay, let's do it. Let's do it." })],
+      FACTS,
+    );
+
+    expect(transcript.text).toBe("Okay, let's do it.");
+  });
+
+  test("a repeated phrase that is not adjacent is left alone", () => {
+    const transcript = buildTranscript(
+      [slice({ text: "the bias cut is in silk, not the bias cut" })],
+      FACTS,
+    );
+
+    expect(transcript.text).toBe("the bias cut is in silk, not the bias cut");
+  });
+
+  test("a deliberately repeated word is left alone", () => {
+    const transcript = buildTranscript([slice({ text: "The silk is very very soft." })], FACTS);
+
+    expect(transcript.text).toBe("The silk is very very soft.");
+  });
+
   test("the facts answer the language, audio, and finalize times", () => {
     const transcript = buildTranscript([slice({ text: "the bias" })], {
       language: "en",
