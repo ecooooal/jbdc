@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "@/shared/components/ui/button";
@@ -10,33 +10,38 @@ import { Text } from "@/shared/components/ui/text";
 import { ConfirmSheet } from "@/shared/components/confirm-sheet";
 import { useReducerRunner } from "@/shared/hooks/use-reducer-runner";
 import type { Speech } from "../lib/contracts";
-import { SPEECH_MODEL_TOTAL_BYTES, SPEECH_MODEL_TOTAL_LABEL } from "../lib/model-manifest";
+import type { SpeechModelManifest } from "../lib/model-manifest";
 import {
   createInitialVoiceFeatureState,
-  voiceFeatureReducer,
+  createVoiceFeatureReducer,
   type VoiceFeatureEffect,
   type VoiceFeatureEvent,
 } from "../lib/voice-feature-reducer";
-import type { VoiceReadinessState } from "../lib/voice-readiness-reducer";
+import type { VoiceFileProgress, VoiceReadinessState } from "../lib/voice-readiness-reducer";
+
+/** The manifest's published total, the denominator of the aggregate progress. */
+function totalBytes(manifest: SpeechModelManifest): number {
+  return manifest.files.reduce((total, file) => total + file.bytes, 0);
+}
 
 /**
  * The running bytes as the status line's first amount, in tenths of a
  * megabyte. At the total the amount is the published label's own number, so a
  * finished download reads exactly the label the block shows.
  */
-function megabytesLabel(bytes: number): string {
-  if (bytes >= SPEECH_MODEL_TOTAL_BYTES) return SPEECH_MODEL_TOTAL_LABEL.replace(" MB", "");
+function megabytesLabel(bytes: number, manifest: SpeechModelManifest): string {
+  if (bytes >= totalBytes(manifest)) return manifest.totalLabel.replace(" MB", "");
 
   return (bytes / 1_000_000).toFixed(1);
 }
 
 /** The block's one status line, by readiness state. */
-function statusLine(state: VoiceReadinessState): string {
+function statusLine(state: VoiceReadinessState, manifest: SpeechModelManifest): string {
   switch (state.status) {
     case "not-downloaded":
       return "Not downloaded";
     case "downloading":
-      return `Downloading ${megabytesLabel(state.bytes)} of ${SPEECH_MODEL_TOTAL_LABEL}`;
+      return `Downloading ${megabytesLabel(state.bytes, manifest)} of ${manifest.totalLabel}`;
     case "verifying":
       return "Verifying";
     case "ready":
@@ -48,9 +53,11 @@ function statusLine(state: VoiceReadinessState): string {
   }
 }
 
-/** The determinate bar's value, as whole percent of the published total. */
-function progressPercent(bytes: number): number {
-  return Math.min(100, Math.round((bytes / SPEECH_MODEL_TOTAL_BYTES) * 100));
+/** One file's determinate bar value, as whole percent of its published size. */
+function filePercent(file: VoiceFileProgress): number {
+  if (file.totalBytes <= 0) return 100;
+
+  return Math.min(100, Math.round((file.bytes / file.totalBytes) * 100));
 }
 
 /** The delivery's one sentence, or a calm fallback when it carried none. */
@@ -59,16 +66,18 @@ function failureSentence(caught: unknown): string {
 }
 
 /**
- * The download's determinate bar. The shared `Progress` draws the fill, but it
+ * One file's determinate bar. The shared `Progress` draws the fill, but it
  * reads its value on the indicator alone; the wrapper carries the one role and
  * value a screen reader announces, so the bar is read as 28%, not as empty.
+ * The label counts files rather than naming them, so no model name reaches
+ * the screen.
  */
-function DownloadProgress({ percent }: { percent: number }) {
+function DownloadProgress({ percent, label }: { percent: number; label: string }) {
   return (
     <View
       accessible
       role="progressbar"
-      accessibilityLabel="Voice Feature download progress"
+      accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: 100, now: percent }}
     >
       <Progress value={percent} accessible={false} role={undefined} />
@@ -115,12 +124,13 @@ function PrimaryAction({
 
 /**
  * The Voice Feature's one screen, reached from the Library's gear in the flag
- * build: one block naming the feature and its 82.7 MB, the readiness status
- * line, the determinate download bar and its bytes while downloading, and the
- * one action the state allows. Download and Retry perform the delivery;
- * Delete asks on the shared sheet before it removes anything. The readiness
- * rule is the speech package's `voiceReadinessReducer`, and the question is
- * this surface's reducer. No model name reaches the screen.
+ * build: one block naming the feature and its manifest's one total, the
+ * readiness status line, one determinate bar per manifest file while
+ * downloading, and the one action the state allows. Download and Retry perform
+ * the delivery; Delete asks on the shared sheet before it removes anything.
+ * The readiness rule is the speech package's `voiceReadinessReducer`, built
+ * over the delivery's manifest, and the question is this surface's reducer. No
+ * model name reaches the screen.
  */
 export function VoiceFeatureScreen({ speech }: { speech: Speech }) {
   // One call per declared effect; the delivery's answer comes back as the fact
@@ -159,11 +169,10 @@ export function VoiceFeatureScreen({ speech }: { speech: Speech }) {
     }
   };
 
-  const [state, send] = useReducerRunner(
-    voiceFeatureReducer,
-    createInitialVoiceFeatureState,
-    perform,
-  );
+  const manifest = speech.delivery.manifest;
+  const reducer = useMemo(() => createVoiceFeatureReducer(manifest.files), [manifest.files]);
+
+  const [state, send] = useReducerRunner(reducer, createInitialVoiceFeatureState, perform);
 
   // The screen opens by reading the one disk the shared delivery owns, so a
   // download that survived the last launch is ready or resumable at once.
@@ -211,12 +220,20 @@ export function VoiceFeatureScreen({ speech }: { speech: Speech }) {
           <View testID="voice-feature-block" className="border-border gap-3 rounded-xl border p-4">
             <Text variant="h4">Voice Feature</Text>
             <Text variant="mono" className="text-muted-foreground">
-              {SPEECH_MODEL_TOTAL_LABEL}
+              {manifest.totalLabel}
             </Text>
-            <Text>{statusLine(state.readiness)}</Text>
+            <Text>{statusLine(state.readiness, manifest)}</Text>
 
             {state.readiness.status === "downloading" ? (
-              <DownloadProgress percent={progressPercent(state.readiness.bytes)} />
+              <View className="gap-2">
+                {state.readiness.files.map((file, index, files) => (
+                  <DownloadProgress
+                    key={file.fileName}
+                    percent={filePercent(file)}
+                    label={`Voice Feature download progress, file ${index + 1} of ${files.length}`}
+                  />
+                ))}
+              </View>
             ) : null}
 
             {state.readiness.status === "failed" ? (

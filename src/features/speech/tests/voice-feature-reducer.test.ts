@@ -1,8 +1,15 @@
 import { createReducerTester } from "@/shared/testing/reducer-tester";
-import { createInitialVoiceFeatureState, voiceFeatureReducer } from "../lib/voice-feature-reducer";
+import { SPEECH_MODEL_FILES } from "../lib/model-manifest";
+import {
+  createInitialVoiceFeatureState,
+  createVoiceFeatureReducer,
+} from "../lib/voice-feature-reducer";
 
 function feature() {
-  return createReducerTester(voiceFeatureReducer, createInitialVoiceFeatureState());
+  return createReducerTester(
+    createVoiceFeatureReducer(SPEECH_MODEL_FILES),
+    createInitialVoiceFeatureState(),
+  );
 }
 
 describe("the Voice Feature screen", () => {

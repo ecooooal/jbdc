@@ -125,7 +125,7 @@ What a Dictation shows once the Owner stops: the whole Transcript, settled in in
 _Avoid_: final transcript, settled text, result text
 
 **Voice Feature**:
-The speech models as one thing the Owner downloads, sees, and deletes from the Library's gear menu: 82.7 MB, verified against a published checksum, and named no more specifically anywhere in the interface. Its readiness is one state shared by the Edit control and the Voice Feature screen.
+The models as one thing the Owner downloads, sees, and deletes from the Library's gear menu: 662 MB, verified against a published checksum, and named no more specifically anywhere in the interface. Its readiness is one state shared by the Edit control and the Voice Feature screen.
 _Avoid_: speech pack, model pack, voice model, Whisper, Silero
 
 ## Operations

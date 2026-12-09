@@ -288,7 +288,7 @@ The one package permitted to import both the speech and extraction stacks. The p
 The speech package's `SpeechEngine` contract: it prepares and releases the resident whisper and VAD contexts, starts and stops one recording, and reports drafts, finals, the settled Transcript, the time limit, and failures through one event channel. The limit is the one automatic ending, and a settled Transcript with no text is the "Nothing heard" notice's one fact; there is no silence event. The real engine wraps whisper.rn; CI injects the fake from the speech package's testing entry, so no screen or test names the implementation.
 
 **readiness**:
-The Voice Feature's download state, owned by the speech package's `voiceReadinessReducer`: not downloaded (with any resumable bytes), downloading with the aggregate bytes, verifying, ready, deleting, or failed. It is the one state the Edit control and the Voice Feature screen read, so a download started on one is visible on the other on return.
+The Voice Feature's download state, owned by the speech package's `voiceReadinessReducer`, built over the delivery's manifest: not downloaded (with any resumable bytes), downloading with the aggregate bytes and each manifest file's own progress, verifying, ready, deleting, or failed. It is the one state the Edit control and the Voice Feature screen read, so a download started on one is visible on the other on return.
 _Avoid_: status — the domain glossary owns that word for a Design's standing.
 
 **diagnostics**:

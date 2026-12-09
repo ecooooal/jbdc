@@ -1,12 +1,30 @@
 import { createReducerTester } from "@/shared/testing/reducer-tester";
+import { SPEECH_MODEL_FILES } from "../lib/model-manifest";
 import {
   createInitialVoiceReadinessState,
-  voiceReadinessReducer,
+  createVoiceReadinessReducer,
 } from "../lib/voice-readiness-reducer";
 
+const [WHISPER, VAD] = SPEECH_MODEL_FILES;
+
 function readiness() {
-  return createReducerTester(voiceReadinessReducer, createInitialVoiceReadinessState());
+  return createReducerTester(
+    createVoiceReadinessReducer(SPEECH_MODEL_FILES),
+    createInitialVoiceReadinessState(),
+  );
 }
+
+/** A downloading state's files at zero, both incomplete. */
+const ZERO_FILES = [
+  { fileName: WHISPER.fileName, bytes: 0, totalBytes: WHISPER.bytes, complete: false },
+  { fileName: VAD.fileName, bytes: 0, totalBytes: VAD.bytes, complete: false },
+];
+
+/** The same files with 12.4 MB into the first. */
+const PROGRESS_FILES = [
+  { fileName: WHISPER.fileName, bytes: 12_400_000, totalBytes: WHISPER.bytes, complete: false },
+  { fileName: VAD.fileName, bytes: 0, totalBytes: VAD.bytes, complete: false },
+];
 
 describe("voice readiness", () => {
   test("a download starts at the bytes already on disk", () => {
@@ -15,18 +33,44 @@ describe("voice readiness", () => {
     tester.send({ type: "readiness-read", ready: false, resumableBytes: 0 });
     tester.send({ type: "download-pressed" });
 
-    expect(tester.getState()).toEqual({ status: "downloading", bytes: 0 });
+    expect(tester.getState()).toEqual({ status: "downloading", bytes: 0, files: ZERO_FILES });
     expect(tester.getEffects()).toEqual([{ type: "download" }]);
   });
 
-  test("progress reports the aggregate bytes while downloading", () => {
+  test("progress splits the aggregate bytes into each file's own share", () => {
     const tester = readiness();
 
     tester.send({ type: "readiness-read", ready: false, resumableBytes: 0 });
     tester.send({ type: "download-pressed" });
     tester.send({ type: "download-progress", bytes: 12_400_000 });
 
-    expect(tester.getState()).toEqual({ status: "downloading", bytes: 12_400_000 });
+    expect(tester.getState()).toEqual({
+      status: "downloading",
+      bytes: 12_400_000,
+      files: PROGRESS_FILES,
+    });
+  });
+
+  test("a file that reaches its published size reads complete before the next starts", () => {
+    const tester = readiness();
+
+    tester.send({ type: "readiness-read", ready: false, resumableBytes: 0 });
+    tester.send({ type: "download-pressed" });
+    tester.send({ type: "download-progress", bytes: WHISPER.bytes + 1_000 });
+
+    expect(tester.getState()).toEqual({
+      status: "downloading",
+      bytes: WHISPER.bytes + 1_000,
+      files: [
+        {
+          fileName: WHISPER.fileName,
+          bytes: WHISPER.bytes,
+          totalBytes: WHISPER.bytes,
+          complete: true,
+        },
+        { fileName: VAD.fileName, bytes: 1_000, totalBytes: VAD.bytes, complete: false },
+      ],
+    });
   });
 
   test("a read arriving during a download leaves it downloading with its bytes", () => {
@@ -37,7 +81,11 @@ describe("voice readiness", () => {
     tester.send({ type: "download-progress", bytes: 12_400_000 });
     tester.send({ type: "readiness-read", ready: false, resumableBytes: 0 });
 
-    expect(tester.getState()).toEqual({ status: "downloading", bytes: 12_400_000 });
+    expect(tester.getState()).toEqual({
+      status: "downloading",
+      bytes: 12_400_000,
+      files: PROGRESS_FILES,
+    });
   });
 
   test("a finished download verifies before it is ready offline", () => {
@@ -71,7 +119,11 @@ describe("voice readiness", () => {
 
     tester.send({ type: "download-pressed" });
 
-    expect(tester.getState()).toEqual({ status: "downloading", bytes: 12_400_000 });
+    expect(tester.getState()).toEqual({
+      status: "downloading",
+      bytes: 12_400_000,
+      files: PROGRESS_FILES,
+    });
     expect(tester.getEffects()).toEqual([{ type: "download" }, { type: "download" }]);
   });
 
@@ -84,7 +136,11 @@ describe("voice readiness", () => {
 
     tester.send({ type: "download-pressed" });
 
-    expect(tester.getState()).toEqual({ status: "downloading", bytes: 12_400_000 });
+    expect(tester.getState()).toEqual({
+      status: "downloading",
+      bytes: 12_400_000,
+      files: PROGRESS_FILES,
+    });
   });
 
   test("a checksum mismatch reports a failure with Retry and no files kept", () => {
