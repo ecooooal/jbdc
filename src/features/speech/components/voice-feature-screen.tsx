@@ -128,8 +128,8 @@ function PrimaryAction({
  * readiness status line, one determinate bar per manifest file while
  * downloading, and the one action the state allows. Download and Retry perform
  * the delivery; Delete asks on the shared sheet before it removes anything.
- * The readiness rule is the speech package's `voiceReadinessReducer`, built
- * over the delivery's manifest, and the question is this surface's reducer. No
+ * The readiness rule is the speech package's `createVoiceReadinessReducer(files)`,
+ * built over the delivery's manifest, and the question is this surface's reducer. No
  * model name reaches the screen.
  */
 export function VoiceFeatureScreen({ speech }: { speech: Speech }) {
@@ -150,8 +150,22 @@ export function VoiceFeatureScreen({ speech }: { speech: Speech }) {
       case "verify":
         speech.delivery.verify().then(
           () => dispatch({ type: "verify-finished" }),
-          (caught: unknown) =>
-            dispatch({ type: "verify-failed", message: failureSentence(caught) }),
+          async (caught: unknown) => {
+            let resumableBytes = 0;
+
+            try {
+              const reading = await speech.delivery.read();
+              resumableBytes = reading.status === "not-downloaded" ? reading.resumableBytes : 0;
+            } catch {
+              resumableBytes = 0;
+            }
+
+            dispatch({
+              type: "verify-failed",
+              message: failureSentence(caught),
+              resumableBytes,
+            });
+          },
         );
         return;
 

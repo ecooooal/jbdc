@@ -36,17 +36,35 @@ describe("the Voice Feature's three-file delivery", () => {
     });
   });
 
-  test("a verified speech-only install resumes at the extraction model", async () => {
+  test("a speech-only install at published sizes resumes at the extraction model", async () => {
     const store = createFakeVoiceStore({
       sizes: { [WHISPER.fileName]: WHISPER.bytes, [VAD.fileName]: VAD.bytes },
-      digests: DIGESTS,
     });
     const reported: number[] = [];
 
     await delivery(store).download((bytes) => reported.push(bytes));
 
-    expect(store.downloads).toEqual([{ fileName: QWEN.fileName, resume: null }]);
+    expect(store.downloads.map(({ fileName }) => fileName)).toEqual([QWEN.fileName]);
     expect(reported).toEqual([WHISPER.bytes, SPEECH_BYTES, TOTAL_BYTES]);
+  });
+
+  test("verify deletes a right-sized file with the wrong digest and the next download re-fetches only it", async () => {
+    const store = createFakeVoiceStore({
+      sizes: {
+        [WHISPER.fileName]: WHISPER.bytes,
+        [VAD.fileName]: VAD.bytes,
+        [QWEN.fileName]: QWEN.bytes,
+      },
+      digests: { ...DIGESTS, [VAD.fileName]: "not-the-hash" },
+    });
+    const feature = delivery(store);
+
+    await expect(feature.verify()).rejects.toMatchObject({ stage: "model" });
+    expect(store.deleted).toEqual([VAD.fileName]);
+
+    await feature.download(() => {});
+
+    expect(store.downloads.map(({ fileName }) => fileName)).toEqual([VAD.fileName]);
   });
 
   test("a partial extraction file resumes from its saved token", async () => {
@@ -57,7 +75,6 @@ describe("the Voice Feature's three-file delivery", () => {
         [QWEN.fileName]: 300_000_000,
       },
       resumes: { [QWEN.fileName]: "300000000" },
-      digests: DIGESTS,
     });
 
     await delivery(store).download(() => {});

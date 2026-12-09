@@ -36,7 +36,7 @@ export type VoiceReadinessEvent =
   | { type: "download-finished" }
   | { type: "download-failed"; message: string }
   | { type: "verify-finished" }
-  | { type: "verify-failed"; message: string }
+  | { type: "verify-failed"; message: string; resumableBytes: number }
   | { type: "delete-pressed" }
   | { type: "deleted" }
   | { type: "delete-failed" };
@@ -138,9 +138,14 @@ export function createVoiceReadinessReducer(files: readonly SpeechModelFile[]) {
         if (state.status !== "verifying") return answer(state);
         return answer({ status: "ready" });
       case "verify-failed":
-        // A mismatch deletes the bad file, so there is nothing to resume.
+        // A mismatch deletes only the failing file; the surviving bytes are
+        // Retry's start.
         if (state.status !== "verifying") return answer(state);
-        return answer({ status: "failed", message: event.message, resumableBytes: 0 });
+        return answer({
+          status: "failed",
+          message: event.message,
+          resumableBytes: event.resumableBytes,
+        });
       case "delete-pressed":
         if (state.status !== "ready") return answer(state);
         return answer({ status: "deleting" }, { type: "delete" });

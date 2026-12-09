@@ -26,6 +26,14 @@ const PROGRESS_FILES = [
   { fileName: VAD.fileName, bytes: 0, totalBytes: VAD.bytes, complete: false },
 ];
 
+/** Both files at their published sizes: the manifest's total. */
+const COMPLETE_FILES = [
+  { fileName: WHISPER.fileName, bytes: WHISPER.bytes, totalBytes: WHISPER.bytes, complete: true },
+  { fileName: VAD.fileName, bytes: VAD.bytes, totalBytes: VAD.bytes, complete: true },
+];
+
+const MANIFEST_BYTES = WHISPER.bytes + VAD.bytes;
+
 describe("voice readiness", () => {
   test("a download starts at the bytes already on disk", () => {
     const tester = readiness();
@@ -103,6 +111,45 @@ describe("voice readiness", () => {
     expect(tester.getState()).toEqual({ status: "ready" });
   });
 
+  test("a partial download that reaches the manifest total is still not ready", () => {
+    const tester = readiness();
+
+    tester.send({ type: "readiness-read", ready: false, resumableBytes: 12_400_000 });
+    tester.send({ type: "download-pressed" });
+    tester.send({ type: "download-progress", bytes: MANIFEST_BYTES });
+
+    expect(tester.getState()).toEqual({
+      status: "downloading",
+      bytes: MANIFEST_BYTES,
+      files: COMPLETE_FILES,
+    });
+
+    tester.send({ type: "download-finished" });
+
+    expect(tester.getState()).toEqual({ status: "verifying" });
+
+    tester.send({ type: "verify-finished" });
+
+    expect(tester.getState()).toEqual({ status: "ready" });
+  });
+
+  test("a reading is ready only when it says ready, and carries its bytes otherwise", () => {
+    const partial = readiness();
+
+    partial.send({ type: "readiness-read", ready: false, resumableBytes: 12_400_000 });
+
+    expect(partial.getState()).toEqual({
+      status: "not-downloaded",
+      resumableBytes: 12_400_000,
+    });
+
+    const verified = readiness();
+
+    verified.send({ type: "readiness-read", ready: true, resumableBytes: 0 });
+
+    expect(verified.getState()).toEqual({ status: "ready" });
+  });
+
   test("a failed download keeps its bytes and a retry resumes them", () => {
     const tester = readiness();
 
@@ -143,18 +190,22 @@ describe("voice readiness", () => {
     });
   });
 
-  test("a checksum mismatch reports a failure with Retry and no files kept", () => {
+  test("a checksum mismatch reports a failure with Retry and keeps the surviving bytes", () => {
     const tester = readiness();
 
     tester.send({ type: "readiness-read", ready: false, resumableBytes: 0 });
     tester.send({ type: "download-pressed" });
     tester.send({ type: "download-finished" });
-    tester.send({ type: "verify-failed", message: "The Voice Feature did not verify." });
+    tester.send({
+      type: "verify-failed",
+      message: "The Voice Feature did not verify.",
+      resumableBytes: WHISPER.bytes,
+    });
 
     expect(tester.getState()).toEqual({
       status: "failed",
       message: "The Voice Feature did not verify.",
-      resumableBytes: 0,
+      resumableBytes: WHISPER.bytes,
     });
     expect(tester.getEffects()).toEqual([{ type: "download" }, { type: "verify" }]);
   });
