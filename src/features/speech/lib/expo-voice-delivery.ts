@@ -1,7 +1,11 @@
 import { DownloadTask, type DownloadPauseState } from "expo-file-system";
 import { Platform } from "react-native";
 import type { VoiceDelivery } from "./contracts";
-import type { SpeechModelFile } from "./model-manifest";
+import {
+  SPEECH_MODEL_MANIFEST,
+  type SpeechModelFile,
+  type SpeechModelManifest,
+} from "./model-manifest";
 import {
   createVoiceDelivery,
   type VoiceDownloadResume,
@@ -160,7 +164,9 @@ function createExpoVoiceFileStore(): VoiceFileStore {
   };
 }
 
-/** The real Voice Feature delivery the app root injects. */
-export function createExpoVoiceDelivery(): VoiceDelivery {
-  return createVoiceDelivery(createExpoVoiceFileStore());
+/** The real Voice Feature delivery the app root injects, over the app's manifest. */
+export function createExpoVoiceDelivery(
+  manifest: SpeechModelManifest = SPEECH_MODEL_MANIFEST,
+): VoiceDelivery {
+  return createVoiceDelivery(createExpoVoiceFileStore(), manifest);
 }

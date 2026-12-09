@@ -5,6 +5,8 @@
  * or the database.
  */
 
+import type { SpeechModelManifest } from "./model-manifest";
+
 /** The stage a speech failure belongs to; the dictation surface's caption shows the message. */
 export type SttErrorStage = "permission" | "model" | "engine" | "audio";
 
@@ -140,11 +142,13 @@ export type VoiceDeliveryReading =
 
 /**
  * The Voice Feature's files. `download` resumes from the savable token it kept
- * beside the models; `verify` checks both files against the manifest; `delete`
- * removes both. Failures arrive as `SttError` stage `model`.
+ * beside the models; `verify` checks every file against the manifest; `delete`
+ * removes them all. Failures arrive as `SttError` stage `model`.
  */
 export type VoiceDelivery = {
-  /** Reads the disk: both verified files, or an absence with any resumable bytes. */
+  /** The files this delivery carries, in download order, and their one total label. */
+  readonly manifest: SpeechModelManifest;
+  /** Reads the disk: every verified file, or an absence with any resumable bytes. */
   read(): Promise<VoiceDeliveryReading>;
   /** Resumes or starts the download, reporting the aggregate bytes as they land. */
   download(onProgress: (bytes: number) => void): Promise<void>;

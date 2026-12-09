@@ -1,8 +1,9 @@
 /**
- * The Voice Feature's files. The names, sizes, hashes, and URLs are the
+ * The speech stack's files. The names, sizes, hashes, and URLs are the
  * published Hugging Face content, and both URLs pin a commit revision because
- * `main` is not stable. The interface never shows any of this: sizes and names
- * live here, and the screen says only "Voice Feature" and "82.7 MB".
+ * `main` is not stable. This is the two-file manifest the speech package tests
+ * against; the app's Voice Feature carries the pipeline's three-file manifest,
+ * and the interface never shows any of these names.
  */
 
 /** The published whisper.cpp revision that holds `ggml-base.en-q8_0.bin`. */
@@ -43,3 +44,16 @@ export const SPEECH_MODEL_TOTAL_BYTES = SPEECH_MODEL_FILES.reduce(
 
 /** The one label the Owner sees; the Voice Feature screen never divides bytes. */
 export const SPEECH_MODEL_TOTAL_LABEL = "82.7 MB";
+
+/** A delivery's manifest: its files in download order and their one label. */
+export type SpeechModelManifest = {
+  files: readonly SpeechModelFile[];
+  /** The total's one label; the screen shows it instead of dividing bytes. */
+  totalLabel: string;
+};
+
+/** The speech stack's own manifest, the default for the delivery rule. */
+export const SPEECH_MODEL_MANIFEST: SpeechModelManifest = {
+  files: SPEECH_MODEL_FILES,
+  totalLabel: SPEECH_MODEL_TOTAL_LABEL,
+};

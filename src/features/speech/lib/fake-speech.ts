@@ -12,12 +12,14 @@ import {
   type VoiceDeliveryReading,
 } from "./contracts";
 import { rawFinalPreview } from "./dictation-run";
-import { SPEECH_MODEL_TOTAL_BYTES } from "./model-manifest";
+import { SPEECH_MODEL_MANIFEST, type SpeechModelManifest } from "./model-manifest";
 
 /** What a rendered suite wants the fake speech object to start as. */
 export type FakeSpeechOptions = {
   /** What the microphone request answers; a denial is the permission stage error. */
   permission?: "granted" | "denied";
+  /** The files the fake delivery carries; the speech manifest unless a suite asks otherwise. */
+  manifest?: SpeechModelManifest;
   /** What the disk holds when the surface opens. */
   readiness?: VoiceDeliveryReading;
   /**
@@ -88,6 +90,8 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
   /** The drafts and finals this recording has reported, by slice. */
   const slices = new Map<number, { text: string; final: boolean }>();
 
+  const manifest = options.manifest ?? SPEECH_MODEL_MANIFEST;
+  const totalBytes = manifest.files.reduce((total, file) => total + file.bytes, 0);
   const permission = options.permission ?? "granted";
   let verified = options.readiness?.status === "ready";
   let downloaded = verified;
@@ -218,12 +222,14 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
   };
 
   const delivery: VoiceDelivery = {
+    manifest,
+
     async read() {
       if (verified) return { status: "ready" };
 
       return {
         status: "not-downloaded",
-        resumableBytes: downloaded ? SPEECH_MODEL_TOTAL_BYTES : resumableBytes,
+        resumableBytes: downloaded ? totalBytes : resumableBytes,
       };
     },
 
@@ -233,13 +239,13 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
           held = { onProgress, resolve, reject };
         });
         downloaded = true;
-        resumableBytes = SPEECH_MODEL_TOTAL_BYTES;
+        resumableBytes = totalBytes;
         return;
       }
 
-      onProgress(SPEECH_MODEL_TOTAL_BYTES);
+      onProgress(totalBytes);
       downloaded = true;
-      resumableBytes = SPEECH_MODEL_TOTAL_BYTES;
+      resumableBytes = totalBytes;
     },
 
     async verify() {
@@ -291,7 +297,7 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
   };
 
   function reportDownloadProgress(bytes: number): void {
-    held?.onProgress(Math.min(Math.max(bytes, 0), SPEECH_MODEL_TOTAL_BYTES));
+    held?.onProgress(Math.min(Math.max(bytes, 0), totalBytes));
   }
 
   function finishDownload(): void {
@@ -300,9 +306,9 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
     held = null;
     if (!pending) return;
 
-    pending.onProgress(SPEECH_MODEL_TOTAL_BYTES);
+    pending.onProgress(totalBytes);
     downloaded = true;
-    resumableBytes = SPEECH_MODEL_TOTAL_BYTES;
+    resumableBytes = totalBytes;
     pending.resolve();
   }
 

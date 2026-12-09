@@ -7,7 +7,11 @@
  */
 
 import { SttError, type VoiceDelivery } from "./contracts";
-import { SPEECH_MODEL_FILES, type SpeechModelFile } from "./model-manifest";
+import {
+  SPEECH_MODEL_MANIFEST,
+  type SpeechModelFile,
+  type SpeechModelManifest,
+} from "./model-manifest";
 
 /** One file's resumable state, kept beside the models between attempts. */
 export type VoiceDownloadResume = {
@@ -45,8 +49,8 @@ const DOWNLOAD_DAMAGED = "The Voice Feature download is damaged. Try again.";
 const DELETE_FAILED = "The Voice Feature could not be deleted.";
 
 /** The bytes of every file on disk, counting a short file as what it holds. */
-function bytesOnDisk(store: VoiceFileStore): number {
-  return SPEECH_MODEL_FILES.reduce((total, file) => {
+function bytesOnDisk(store: VoiceFileStore, files: readonly SpeechModelFile[]): number {
+  return files.reduce((total, file) => {
     const size = store.size(file.fileName) ?? 0;
 
     return total + Math.min(Math.max(size, 0), file.bytes);
@@ -54,22 +58,29 @@ function bytesOnDisk(store: VoiceFileStore): number {
 }
 
 /**
- * The real delivery's rule: a reading trusts the files' published sizes, a
+ * The real delivery's rule, parameterized over the manifest it fetches and the
+ * store it fetches through: a reading trusts the files' published sizes, a
  * download resumes each file from the token kept beside the models and reports
  * the aggregate bytes, verification deletes a file that fails its SHA-256, and
- * deletion removes the files and their tokens. Failures are `model` stage
- * errors, so the Voice Feature screen has one sentence to show.
+ * deletion removes the files and their tokens. Both stacks share it, and the
+ * speech suites drive it with the speech manifest's default. Failures are
+ * `model` stage errors, so the Voice Feature screen has one sentence to show.
  */
-export function createVoiceDelivery(store: VoiceFileStore): VoiceDelivery {
+export function createVoiceDelivery(
+  store: VoiceFileStore,
+  manifest: SpeechModelManifest = SPEECH_MODEL_MANIFEST,
+): VoiceDelivery {
+  const files = manifest.files;
+
   return {
+    manifest,
+
     async read() {
-      const complete = SPEECH_MODEL_FILES.every(
-        (file) => (store.size(file.fileName) ?? 0) >= file.bytes,
-      );
+      const complete = files.every((file) => (store.size(file.fileName) ?? 0) >= file.bytes);
 
       return complete
         ? { status: "ready" }
-        : { status: "not-downloaded", resumableBytes: bytesOnDisk(store) };
+        : { status: "not-downloaded", resumableBytes: bytesOnDisk(store, files) };
     },
 
     async download(onProgress) {
@@ -84,7 +95,7 @@ export function createVoiceDelivery(store: VoiceFileStore): VoiceDelivery {
         onProgress(bytes);
       };
 
-      for (const file of SPEECH_MODEL_FILES) {
+      for (const file of files) {
         const size = store.size(file.fileName) ?? 0;
 
         if (size >= file.bytes) {
@@ -117,13 +128,13 @@ export function createVoiceDelivery(store: VoiceFileStore): VoiceDelivery {
     },
 
     async verify() {
-      for (const file of SPEECH_MODEL_FILES) {
+      for (const file of files) {
         if ((store.size(file.fileName) ?? 0) < file.bytes) {
           throw new SttError("model", DOWNLOAD_INCOMPLETE);
         }
       }
 
-      for (const file of SPEECH_MODEL_FILES) {
+      for (const file of files) {
         let digest: string;
 
         try {
@@ -146,7 +157,7 @@ export function createVoiceDelivery(store: VoiceFileStore): VoiceDelivery {
     },
 
     async delete() {
-      for (const file of SPEECH_MODEL_FILES) {
+      for (const file of files) {
         try {
           store.delete(file.fileName);
         } catch {
