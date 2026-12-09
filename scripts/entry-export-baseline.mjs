@@ -10,4 +10,14 @@
  * lands on the same slice. Its comment names the consuming work, and it is
  * removed as that work imports the name.
  */
-export const baseline = {};
+export const baseline = {
+  // The extraction package's public seam (CODING_STANDARDS.md, #175). #179
+  // assembles the field list and calls the rules pass and the normalizer; its
+  // state machine surfaces an ExtractError. Remove each name as #179 imports it.
+  "src/features/extraction/index.ts": [
+    "Candidates",
+    "ExtractError",
+    "FieldDef",
+    "normalizeCandidates",
+  ],
+};

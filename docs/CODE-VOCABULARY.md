@@ -259,6 +259,19 @@ _Note_: the palettes live in `src/global.css`; `src/shared/lib/theme.ts` derives
 **the FAB**:
 The Library's floating action button in the bottom corner: one 56px Deep Wood circle carrying a plus, opening the create screen in one press. It owns add now that the header carries no create button, and it is present on every filtered result. It keeps one corner at every density, and the single view's panel leaves that corner clear.
 
+## The extraction
+
+The driver-free half below the frozen Transcript seam. The pipeline assembles the field list; nothing here knows the Design form.
+
+**FieldDef**:
+`src/features/extraction/lib/contracts.ts`: one field the extraction passes are offered — the Design field's key, the form's own label, its kind (`line`, `paragraph`, the form's multiline flag, or `choice`), the live taxonomy names as options for a choice, its authority (`rule` or `llm`, never both), the rule that owns it, and the plain-language hint the prompt restates. It carries no Design-form knowledge; the pipeline builds it.
+
+**Candidates**:
+`Record<string, string>`: the values a pass proposes before anything is applied. A key present means the transcript mentioned that field; an omitted key means it did not, never a placeholder. The rules pass and the extractor are disjoint by field authority, so the merge is a plain union.
+
+**ExtractError**:
+`{ stage: "init" | "generate" | "parse" | "timeout"; message: string }`: how an extraction run fails. The stage names where it failed and the message is the one sentence a surface can show; a truncated generation is a hard error, never a partial candidate set.
+
 ## The speech
 
 **speech engine**:
