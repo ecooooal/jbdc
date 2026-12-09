@@ -58,14 +58,14 @@ Issue both sub-agent calls together, in the foreground, and aggregate the report
 - The full diff command and commit list.
 - The ticket body, then the absolute path of the file holding the parent's `## Decisions` verbatim, with an instruction to read it in full before judging — a decision that mandates a pattern is the same **Conflict** the step rule names, so the axis cannot judge one it was not given.
 - The list of standards-source files you found in step 3 (ADR sweep included), and the absolute path to `.agents/skills/code-review/smell-baseline.md` with an instruction to read it in full and apply it.
-- The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Before calling a finding hard, check the ticket body you were given: a pattern the ticket's own step mandates is a **Conflict**, not a violation — name the step and the rule. Skip anything tooling enforces. Under 400 words."
+- The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Before calling a finding hard, check the ticket body you were given: a pattern the ticket's own step mandates is a **Conflict**, not a violation — name the step and the rule. Skip anything tooling enforces. Under 400 words. Do not invoke code-review or spawn additional agents: perform this review directly."
 
 **Spec sub-agent prompt** should include:
 
 - The diff command and commit list.
 - The fetched contents of the spec, then the absolute path of the file holding the parent's `## Decisions` verbatim, with an instruction to read it in full and never summarise it: when a ticket says the decisions are "not copied here", a paraphrase is the axis's only copy of a binding literal, and that is how one disappears.
 - `CODING_STANDARDS.md` and `DESIGN.md`, to resolve conflicts only: a criterion — or a parent `## Decisions` line — that a repo doc forbids or overrides is a **Conflict**, not a miss. Name the criterion, the doc, and the winner (repo docs win on imports; `DESIGN.md` wins on visual decisions). Do not report standards findings.
-- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. For every repo-verifiable acceptance criterion, name the test or command that proves it, or mark it not met; do not accept the implementer's claim without evidence. Quote the spec line for each finding. Under 400 words."
+- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. For every repo-verifiable acceptance criterion, name the test or command that proves it, or mark it not met; do not accept the implementer's claim without evidence. Quote the spec line for each finding. Under 400 words. Do not invoke code-review or spawn additional agents: perform this review directly."
 
 If the spec is missing, skip the Spec sub-agent and note this in the final report.
 
@@ -92,7 +92,7 @@ The clean path posts the same way `dispatch-repair` does — `--body-file`, neve
 
 ### 6. Re-review only the delta
 
-After the repair returns, do not repeat both axes. Re-run only the axis (or axes) that reported a **hard** violation, against `git diff <reviewed-sha>..HEAD`, with the same spec/standards sources but a delta-sized brief. Cosmetic findings are `Skip`: not re-reviewed and not repaired.
+After the repair returns, do not repeat both axes. Re-run the Standards axis on every delta — a repair writes new code, and the smells belong to this axis — against `git diff <reviewed-sha>..HEAD`, with the same standards sources but a delta-sized brief. Re-run the Spec axis only when it reported a **hard** violation; a repair that moves no acceptance criterion gives it nothing new to judge. Cosmetic findings are `Skip`: not re-reviewed and not repaired.
 
 Two review rounds is the normal ceiling: the first review, then the delta. More rounds signal that the first review's brief was too vague, not that the diff needs more reviewers. A still-broken Fix marks the ticket stalled: report it, and a plain still-broken Fix never earns another brief.
 
