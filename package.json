@@ -109,7 +109,7 @@
     "test": "jest",
     "map:check": "node scripts/check-architecture-map.mjs",
     "check:routes": "expo customize tsconfig.json && git diff --exit-code -- tsconfig.json",
-    "check": "pnpm check:routes && pnpm format:check && pnpm typecheck && pnpm lint && node scripts/check-feature-boundaries.mjs && node scripts/check-speech-boundary.mjs && node scripts/check-entry-exports.mjs && node scripts/check-frontend-state.mjs && node scripts/check-test-size.mjs && node scripts/check-retired-terms.mjs && node scripts/check-press-beat.mjs && pnpm test",
+    "check": "pnpm check:routes && pnpm format:check && pnpm typecheck && pnpm lint && node scripts/check-feature-boundaries.mjs && node scripts/check-speech-boundary.mjs && node scripts/check-entry-exports.mjs && node scripts/check-frontend-state.mjs && node scripts/check-test-size.mjs && node scripts/check-check-suites.mjs && node scripts/check-retired-terms.mjs && node scripts/check-press-beat.mjs && pnpm test",
     "db:generate": "drizzle-kit generate && node scripts/make-migrations-idempotent.mjs"
   },
   "private": true

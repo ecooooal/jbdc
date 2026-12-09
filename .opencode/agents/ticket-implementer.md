@@ -7,9 +7,6 @@ permissions:
     resource: "*"
     effect: allow
   - action: edit
-    resource: "*"
-    effect: allow
-  - action: edit
     resource: "*.env"
     effect: deny
   - action: edit
@@ -162,6 +159,7 @@ Overrides, which win over the skill text:
 - One commit per `## Steps` entry: `implement (#<n>): <the step's behaviour in one sentence>`. Never commit red. Never amend a pushed commit. Declare the steps and any exception commit (a rename, generated files, steering, a broken baseline) in your first response. Rewrite only your own commits on this ticket branch, before you report: fold a self-correction into its step, and give a rename or generated file its own commit. Record `git rev-parse HEAD^{tree}` before the rewrite; a shape-only rewrite keeps that tree, a content rewrite changes it — run `pnpm check` and report both hashes. Never add a `fix (#<n>)` commit after a step.
 - Use `jest --maxWorkers=2` for test runs.
 - Touch only files this ticket needs. Adjacent work is reported, not done.
+- Write only inside your worktree. A path outside it — the primary checkout, a gitignored working note such as `docs/temp/` — is read-only to you: report the criterion as unmet instead, even when the ticket names the file.
 - If a tool answers `permission.rejected`, do not retry it and do not work around it. Report which action was denied and stop if the ticket cannot continue without it.
 - If the ticket has no `## Steps` section, if an acceptance criterion is impossible as written, or if a decision belongs to the user: stop and report. Never invent steps or widen scope.
 

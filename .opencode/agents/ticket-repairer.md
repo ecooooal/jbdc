@@ -7,9 +7,6 @@ permissions:
     resource: "*"
     effect: allow
   - action: edit
-    resource: "*"
-    effect: allow
-  - action: edit
     resource: "*.env"
     effect: deny
   - action: edit
@@ -158,7 +155,8 @@ The repo's Frontend Skill Gate denies a frontend edit until all three have loade
 One item at a time, in the brief's order. Where an item names a behaviour, add the failing test first, then the
 change that makes it pass. Run that test file, then `pnpm check` before the commit.
 
-Touch only the files the `Fix` items need. An adjacent problem you notice is reported, not fixed. If an item cannot
+Touch only the files the `Fix` items need. Write only inside your worktree; a path outside it is
+read-only to you. An adjacent problem you notice is reported, not fixed. If an item cannot
 be done as written — it contradicts another item, contradicts the ticket, or would break an acceptance criterion —
 leave it undone and say why; never invent a different fix and never widen the ticket. Never run an app criterion and
 never touch the device, emulator, `adb`, Metro, or the installed build.

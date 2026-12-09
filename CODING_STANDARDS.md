@@ -102,6 +102,11 @@ checked is not a source.
 
 ## Tests
 
+- **A check script ships with a suite.** A `scripts/check-*.mjs` guard is code,
+  so its rules land with a test that drives it as a command over a fixture,
+  as `scripts/check-speech-boundary.test.ts` does. `scripts/check-check-suites.mjs`
+  enforces it; its baseline names the guards that predate the rule, and each
+  name leaves the baseline as its suite lands.
 - **Use the real database.** `createTempDatabase()` and temp files from
   `@/features/database/testing`; do not mock the port or the driver.
 - **Test the invariant, not the implementation.** A test should fail if the

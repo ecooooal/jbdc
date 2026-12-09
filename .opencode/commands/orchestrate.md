@@ -60,10 +60,11 @@ gh issue view <n> --json number,title,state,body,labels,blockedBy \
 
 The body rides along in the same response: it feeds the step count (§4.1) and the path estimate (§2b), so read it from here instead of fetching the ticket again.
 
-When the body carries `## Parent`, fetch the parent's `## Implementation Decisions` with one
-`gh issue view <parent> --json body` and read each acceptance criterion against them. A criterion that
-contradicts a merged decision is a frontier stop: name the criterion and the decision, and ask before
-cutting the worktree. Keep the decisions for §4.2's review prompt.
+When the body carries `## Parent`, fetch the parent's decisions with one
+`gh issue view <parent> --json body` and read each acceptance criterion against them — the section is
+titled `## Decisions` in this repo's specs, and some parents title it `## Implementation Decisions`. A
+criterion that contradicts a merged decision is a frontier stop: name the criterion and the decision,
+and ask before cutting the worktree. Keep the decisions for §4.2's review prompt.
 
 Every app-verifiable criterion needs a named runner before the worktree is cut: a `pnpm device`
 command, a seed file, or a harness in the tree. A criterion with no runner is a frontier stop — name
@@ -71,6 +72,10 @@ the criterion and the missing runner, and ask whether to add a step for it or dr
 criterion whose only runner is a test the ticket cannot add is the same stop. A criterion nobody can
 run still ends the ticket `device-pending` after a full implement/review/repair cycle, so it is
 cheapest to find here.
+
+A repo criterion whose evidence is a gitignored file is the same stop: `git check-ignore -q <path>`
+answers yes, and no branch can carry the artifact, so the ticket cannot satisfy it. Name the file and
+the criterion, and ask whether to drop it or move the artifact into the tree.
 
 A ticket with no `## Parent` inherits the `## Decisions` of the ticket it is blocked by, when that
 blocker is itself a ticket (`## Steps` present) rather than a spec: read that section and hold it
@@ -169,7 +174,7 @@ pin — the tool call accepting the dispatch is not evidence. Redispatch against
 ## 4. Review each report
 
 1. `git -C /home/echo/workspace/wt/<n> log --oneline <base>..HEAD` — on the first review, compare the final commit list to the implementer's declared steps plus the exception commits it declared (a rename, generated files, steering, a broken baseline). Each step has one `implement (#<n>): behaviour` commit; each exception travels alone and was named in the first response. A missing step, an undeclared commit, or a step collapsed into another holds the ticket: send it back with the declared list; the repairer cannot add step commits. The one exception is a step whose code is forced by the previous step's signature change: it lands in that commit when the implementer named it in the first response, and its driving test still lands in its own step. After a repair the branch carries the same list plus one `review` commit; do not reapply the check to a delta review.
-2. Load the `code-review` skill and run it here, against the worktree: fixed point `<base>`, diff command `git -C /home/echo/workspace/wt/<n> diff <base>...HEAD`, commit list from the same worktree, spec the ticket itself (`gh issue view <n>`), plus the parent's `## Implementation Decisions` when the ticket carries a `## Parent`. The review axes inherit this session's model; a repair (§6) dispatches `ticket-repairer` with no `model`
+2. Load the `code-review` skill and run it here, against the worktree: fixed point `<base>`, diff command `git -C /home/echo/workspace/wt/<n> diff <base>...HEAD`, commit list from the same worktree, spec the ticket itself (`gh issue view <n>`), plus the parent's `## Decisions` (titled `## Implementation Decisions` in some parents) when the ticket carries a `## Parent`. The review axes inherit this session's model; a repair (§6) dispatches `ticket-repairer` with no `model`
 parameter, so its `#max` pin applies rather than the implementer's `#high`. You own its step 4: start the two axis subagents yourself. The harness permits one level of subagent, so they run at level one from here; a subagent that loaded this skill would need level two, and the harness refuses it. Its Standards axis covers the `CODING_STANDARDS.md` judgement calls; its Spec axis covers each acceptance criterion and flags anything outside the ticket's scope. Give the Standards axis the ticket body too, and say that the body is spec: wording it mandates — a doc citation, a commit subject, a field name — is not a standards breach, while a `## Decisions` bullet that asserts behaviour is a claim the review tests against the code and the docs it cites. Give the Spec axis `CODING_STANDARDS.md` and `DESIGN.md` to resolve conflicts only: a criterion a repo doc forbids or overrides is a **Conflict**, not a miss — name the criterion, the doc, and the winner. Repo docs win on imports; `DESIGN.md` wins on visual decisions.
 3. Skim the diff for scope; do not line-read it. `git diff --stat <base>...HEAD`, `git diff --name-only <base>...HEAD`, and the step subjects. Confirm the file set matches the ticket's package and screens; anything outside the ticket is a finding, not a bonus. The axes read the lines.
 4. Record which model dispatched the ticket: the report names it, and the repair runs the repairer's own
