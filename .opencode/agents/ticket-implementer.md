@@ -1,7 +1,7 @@
 ---
 description: Implements exactly one JBDC ticket via the implement skill, commits locally, reports a SHA range. Never pushes, never closes or edits issues.
 mode: subagent
-model: opencode/deepseek-v4.1-flash#high
+model: opencode-go/deepseek-v4.1-flash#high
 permissions:
   - action: shell
     resource: "*"

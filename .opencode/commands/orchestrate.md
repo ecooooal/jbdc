@@ -21,7 +21,7 @@ Tool note: `shell`, `read`, `write`, `edit`, and `subagent` are top-level tools 
 - At most 2 ticket subagents alive at once, implementers and repairers together.
 - #24 is the slice spec, not a ticket. Never dispatch it.
 - Ticket models: omit the `model` parameter on every ticket dispatch and repair — `ticket-implementer` pins
-  `opencode/deepseek-v4.1-flash#high` and `ticket-repairer` pins `opencode/deepseek-v4.1-flash#max` in their
+  `opencode-go/deepseek-v4.1-flash#high` and `ticket-repairer` pins `opencode-go/deepseek-v4.1-flash#max` in their
   agent files. Review axis subagents inherit this session's model.
 - The model a subagent ran is a recorded fact, read back in §8: `session_v2.model` in
   `~/.local/share/opencode/opencode.db` carries the `variant`, and `session_v2.tokens_reasoning` carries what
@@ -150,7 +150,7 @@ the slice.
 ## 3. Dispatch
 
 One subagent per ticket after the 2b gate passes: `agent: "ticket-implementer"`, `background: true`, and no
-`model` parameter — the agent file pins `opencode/deepseek-v4.1-flash#high`. Prompt:
+`model` parameter — the agent file pins `opencode-go/deepseek-v4.1-flash#high`. Prompt:
 
 ```
 #<n>. worktree /home/echo/workspace/wt/<n>, branch ticket/<n>-<slug>,
@@ -160,15 +160,15 @@ slice <slice>, base <sha>.
 Nothing else — the agent file carries the procedure. The `model` is a tool parameter, never prompt text.
 Do not paste skills into the prompt.
 
-Confirm the pinned variant took before the ticket spends its run:
+Confirm the pinned provider and variant took before the ticket spends its run:
 
 ```
 sqlite3 ~/.local/share/opencode/opencode.db \
-  "select model->>'$.variant' from session_v2 where title='Implement #<n>' order by time_created desc limit 1;"
+  "select model->>'$.providerID', model->>'$.variant' from session_v2 where title='Implement #<n>' order by time_created desc limit 1;"
 ```
 
-It must read `high` for an implementer. A null or any other variant means the dispatch dropped the
-pin — the tool call accepting the dispatch is not evidence. Redispatch against the same base on
+It must read `opencode-go|high` for an implementer. A null, another provider, or any other variant means the
+dispatch dropped the pin — the tool call accepting the dispatch is not evidence. Redispatch against the same base on
 §7's rejected-override path, and do not count an attempt.
 
 ## 4. Review each report
@@ -216,7 +216,7 @@ report, move on.
 
 Load `code-review`; its `dispatch-repair` step runs in this session. When the aggregate has `Fix` items, you write
 and post the brief, then dispatch one `ticket-repairer` on the same branch with no `model` parameter — its
-agent file pins `opencode/deepseek-v4.1-flash#max`; the skill owns the brief's
+agent file pins `opencode-go/deepseek-v4.1-flash#max`; the skill owns the brief's
 format and the one-round rule, and you own the judgement that produced the rows. `code-review` §6 then re-reviews
 the delta. A clean review posts a `Reviewed at <sha> — no Fix items` comment and returns.
 
@@ -259,18 +259,20 @@ Read the models back once, across the whole wave:
 
 ```
 sqlite3 -column ~/.local/share/opencode/opencode.db \
-  "select substr(title,1,34) as session, agent, model->>'$.variant' as variant,
+  "select substr(title,1,34) as session, agent,
+          model->>'$.providerID' as provider, model->>'$.variant' as variant,
           tokens_reasoning as reasoning, tokens_output as output
      from session_v2
     where parent_id = '$OPENCODE_SESSION_ID'
     order by time_created;"
 ```
 
-Implementer rows answer as `variant = high` and repairer rows as `variant = max`, each with reasoning tokens
-above zero. A null or mismatched variant means the dispatch dropped the pin, whatever the tool call
-accepted. The subagent's title is its dispatch `description` (§3's prompt fixes that as `Implement #<n>`), so
-a title filter for `Implement ticket%` matches nothing; read the ticket rows by `agent`. Review-axis sessions
-are also children of this session and inherit its model, so their variant is the session's, not a ticket pin's.
+Implementer rows answer as `provider = opencode-go, variant = high` and repairer rows as
+`provider = opencode-go, variant = max`, each with reasoning tokens above zero. A different provider, a null or
+mismatched variant means the dispatch dropped the pin, whatever the tool call accepted. The subagent's title is its
+dispatch `description` (§3's prompt fixes that as `Implement #<n>`), so a title filter for `Implement ticket%`
+matches nothing; read the ticket rows by `agent`. Review-axis sessions are also children of this session and inherit
+its model, so their provider and variant are the session's, not a ticket pin's.
 
 Held tickets, each with the blocking ticket and the path: `#<n> held behind #<m> (path)`.
 Then: integration branch name and tip, `pnpm check` result, tickets stalled or skipped with reasons, and the open question list.
