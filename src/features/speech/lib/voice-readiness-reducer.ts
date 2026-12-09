@@ -90,7 +90,7 @@ export function createVoiceReadinessReducer(files: readonly SpeechModelFile[]) {
    * starting over. Verification follows a finished download and either turns the
    * feature ready or deletes the bad file and offers Retry.
    */
-  return function voiceReadinessReducer(
+  return function readinessReducer(
     state: VoiceReadinessState,
     event: VoiceReadinessEvent,
   ): VoiceReadinessResult {

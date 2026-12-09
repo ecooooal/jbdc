@@ -205,6 +205,10 @@ const RETIRED = [
     phrase: "recording-rule",
     replacement: "RECORDING_LIMIT_MS in the speech contracts",
   },
+  {
+    phrase: "voiceReadinessReducer",
+    replacement: "createVoiceReadinessReducer(files)",
+  },
 ];
 
 /** Where prose and code are scanned; root-level Markdown is added below. */
@@ -234,6 +238,20 @@ function* scannedFiles() {
   for (const dir of SCAN_DIRS) yield* filesUnder(join(ROOT, dir));
 }
 
+/** True when a line mentions the phrase itself, not inside a longer word. */
+function mentions(lowerLine, phrase) {
+  const needle = phrase.toLowerCase();
+  let at = lowerLine.indexOf(needle);
+
+  while (at !== -1) {
+    // `createVoiceReadinessReducer` is the replacement, not a surviving copy.
+    if (at === 0 || !/[a-z]/.test(lowerLine[at - 1])) return true;
+    at = lowerLine.indexOf(needle, at + 1);
+  }
+
+  return false;
+}
+
 function main() {
   const hits = [];
 
@@ -243,7 +261,7 @@ function main() {
     lines.forEach((line, index) => {
       const lower = line.toLowerCase();
       for (const { phrase, replacement } of RETIRED) {
-        if (!lower.includes(phrase.toLowerCase())) continue;
+        if (!mentions(lower, phrase)) continue;
         hits.push({ file: relative(ROOT, file), line: index + 1, phrase, replacement });
       }
     });

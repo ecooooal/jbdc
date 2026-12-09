@@ -51,7 +51,7 @@ function answer(state: VoiceFeatureState, ...effects: VoiceFeatureEffect[]): Voi
  * readiness fact passes through the shared reducer unchanged.
  */
 export function createVoiceFeatureReducer(files: readonly SpeechModelFile[]) {
-  const voiceReadinessReducer = createVoiceReadinessReducer(files);
+  const readinessReducer = createVoiceReadinessReducer(files);
 
   return function voiceFeatureReducer(
     state: VoiceFeatureState,
@@ -74,7 +74,7 @@ export function createVoiceFeatureReducer(files: readonly SpeechModelFile[]) {
       case "delete-pressed": {
         if (!state.confirmingDelete) return answer(state);
 
-        const readiness = voiceReadinessReducer(state.readiness, event);
+        const readiness = readinessReducer(state.readiness, event);
 
         return answer(
           { readiness: readiness.state, confirmingDelete: false },
@@ -83,7 +83,7 @@ export function createVoiceFeatureReducer(files: readonly SpeechModelFile[]) {
       }
 
       default: {
-        const readiness = voiceReadinessReducer(state.readiness, event);
+        const readiness = readinessReducer(state.readiness, event);
 
         return answer({ ...state, readiness: readiness.state }, ...readiness.effects);
       }
