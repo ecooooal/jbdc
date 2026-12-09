@@ -272,6 +272,9 @@ The driver-free half below the frozen Transcript seam. The pipeline assembles th
 **ExtractError**:
 `{ stage: "init" | "generate" | "parse" | "timeout"; message: string }`: how an extraction run fails. The stage names where it failed and the message is the one sentence a surface can show; a truncated generation is a hard error, never a partial candidate set.
 
+**DeterministicPass**:
+`runDeterministicPass` at `src/features/extraction/lib/deterministic-pass.ts`: the offline rules pass. It reads the transcript and the field list and proposes Candidates only for fields whose authority is `rule`, matching the live taxonomy names supplied through `FieldDef.options` by whole name, ignoring casing and whitespace and preferring the longest live name when several match. A rule-owned field with no match is omitted, so it stays unchanged; the model never backfills it.
+
 ## The speech
 
 **speech engine**:

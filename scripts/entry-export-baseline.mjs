@@ -19,5 +19,6 @@ export const baseline = {
     "ExtractError",
     "FieldDef",
     "normalizeCandidates",
+    "runDeterministicPass",
   ],
 };

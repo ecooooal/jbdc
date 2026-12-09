@@ -6,4 +6,5 @@
  * package and speech. llama.rn enters at this package's expo seam.
  */
 export type { Candidates, ExtractError, FieldDef } from "./lib/contracts";
+export { runDeterministicPass } from "./lib/deterministic-pass";
 export { normalizeCandidates } from "./lib/normalizer";
