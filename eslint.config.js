@@ -20,6 +20,15 @@ const boundaryRules = {
   },
 };
 
+// The speech package learns nothing of fields (#174): only the Transcript
+// crosses into the extraction package, which owns llama.rn and FieldDef.
+// Relative escapes are resolved and checked by scripts/check-speech-boundary.mjs.
+const speechSeam = {
+  group: ["@/features/extraction", "@/features/extraction/**", "llama.rn"],
+  message:
+    "Speech learns nothing of fields (#174): only the Transcript crosses. The extraction package owns llama.rn and FieldDef.",
+};
+
 // `src/app` is routing only: a route renders a screen from a feature entry
 // point, so it never composes shared UI or reaches into a feature's components.
 const routesOnly = {
@@ -103,6 +112,12 @@ module.exports = defineConfig([
     files: ["src/app/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": restrictedImports([], [routesOnly]),
+    },
+  },
+  {
+    files: ["src/features/speech/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": restrictedImports([], [speechSeam]),
     },
   },
   {

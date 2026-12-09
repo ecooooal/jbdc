@@ -264,7 +264,7 @@ The Library's floating action button in the bottom corner: one 56px Deep Wood ci
 The driver-free half below the frozen Transcript seam. The pipeline assembles the field list; nothing here knows the Design form.
 
 **FieldDef**:
-`src/features/extraction/lib/contracts.ts`: one field the extraction passes are offered — the Design field's key, the form's own label, its kind (`line`, `paragraph`, the form's multiline flag, or `choice`), the live taxonomy names as options for a choice, its authority (`rule` or `llm`, never both), the rule that owns it, and the plain-language hint the prompt restates. It carries no Design-form knowledge; the pipeline builds it.
+`src/features/extraction/lib/contracts.ts`: one field the extraction passes are offered — the Design field's key, the form's own label, its kind (`line`, `paragraph`, or `choice`, where `paragraph` is the form's multiline flag), the live taxonomy names as options for a choice, its authority (`rule` or `llm`, never both), the rule that owns it, and the plain-language hint the prompt restates. It carries no Design-form knowledge; the pipeline builds it.
 
 **Candidates**:
 `Record<string, string>`: the values a pass proposes before anything is applied. A key present means the transcript mentioned that field; an omitted key means it did not, never a placeholder. The rules pass and the extractor are disjoint by field authority, so the merge is a plain union.
@@ -273,7 +273,7 @@ The driver-free half below the frozen Transcript seam. The pipeline assembles th
 `{ stage: "init" | "generate" | "parse" | "timeout"; message: string }`: how an extraction run fails. The stage names where it failed and the message is the one sentence a surface can show; a truncated generation is a hard error, never a partial candidate set.
 
 **DeterministicPass**:
-`runDeterministicPass` at `src/features/extraction/lib/deterministic-pass.ts`: the offline rules pass. It reads the transcript and the field list and proposes Candidates only for fields whose authority is `rule`, matching the live taxonomy names supplied through `FieldDef.options` by whole name, ignoring casing and whitespace and preferring the longest live name when several match. A rule-owned field with no match is omitted, so it stays unchanged; the model never backfills it.
+`runDeterministicPass` at `src/features/extraction/lib/deterministic-pass.ts`: the offline rules pass. It reads the transcript and the field list and proposes Candidates only for fields whose authority is `rule` and whose kind is `choice` with a non-empty `options` list, matching the live taxonomy names supplied through those options by whole name, ignoring casing and whitespace and preferring the longest live name when several match. A rule-owned field with no match is omitted, so it stays unchanged; the model never backfills it.
 
 ## The speech
 

@@ -9,6 +9,10 @@
  * walk, a dynamic import, and a type-only import are all caught.
  *
  * Runs from `pnpm check`, pre-commit, and CI.
+ *
+ * Usage: `node scripts/check-speech-boundary.mjs [directory]`. The directory
+ * defaults to `src/features/speech`; the suite drives the script as a command
+ * over a temporary directory to exercise each rule.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -133,10 +137,10 @@ function lineAt(text, index) {
   return line;
 }
 
-function main() {
+function main(directory) {
   const violations = [];
 
-  for (const file of sourceFiles(SPEECH)) {
+  for (const file of sourceFiles(directory)) {
     const text = readFileSync(file, "utf8");
     const importerRel = toPosix(relative(ROOT, file));
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
@@ -169,4 +173,4 @@ function main() {
 const invokedDirectly =
   process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
-if (invokedDirectly) main();
+if (invokedDirectly) main(process.argv[2] ? resolve(ROOT, process.argv[2]) : SPEECH);
