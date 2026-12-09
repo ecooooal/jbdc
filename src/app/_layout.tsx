@@ -14,6 +14,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { DatabaseProvider } from "@/features/database/react";
 import { createExpoImagePicker, createExpoImageStore } from "@/features/images/expo";
 import { ImagePickerProvider, ImageStoreProvider } from "@/features/images/react";
+import { VOICE_FEATURE_MANIFEST } from "@/features/pipeline";
 import { ThemeChoiceProvider, useAppTheme } from "@/features/settings/react";
 import {
   createExpoCorpusWriter,
@@ -69,7 +70,7 @@ export default function RootLayout() {
   const [imagePicker] = useState(createExpoImagePicker);
   const [speech] = useState(() => ({
     engine: createWhisperSpeechEngine(),
-    delivery: createExpoVoiceDelivery(),
+    delivery: createExpoVoiceDelivery(VOICE_FEATURE_MANIFEST),
     corpus: createExpoCorpusWriter(),
   }));
 

@@ -8,6 +8,9 @@
  */
 export { DEFAULT_DICTATION_SETTINGS, RECORDING_LIMIT_MS, SttError } from "./lib/contracts";
 export { formatDictationRun } from "./lib/dictation-run";
+export { SPEECH_MODEL_FILES } from "./lib/model-manifest";
+export type { SpeechModelManifest } from "./lib/model-manifest";
+export { createVoiceDelivery } from "./lib/voice-delivery";
 export type {
   CorpusFolder,
   CorpusRecording,

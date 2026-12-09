@@ -5,3 +5,4 @@
  */
 export { createFakeSpeech } from "./lib/fake-speech";
 export type { FakeSpeech } from "./lib/fake-speech";
+export { createFakeVoiceStore } from "./lib/fake-voice-store";

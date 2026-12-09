@@ -275,6 +275,13 @@ The driver-free half below the frozen Transcript seam. The pipeline assembles th
 **DeterministicPass**:
 `runDeterministicPass` at `src/features/extraction/lib/deterministic-pass.ts`: the offline rules pass. It reads the transcript and the field list and proposes Candidates only for fields whose authority is `rule` and whose kind is `choice` with a non-empty `options` list, matching the live taxonomy names supplied through those options by whole name, ignoring casing and whitespace and preferring the longest live name when several match. A rule-owned field with no match is omitted, so it stays unchanged; the model never backfills it.
 
+## The pipeline
+
+The one package permitted to import both the speech and extraction stacks. The pipeline owns the Voice Feature's composed model manifest; later steps add the field-list assembly, the merge, the validator, and the pipeline state machine.
+
+**model manifest**:
+`src/features/pipeline/lib/model-manifest.ts`: the Voice Feature's one file list — the speech stack's Whisper and Silero files composed with the extraction stack's Qwen file, in download order. Each entry pins a revision URL, an exact byte count, and a SHA-256 checksum, and the whole carries the one total label the screen shows. The delivery rule is parameterized over it and over a file store, so both stacks share one resumable, verifying download; a file already present and verified counts as a completed entry. The corpus `manifest` is a different word and never refers to it.
+
 ## The speech
 
 **speech engine**:
