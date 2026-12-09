@@ -1,7 +1,7 @@
 ---
 description: Executes one repair brief on one JBDC ticket branch — items 1-N, one review commit, reports a SHA range. Never reviews, never merges, never pushes, never edits issues.
 mode: subagent
-model: opencode/hy4-flash-free
+model: opencode/deepseek-v4.1-flash#max
 permissions:
   - action: shell
     resource: "*"

@@ -8,8 +8,8 @@ You never implement a ticket yourself. You dispatch `ticket-implementer` (one ti
 `ticket-repairer` (one repair brief) subagents, check their scope, and merge.
 Work from a session whose agent allows shell without prompts (the default `plan` agent does), on the
 strongest chat model available. The division of labour: the orchestrator supplies the judgement —
-frontier checks, scope skims, verdicts — while the ticket agents run a
-cheap model of your choosing and only execute steps.
+frontier checks, scope skims, verdicts — while the ticket agents run their
+pinned DeepSeek model and only execute steps.
 
 Tool note: `shell`, `read`, `write`, `edit`, and `subagent` are top-level tools — call them directly.
 `execute` hosts only the `opencode` tools.
@@ -20,11 +20,9 @@ Tool note: `shell`, `read`, `write`, `edit`, and `subagent` are top-level tools 
 - Worktree root: `/home/echo/workspace/wt/<n>`. Branch: `ticket/<n>-<slug>`.
 - At most 2 ticket subagents alive at once, implementers and repairers together.
 - #24 is the slice spec, not a ticket. Never dispatch it.
-- Implementer model: omit the `model` parameter by default — `ticket-implementer` and `ticket-repairer` both pin
-  `opencode/hy4-flash-free`. When `$ARGUMENTS` contains the word `deepseek`, pass
-  `model: opencode-go/deepseek-v4.1-flash#max` on every dispatch and repair. The token is a switch, not a
-  ticket number; strip it before the frontier loop. Review axis subagents inherit this session's model; the
-  switch names the ticket dispatches, not a separate reviewer model.
+- Ticket models: omit the `model` parameter on every ticket dispatch and repair — `ticket-implementer` pins
+  `opencode/deepseek-v4.1-flash#high` and `ticket-repairer` pins `opencode/deepseek-v4.1-flash#max` in their
+  agent files. Review axis subagents inherit this session's model.
 - The model a subagent ran is a recorded fact, read back in §8: `session_v2.model` in
   `~/.local/share/opencode/opencode.db` carries the `variant`, and `session_v2.tokens_reasoning` carries what
   the effort spent. `~/.local/share/opencode/log` holds shell events only and cannot answer it.
@@ -146,8 +144,8 @@ the slice.
 
 ## 3. Dispatch
 
-One subagent per ticket after the 2b gate passes: `agent: "ticket-implementer"`, `background: true`, plus the
-`model` from the Constants rule when `deepseek` is selected. Prompt:
+One subagent per ticket after the 2b gate passes: `agent: "ticket-implementer"`, `background: true`, and no
+`model` parameter — the agent file pins `opencode/deepseek-v4.1-flash#high`. Prompt:
 
 ```
 #<n>. worktree /home/echo/workspace/wt/<n>, branch ticket/<n>-<slug>,
@@ -157,23 +155,25 @@ slice <slice>, base <sha>.
 Nothing else — the agent file carries the procedure. The `model` is a tool parameter, never prompt text.
 Do not paste skills into the prompt.
 
-Confirm the switch took before the ticket spends its run:
+Confirm the pinned variant took before the ticket spends its run:
 
 ```
 sqlite3 ~/.local/share/opencode/opencode.db \
   "select model->>'$.variant' from session_v2 where title='Implement #<n>' order by time_created desc limit 1;"
 ```
 
-It must read `max` when `deepseek` is selected. A null or `high` means the dispatch dropped the
-switch — the tool call accepting the parameter is not evidence. Redispatch against the same base on
+It must read `high` for an implementer. A null or any other variant means the dispatch dropped the
+pin — the tool call accepting the dispatch is not evidence. Redispatch against the same base on
 §7's rejected-override path, and do not count an attempt.
 
 ## 4. Review each report
 
 1. `git -C /home/echo/workspace/wt/<n> log --oneline <base>..HEAD` — on the first review, compare the final commit list to the implementer's declared steps plus the exception commits it declared (a rename, generated files, steering, a broken baseline). Each step has one `implement (#<n>): behaviour` commit; each exception travels alone and was named in the first response. A missing step, an undeclared commit, or a step collapsed into another holds the ticket: send it back with the declared list; the repairer cannot add step commits. The one exception is a step whose code is forced by the previous step's signature change: it lands in that commit when the implementer named it in the first response, and its driving test still lands in its own step. After a repair the branch carries the same list plus one `review` commit; do not reapply the check to a delta review.
-2. Load the `code-review` skill and run it here, against the worktree: fixed point `<base>`, diff command `git -C /home/echo/workspace/wt/<n> diff <base>...HEAD`, commit list from the same worktree, spec the ticket itself (`gh issue view <n>`), plus the parent's `## Implementation Decisions` when the ticket carries a `## Parent`. Pass the model this ticket was dispatched with; the repair reuses it. You own its step 4: start the two axis subagents yourself. The harness permits one level of subagent, so they run at level one from here; a subagent that loaded this skill would need level two, and the harness refuses it. Its Standards axis covers the `CODING_STANDARDS.md` judgement calls; its Spec axis covers each acceptance criterion and flags anything outside the ticket's scope. Give the Standards axis the ticket body too, and say that the body is spec: wording it mandates — a doc citation, a commit subject, a field name — is not a standards breach, while a `## Decisions` bullet that asserts behaviour is a claim the review tests against the code and the docs it cites. Give the Spec axis `CODING_STANDARDS.md` and `DESIGN.md` to resolve conflicts only: a criterion a repo doc forbids or overrides is a **Conflict**, not a miss — name the criterion, the doc, and the winner. Repo docs win on imports; `DESIGN.md` wins on visual decisions.
+2. Load the `code-review` skill and run it here, against the worktree: fixed point `<base>`, diff command `git -C /home/echo/workspace/wt/<n> diff <base>...HEAD`, commit list from the same worktree, spec the ticket itself (`gh issue view <n>`), plus the parent's `## Implementation Decisions` when the ticket carries a `## Parent`. The review axes inherit this session's model; a repair (§6) dispatches `ticket-repairer` with no `model`
+parameter, so its `#max` pin applies rather than the implementer's `#high`. You own its step 4: start the two axis subagents yourself. The harness permits one level of subagent, so they run at level one from here; a subagent that loaded this skill would need level two, and the harness refuses it. Its Standards axis covers the `CODING_STANDARDS.md` judgement calls; its Spec axis covers each acceptance criterion and flags anything outside the ticket's scope. Give the Standards axis the ticket body too, and say that the body is spec: wording it mandates — a doc citation, a commit subject, a field name — is not a standards breach, while a `## Decisions` bullet that asserts behaviour is a claim the review tests against the code and the docs it cites. Give the Spec axis `CODING_STANDARDS.md` and `DESIGN.md` to resolve conflicts only: a criterion a repo doc forbids or overrides is a **Conflict**, not a miss — name the criterion, the doc, and the winner. Repo docs win on imports; `DESIGN.md` wins on visual decisions.
 3. Skim the diff for scope; do not line-read it. `git diff --stat <base>...HEAD`, `git diff --name-only <base>...HEAD`, and the step subjects. Confirm the file set matches the ticket's package and screens; anything outside the ticket is a finding, not a bonus. The axes read the lines.
-4. Record which model dispatched the ticket: the repair reuses it, and the report names it.
+4. Record which model dispatched the ticket: the report names it, and the repair runs the repairer's own
+   pinned model (`#max`), not the implementer's.
 
 Verdict: merge, repair, or `device-pending`.
 
@@ -210,7 +210,8 @@ report, move on.
 ## 6. Repair belongs to review
 
 Load `code-review`; its `dispatch-repair` step runs in this session. When the aggregate has `Fix` items, you write
-and post the brief, then dispatch one `ticket-repairer` on the same branch and model; the skill owns the brief's
+and post the brief, then dispatch one `ticket-repairer` on the same branch with no `model` parameter — its
+agent file pins `opencode/deepseek-v4.1-flash#max`; the skill owns the brief's
 format and the one-round rule, and you own the judgement that produced the rows. `code-review` §6 then re-reviews
 the delta. A clean review posts a `Reviewed at <sha> — no Fix items` comment and returns.
 
@@ -233,10 +234,11 @@ a design decision rather than a repair, hold the branch and report.
 ## 7. Stalls
 
 A step-0 report whose only content is `permission.rejected` is a configuration fault, not a ticket failure: fix the agent
-file, redispatch against the same base, and do not count an attempt. The same holds for a rejected model override — an
-unknown model ID or a provider that is not connected: correct the `model` in this command file, redispatch against the
-same base, and do not count an attempt. Any other subagent that returns without a SHA range
-or with no commits gets one retry continuing from its last green commit (same worktree, same base). A second failure
+file, redispatch against the same base, and do not count an attempt. The same holds for a rejected model pin — an
+unknown model ID or a provider that is not connected: correct the `model` in the agent file
+(`ticket-implementer` or `ticket-repairer`), redispatch against the same base, and do not count an attempt.
+Any other subagent that returns without a SHA range or with no commits gets one retry continuing from its
+last green commit (same worktree, same base). A second failure
 marks the ticket stalled: leave the branch, report, move on. Never attempt a third time, never "just fix it yourself".
 The exception is a no-commit return that names its steps as already at base: that is a **satisfied-at-base** report,
 not a failed attempt. Verify it against the base (`git log -S`, the tests it cites), report it, and do not retry — a
@@ -259,11 +261,11 @@ sqlite3 -column ~/.local/share/opencode/opencode.db \
     order by time_created;"
 ```
 
-A requested `#max` answers as `variant = max` with reasoning tokens above zero. A null variant means the
-dispatch dropped the switch, whatever the tool call accepted. The subagent's title is its dispatch
-`description` (§3's prompt fixes that as `Implement #<n>`), so a title filter for `Implement ticket%` matches
-nothing; read the ticket rows by `agent`. Review-axis sessions are also children of this session and inherit
-its model, so their variant reads `high` rather than `max`.
+Implementer rows answer as `variant = high` and repairer rows as `variant = max`, each with reasoning tokens
+above zero. A null or mismatched variant means the dispatch dropped the pin, whatever the tool call
+accepted. The subagent's title is its dispatch `description` (§3's prompt fixes that as `Implement #<n>`), so
+a title filter for `Implement ticket%` matches nothing; read the ticket rows by `agent`. Review-axis sessions
+are also children of this session and inherit its model, so their variant is the session's, not a ticket pin's.
 
 Held tickets, each with the blocking ticket and the path: `#<n> held behind #<m> (path)`.
 Then: integration branch name and tip, `pnpm check` result, tickets stalled or skipped with reasons, and the open question list.
