@@ -21,7 +21,7 @@ export const VOICE_FEATURE_MANIFEST: SpeechModelManifest = {
     {
       fileName: "Qwen_Qwen3.5-0.8B-Q4_K_M.gguf",
       bytes: 579_615_840,
-      sha256: "2fe2572a6d762e51d88c6a90c1b77c0636d04122460c62e8b6e27894ff2bee70",
+      sha256: "fb044e93939a70469c905781334f5de1e6c8b608ced6cbc8c9249bd4127d9526",
       url: `https://huggingface.co/bartowski/Qwen_Qwen3.5-0.8B-GGUF/resolve/${QWEN_REVISION}/Qwen_Qwen3.5-0.8B-Q4_K_M.gguf`,
     },
   ],
