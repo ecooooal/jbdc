@@ -15,6 +15,8 @@ import { DatabaseProvider } from "@/features/database/react";
 import { createExpoImagePicker, createExpoImageStore } from "@/features/images/expo";
 import { ImagePickerProvider, ImageStoreProvider } from "@/features/images/react";
 import { VOICE_FEATURE_MANIFEST } from "@/features/pipeline";
+import { createExpoVoiceFeatureBenchmark } from "@/features/pipeline/expo";
+import { VoiceFeatureBenchmarkProvider } from "@/features/pipeline/react";
 import { ThemeChoiceProvider, useAppTheme } from "@/features/settings/react";
 import {
   createExpoCorpusWriter,
@@ -73,6 +75,7 @@ export default function RootLayout() {
     delivery: createExpoVoiceDelivery(VOICE_FEATURE_MANIFEST),
     corpus: createExpoCorpusWriter(),
   }));
+  const [benchmark] = useState(createExpoVoiceFeatureBenchmark);
 
   // The ledger's three voices: Cormorant Garamond titles, DM Sans text, DM Mono data.
   const [fontsLoaded, fontError] = useFonts([
@@ -105,20 +108,22 @@ export default function RootLayout() {
   }
 
   return (
-    <SpeechProvider speech={speech}>
-      <DatabaseProvider>
-        <ThemeChoiceProvider>
-          <ImageStoreProvider store={imageStore}>
-            <ImagePickerProvider picker={imagePicker}>
-              <KeyboardProvider>
-                <BottomSheetProvider>
-                  <AppNavigator />
-                </BottomSheetProvider>
-              </KeyboardProvider>
-            </ImagePickerProvider>
-          </ImageStoreProvider>
-        </ThemeChoiceProvider>
-      </DatabaseProvider>
-    </SpeechProvider>
+    <VoiceFeatureBenchmarkProvider benchmark={benchmark}>
+      <SpeechProvider speech={speech}>
+        <DatabaseProvider>
+          <ThemeChoiceProvider>
+            <ImageStoreProvider store={imageStore}>
+              <ImagePickerProvider picker={imagePicker}>
+                <KeyboardProvider>
+                  <BottomSheetProvider>
+                    <AppNavigator />
+                  </BottomSheetProvider>
+                </KeyboardProvider>
+              </ImagePickerProvider>
+            </ImageStoreProvider>
+          </ThemeChoiceProvider>
+        </DatabaseProvider>
+      </SpeechProvider>
+    </VoiceFeatureBenchmarkProvider>
   );
 }

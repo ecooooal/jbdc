@@ -1,0 +1,128 @@
+import type { FieldDef } from "../lib/contracts";
+import {
+  benchmarkRunFromTimings,
+  buildBenchmarkPrompt,
+  buildExtractionSchema,
+  formatBenchmarkRun,
+  parsePeakRssBytes,
+  peakRssGrowthBytes,
+} from "../lib/benchmark";
+
+function field(overrides: Pick<FieldDef, "key"> & Partial<FieldDef>): FieldDef {
+  return { label: overrides.key, kind: "line", authority: "llm", hint: "", ...overrides };
+}
+
+const silhouette = field({
+  key: "silhouette",
+  label: "Silhouette",
+  hint: "Overall clothing shape",
+});
+const neckline = field({ key: "neckline", label: "Neckline", hint: "Neckline design" });
+const sleeveType = field({ key: "sleeveType", label: "Sleeve type", hint: "Sleeve construction" });
+const category = field({
+  key: "categoryId",
+  label: "Category",
+  kind: "choice",
+  authority: "rule",
+  options: ["Outerwear", "Dress"],
+});
+
+describe("buildExtractionSchema", () => {
+  it("builds the schema over the LLM-owned fields only, every field optional", () => {
+    expect(buildExtractionSchema([silhouette, category, neckline, sleeveType])).toEqual({
+      type: "object",
+      properties: {
+        silhouette: { type: "string" },
+        neckline: { type: "string" },
+        sleeveType: { type: "string" },
+      },
+      additionalProperties: false,
+    });
+  });
+
+  it("constrains a choice field to its live options", () => {
+    const size = field({ key: "sizeRange", kind: "choice", options: ["Small", "Large"] });
+
+    expect(buildExtractionSchema([size])).toEqual({
+      type: "object",
+      properties: { sizeRange: { type: "string", enum: ["Small", "Large"] } },
+      additionalProperties: false,
+    });
+  });
+});
+
+describe("buildBenchmarkPrompt", () => {
+  it("restates every field in prose and keeps the transcript last and separate", () => {
+    const prompt = buildBenchmarkPrompt([silhouette, neckline, sleeveType]);
+
+    expect(prompt.system).toContain("Silhouette: Overall clothing shape");
+    expect(prompt.system).toContain("Neckline: Neckline design");
+    expect(prompt.system).toContain("Sleeve type: Sleeve construction");
+    expect(prompt.system.indexOf("Silhouette")).toBeLessThan(prompt.system.indexOf("Sleeve type"));
+    expect(prompt.transcript).toContain("cream wool coat");
+    expect(prompt.system).not.toContain(prompt.transcript);
+  });
+});
+
+describe("benchmarkRunFromTimings", () => {
+  it("reads prefill and decode speeds from the prompt and prediction counts and times", () => {
+    expect(
+      benchmarkRunFromTimings(
+        { promptTokens: 100, promptMs: 500, predictedTokens: 40, predictedMs: 2_000 },
+        612_000_000,
+      ),
+    ).toEqual({
+      promptTokens: 100,
+      promptMs: 500,
+      prefillTokensPerSecond: 200,
+      predictedTokens: 40,
+      predictedMs: 2_000,
+      decodeTokensPerSecond: 20,
+      peakRssBytes: 612_000_000,
+    });
+  });
+
+  it("answers zero rather than Infinity for a phase that took no time", () => {
+    const run = benchmarkRunFromTimings(
+      { promptTokens: 0, promptMs: 0, predictedTokens: 0, predictedMs: 0 },
+      null,
+    );
+
+    expect(run.prefillTokensPerSecond).toBe(0);
+    expect(run.decodeTokensPerSecond).toBe(0);
+    expect(run.peakRssBytes).toBeNull();
+  });
+});
+
+describe("formatBenchmarkRun", () => {
+  it("reports one structured line carrying the whole run", () => {
+    const run = benchmarkRunFromTimings(
+      { promptTokens: 100, promptMs: 500, predictedTokens: 40, predictedMs: 2_000 },
+      612_000_000,
+    );
+    const line = formatBenchmarkRun(run);
+
+    expect(line.startsWith("[benchmark] ")).toBe(true);
+    expect(JSON.parse(line.slice("[benchmark] ".length))).toEqual(run);
+    expect(line).not.toContain("\n");
+  });
+});
+
+describe("peak RSS", () => {
+  const STATUS = ["VmPeak:\t 900000 kB", "VmHWM:\t 612000 kB", "VmRSS:\t 500000 kB"].join("\n");
+
+  it("reads the high-water mark out of the process status, in bytes", () => {
+    expect(parsePeakRssBytes(STATUS)).toBe(612_000 * 1024);
+  });
+
+  it("answers null when the status names no high-water mark", () => {
+    expect(parsePeakRssBytes("VmRSS:\t 500000 kB")).toBeNull();
+  });
+
+  it("measures the growth the run added, never a shrinking peak", () => {
+    expect(peakRssGrowthBytes(500_000, 612_000)).toBe(112_000);
+    expect(peakRssGrowthBytes(612_000, 500_000)).toBe(0);
+    expect(peakRssGrowthBytes(null, 612_000)).toBeNull();
+    expect(peakRssGrowthBytes(500_000, null)).toBeNull();
+  });
+});

@@ -275,12 +275,21 @@ The driver-free half below the frozen Transcript seam. The pipeline assembles th
 **DeterministicPass**:
 `runDeterministicPass` at `src/features/extraction/lib/deterministic-pass.ts`: the offline rules pass. It reads the transcript and the field list and proposes Candidates only for fields whose authority is `rule` and whose kind is `choice` with a non-empty `options` list, matching the live taxonomy names supplied through those options by whole name, ignoring casing and whitespace and preferring the longest live name when several match. A rule-owned field with no match is omitted, so it stays unchanged; the model never backfills it.
 
+**the LLM settings**:
+`src/features/extraction/lib/llm-settings.ts`: the shipping load and completion parameters, pinned driver-free — a 2048-token context window, one parallel sequence, zero GPU layers, four threads, memory mapping, thinking off, deterministic decoding (temperature 0, top-k 1, a fixed seed), speculative decoding unset, and no hardcoded end-of-sequence token, which the runtime reads from the model file. The Expo adapter spreads them into llama.rn; nothing else sets them.
+
+**the LLM benchmark**:
+The measurement the pipeline's Voice Feature benchmark runs over the extraction package's `LlmBenchmark` port (`src/features/extraction/lib/benchmark.ts`): `buildExtractionSchema` builds the schema the extractor ships (LLM-owned fields only, every field optional, a choice constrained to its live options), the prompt restates those fields in prose with the transcript last, and one completion under the shipping settings answers a `BenchmarkRun` — prompt and predicted counts and times, the prefill and decode speeds they imply, and the peak RSS the run added. The real adapter at `src/features/extraction/lib/expo-llm-benchmark.ts` loads the model per run; the pipeline assembles the initial fields and composes the adapter behind its Expo seam, so no surface learns fields to ask for a run.
+
 ## The pipeline
 
 The one package permitted to import both the speech and extraction stacks. The pipeline owns the Voice Feature's composed model manifest; later steps add the field-list assembly, the merge, the validator, and the pipeline state machine.
 
 **model manifest**:
 `src/features/pipeline/lib/model-manifest.ts`: the Voice Feature's one file list — the speech stack's Whisper and Silero files composed with the extraction stack's Qwen file, in download order. Each entry pins a revision URL, an exact byte count, and a SHA-256 checksum, and the whole carries the one total label the screen shows. The delivery rule is parameterized over it and over a file store, so both stacks share one resumable, verifying download; a file already present and verified counts as a completed entry. The corpus `manifest` is a different word and never refers to it.
+
+**the Voice Feature benchmark**:
+`src/features/pipeline/lib/benchmark.ts`: the benchmark Edit's diagnostics surface runs, composed by the pipeline because it alone imports both stacks. `initialLlmFields` assembles the initial three short fields from the Design form's own Specification definitions (exported from the designs entry for this consumer), and `createVoiceFeatureBenchmark` wraps an extraction benchmark so a run needs no field list at the surface. `createExpoVoiceFeatureBenchmark` at the pipeline's Expo seam resolves the extraction model file from the composed manifest in the speech delivery's directory; the React entry's provider injects the one benchmark, and composing nothing leaves the strip without a run.
 
 ## The speech
 

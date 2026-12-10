@@ -1,0 +1,48 @@
+import { SPECIFICATION_FIELDS } from "@/features/designs";
+import type { BenchmarkRun, FieldDef, LlmBenchmark } from "@/features/extraction";
+
+/**
+ * The Voice Feature benchmark the Edit diagnostics surface runs. The pipeline
+ * is the one package permitted to import both stacks, so it assembles the
+ * fields from the Design form's own definitions and hands them to the
+ * extraction benchmark: the surface asks for one run and learns nothing of
+ * fields.
+ */
+
+/** The benchmark the diagnostics strip runs: one measured run over the assembled fields. */
+export type VoiceFeatureBenchmark = {
+  /** Loads the model, runs one completion under the real schema, and answers its measurement. */
+  run(): Promise<BenchmarkRun>;
+};
+
+/**
+ * How many short fields the initial cut measures. One long free-text field
+ * costs about three short ones, so the cut starts with the short fields the
+ * budget admits and Gate G0 re-decides it from the measurement.
+ */
+const INITIAL_FIELD_COUNT = 3;
+
+/**
+ * The initial LLM fields, assembled from the form's own Specification
+ * definitions: the first short (single-line) fields, in the form's order,
+ * each owned by the model. The placeholder is the field's plain-language
+ * description, which the prompt restates.
+ */
+export function initialLlmFields(): FieldDef[] {
+  return SPECIFICATION_FIELDS.filter((field) => !field.multiline)
+    .slice(0, INITIAL_FIELD_COUNT)
+    .map((field) => ({
+      key: field.field,
+      label: field.label,
+      kind: "line",
+      authority: "llm",
+      hint: field.placeholder,
+    }));
+}
+
+/** The diagnostics benchmark over an extraction benchmark: it supplies the assembled fields. */
+export function createVoiceFeatureBenchmark(benchmark: LlmBenchmark): VoiceFeatureBenchmark {
+  return {
+    run: () => benchmark.run(initialLlmFields()),
+  };
+}
