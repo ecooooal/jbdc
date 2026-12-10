@@ -1,0 +1,178 @@
+import type { ExtractOutcome, FieldDef, LlmExtractor } from "@/features/extraction";
+import { SttError } from "@/features/speech";
+import { createFakeSpeech } from "@/features/speech/testing";
+import { assembleFieldList } from "../lib/field-list";
+import { createPipelineDriver } from "../lib/pipeline-driver";
+
+const fields = assembleFieldList({ categories: ["Coat"], collections: ["SS24"] });
+
+/** Lets the driver's pending engine and extractor promises land. */
+async function flush(): Promise<void> {
+  for (let index = 0; index < 20; index += 1) await Promise.resolve();
+}
+
+/** A fake extractor answering one outcome (or the promise of one), recording what it was asked. */
+function fakeExtractor(
+  answer: ExtractOutcome | Promise<ExtractOutcome>,
+  seen: { transcript: string; fields: readonly FieldDef[] }[],
+): LlmExtractor {
+  return {
+    extract: async (transcript, offered) => {
+      seen.push({ transcript, fields: offered });
+
+      return answer;
+    },
+  };
+}
+
+describe("the pipeline state machine", () => {
+  it("drives the whole flow over the fake speech engine and a fake extractor", async () => {
+    const speech = createFakeSpeech();
+    const seen: { transcript: string; fields: readonly FieldDef[] }[] = [];
+    const driver = createPipelineDriver({
+      engine: speech.engine,
+      extractor: fakeExtractor({ candidates: { silhouette: "  wide   lapel " } }, seen),
+      fields,
+    });
+
+    driver.start();
+    await flush();
+    expect(driver.getState().phase).toBe("transcribing");
+
+    speech.emit({ type: "slice-settled", sliceIndex: 0, text: "A coat with a wide lapel" });
+    driver.stop();
+    await flush();
+
+    const state = driver.getState();
+    expect(state.phase).toBe("ready");
+    expect(state.transcript?.text).toBe("A coat with a wide lapel");
+    // The rule-owned Category and the model's Silhouette, merged after one
+    // normalization (the model's spacing collapsed) and validation.
+    expect(state.candidates).toEqual({ categoryId: "Coat", silhouette: "wide lapel" });
+    expect(state.rejected).toEqual([]);
+    expect(seen).toEqual([{ transcript: "A coat with a wide lapel", fields }]);
+    driver.dispose();
+  });
+
+  it("keeps a rejected value's raw text beside its reason", async () => {
+    const speech = createFakeSpeech();
+    const overLong = "s".repeat(121);
+    const driver = createPipelineDriver({
+      engine: speech.engine,
+      extractor: fakeExtractor({ candidates: { silhouette: overLong } }, []),
+      fields,
+    });
+
+    driver.start();
+    await flush();
+    speech.emit({ type: "slice-settled", sliceIndex: 0, text: "A coat" });
+    driver.stop();
+    await flush();
+
+    expect(driver.getState().phase).toBe("ready");
+    expect(driver.getState().candidates).toEqual({ categoryId: "Coat" });
+    expect(driver.getState().rejected).toEqual([
+      { key: "silhouette", value: overLong, reason: "too-long" },
+    ]);
+    driver.dispose();
+  });
+
+  it("degrades to the rule-owned rows only when the extractor fails", async () => {
+    const speech = createFakeSpeech();
+    const driver = createPipelineDriver({
+      engine: speech.engine,
+      extractor: fakeExtractor(
+        { error: { stage: "init", message: "The extraction model could not load." } },
+        [],
+      ),
+      fields,
+    });
+
+    driver.start();
+    await flush();
+    speech.emit({ type: "slice-settled", sliceIndex: 0, text: "A coat for SS24" });
+    driver.stop();
+    await flush();
+
+    const state = driver.getState();
+    expect(state.phase).toBe("degraded");
+    expect(state.candidates).toEqual({ categoryId: "Coat", collectionId: "SS24" });
+    expect(state.manualFields).toEqual(["silhouette", "neckline", "sleeveType"]);
+    expect(state.llmError).toEqual({
+      stage: "init",
+      message: "The extraction model could not load.",
+    });
+    driver.dispose();
+  });
+
+  it("takes the nothing-to-add exit when neither pass proposes a value", async () => {
+    const speech = createFakeSpeech();
+    const driver = createPipelineDriver({
+      engine: speech.engine,
+      extractor: fakeExtractor({ candidates: {} }, []),
+      fields,
+    });
+
+    driver.start();
+    await flush();
+    speech.emit({ type: "slice-settled", sliceIndex: 0, text: "Quietly made" });
+    driver.stop();
+    await flush();
+
+    expect(driver.getState().phase).toBe("nothing-to-add");
+    expect(driver.getState().candidates).toEqual({});
+    expect(driver.getState().rejected).toEqual([]);
+    driver.dispose();
+  });
+
+  it("takes the speech-error exit when the engine reports a failure", async () => {
+    const speech = createFakeSpeech();
+    const driver = createPipelineDriver({
+      engine: speech.engine,
+      extractor: fakeExtractor({ candidates: {} }, []),
+      fields,
+    });
+
+    driver.start();
+    await flush();
+    speech.emit({ type: "error", error: new SttError("engine", "The microphone stopped.") });
+
+    expect(driver.getState().phase).toBe("speech-error");
+    expect(driver.getState().error).toEqual({
+      stage: "engine",
+      message: "The microphone stopped.",
+    });
+    driver.dispose();
+  });
+
+  it("makes a late extractor result inert once the run is dismissed", async () => {
+    const speech = createFakeSpeech();
+    let answer!: (outcome: ExtractOutcome) => void;
+    const held = new Promise<ExtractOutcome>((resolve) => {
+      answer = resolve;
+    });
+    const driver = createPipelineDriver({
+      engine: speech.engine,
+      extractor: fakeExtractor(held, []),
+      fields,
+    });
+
+    driver.start();
+    await flush();
+    speech.emit({ type: "slice-settled", sliceIndex: 0, text: "A coat" });
+    driver.stop();
+    await flush();
+
+    // The rule-owned rows have landed and the model is still reading.
+    expect(driver.getState().phase).toBe("sorting");
+    expect(driver.getState().ruleCandidates).toEqual({ categoryId: "Coat" });
+
+    driver.dismiss();
+    answer({ candidates: { silhouette: "Wide lapel" } });
+    await flush();
+
+    expect(driver.getState().phase).toBe("idle");
+    expect(driver.getState().candidates).toEqual({});
+    driver.dispose();
+  });
+});

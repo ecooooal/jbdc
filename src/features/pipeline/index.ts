@@ -1,10 +1,9 @@
 /**
  * Pipeline — the one package permitted to import both stacks. It owns the
- * Voice Feature's composed model manifest, and (in Phase B's later steps) the
- * field-list assembly, the merge, the validator, and the state machine that
- * drives the speech and extraction packages together. Nothing here knows the
- * Design screen's form; the pipeline assembles the field list the extraction
- * passes are offered.
+ * Voice Feature's composed model manifest, the field-list assembly, the
+ * merge, the validator, and the state machine that drives the speech and
+ * extraction packages together. The extraction passes know nothing of the
+ * Design form; the pipeline assembles the field list they are offered.
  */
 export type { BenchmarkRun } from "@/features/extraction";
 export { formatBenchmarkRun } from "@/features/extraction";

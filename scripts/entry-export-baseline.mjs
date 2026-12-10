@@ -12,20 +12,11 @@
  */
 export const baseline = {
   // The extraction package's public seam (CODING_STANDARDS.md, #175). #179
-  // assembles the field list and calls the rules pass and the normalizer; its
-  // state machine surfaces an ExtractError. Remove each name as #179 imports it.
-  "src/features/extraction/index.ts": [
-    "Candidates",
-    "ExtractError",
-    "ExtractOutcome",
-    "FieldDef",
-    "LlmBudget",
-    "LlmExtractor",
-    "llmBudgetFromBenchmark",
-    "normalizeCandidates",
-    "runDeterministicPass",
-  ],
-  // #179 composes the real extractor behind the pipeline's Expo seam. Remove
+  // imported the contracts, the rules pass, and the normalizer; #182 composes
+  // the real extractor behind the pipeline's Expo seam under its budget.
+  // Remove each remaining name as that work imports it.
+  "src/features/extraction/index.ts": ["LlmBudget", "llmBudgetFromBenchmark"],
+  // #182 composes the real extractor behind the pipeline's Expo seam. Remove
   // the name as that work imports it.
   "src/features/extraction/expo.ts": ["createExpoLlmExtractor"],
 };
