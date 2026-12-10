@@ -6,6 +6,7 @@ import {
 } from "./benchmark";
 import type { Candidates, ExtractError, FieldDef } from "./contracts";
 import { LLM_COMPLETION_SETTINGS } from "./llm-settings";
+import { normalizeText } from "./normalizer";
 
 /**
  * The LLM extractor's pure core. It owns the prose-schema prompt, the real
@@ -46,7 +47,20 @@ export type LlmExtractor = {
 /** The one sentence a parse failure answers with. */
 const PARSE_ERROR_MESSAGE = "The extraction did not answer with readable fields.";
 
-/** The candidate set a raw answer names, or undefined when the text is not a readable field object. */
+/** The one sentence a truncated generation answers with: a partial answer is never a candidate set. */
+const TRUNCATED_ERROR_MESSAGE = "The extraction ran out of room to finish.";
+
+/** The one sentence a runtime failure without a message of its own answers with. */
+const GENERATE_ERROR_MESSAGE = "The extraction could not finish.";
+
+/** The explicit abstention the prompt asks for: dropped after generation, never stored. */
+const ABSTENTION = "none";
+
+/**
+ * The candidate set a raw answer names, or undefined when the text is not a
+ * readable field object. An abstained field — `none`, null, or blank — is
+ * dropped; a non-string value makes the whole answer unreadable.
+ */
 function candidatesFromText(text: string, fields: readonly FieldDef[]): Candidates | undefined {
   let parsed: unknown;
 
@@ -62,7 +76,13 @@ function candidatesFromText(text: string, fields: readonly FieldDef[]): Candidat
   const candidates: Candidates = {};
 
   for (const [key, value] of Object.entries(parsed)) {
-    if (owned.has(key) && typeof value === "string") candidates[key] = value;
+    if (!owned.has(key) || value === null) continue;
+    if (typeof value !== "string") return undefined;
+
+    const normalized = normalizeText(value);
+    if (normalized === "" || normalized.toLowerCase() === ABSTENTION) continue;
+
+    candidates[key] = value;
   }
 
   return candidates;
@@ -77,15 +97,31 @@ export function createLlmExtractor(runtime: LlmRuntime): LlmExtractor {
   return {
     async extract(transcript, fields) {
       const prompt = buildExtractionPrompt(fields, transcript);
-      const result = await runtime.complete({
-        ...LLM_COMPLETION_SETTINGS,
-        messages: [
-          { role: "system", content: prompt.system },
-          { role: "user", content: prompt.transcript },
-        ],
-        json_schema: JSON.stringify(buildExtractionSchema(fields)),
-        n_predict: BENCHMARK_GENERATION_CAP,
-      });
+      let result;
+
+      try {
+        result = await runtime.complete({
+          ...LLM_COMPLETION_SETTINGS,
+          messages: [
+            { role: "system", content: prompt.system },
+            { role: "user", content: prompt.transcript },
+          ],
+          json_schema: JSON.stringify(buildExtractionSchema(fields)),
+          n_predict: BENCHMARK_GENERATION_CAP,
+        });
+      } catch (error) {
+        return {
+          error: {
+            stage: "generate",
+            message:
+              error instanceof Error && error.message ? error.message : GENERATE_ERROR_MESSAGE,
+          },
+        };
+      }
+
+      if (result.truncated) {
+        return { error: { stage: "generate", message: TRUNCATED_ERROR_MESSAGE } };
+      }
 
       const candidates = candidatesFromText(result.text, fields);
 

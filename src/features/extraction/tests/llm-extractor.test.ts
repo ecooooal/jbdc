@@ -100,6 +100,59 @@ describe("createLlmExtractor", () => {
     });
   });
 
+  it("drops an abstained field rather than emitting it as a placeholder", async () => {
+    const { runtime } = fakeRuntime({
+      text: JSON.stringify({
+        silhouette: " none ",
+        neckline: null,
+        sleeveType: "Dropped shoulder",
+      }),
+      truncated: false,
+    });
+    const extractor = createLlmExtractor(runtime);
+
+    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
+      candidates: { sleeveType: "Dropped shoulder" },
+    });
+  });
+
+  it("treats a truncated generation as a hard error, never a partial candidate set", async () => {
+    const { runtime } = fakeRuntime({
+      text: JSON.stringify({ silhouette: "Relaxed A-line" }),
+      truncated: true,
+    });
+    const extractor = createLlmExtractor(runtime);
+
+    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
+      error: { stage: "generate", message: expect.any(String) },
+    });
+  });
+
+  it("answers a generate error when the runtime fails", async () => {
+    const runtime: LlmRuntime = {
+      complete: async () => {
+        throw new Error("The model stopped answering.");
+      },
+    };
+    const extractor = createLlmExtractor(runtime);
+
+    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
+      error: { stage: "generate", message: "The model stopped answering." },
+    });
+  });
+
+  it("answers a parse error for a value that is not a string", async () => {
+    const { runtime } = fakeRuntime({
+      text: JSON.stringify({ silhouette: 42 }),
+      truncated: false,
+    });
+    const extractor = createLlmExtractor(runtime);
+
+    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
+      error: { stage: "parse", message: expect.any(String) },
+    });
+  });
+
   it("answers a parse error rather than a partial candidate set for unreadable text", async () => {
     const { runtime } = fakeRuntime({ text: "not json", truncated: false });
     const extractor = createLlmExtractor(runtime);
