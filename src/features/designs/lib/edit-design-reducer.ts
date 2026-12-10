@@ -143,6 +143,12 @@ export type EditDesignEvent =
   | { type: "text-changed"; field: DesignTextEditableField; value: string }
   | { type: "text-row-left"; field: DesignTextEditableField; now: number }
   | { type: "choice-chosen"; field: DesignChoiceEditableField; value: string | null; now: number }
+  /**
+   * The review sheet applied: the accepted subset it confirmed, as one fact.
+   * The subset folds into the visit's existing write effect in a single
+   * write, so the visit closes as one Event; the sheet never writes directly.
+   */
+  | { type: "review-applied"; patch: DesignPatch; now: number }
   | { type: "material-use-added"; materialUse: MaterialUse }
   | { type: "material-use-add-confirmed"; now: number }
   | { type: "material-use-add-refused"; message: string }
@@ -180,6 +186,7 @@ export type EditDesignEvent =
 const TIMED_GESTURES = [
   "text-row-left",
   "choice-chosen",
+  "review-applied",
   "material-use-add-confirmed",
   "material-use-add-opened",
   "material-use-editor-opened",
@@ -540,6 +547,25 @@ function draftsAfterWrite(
   return next;
 }
 
+/**
+ * The drafts an applied review subset sets: text fields read as their typed
+ * string (a cleared optional field reads empty), choices as their ids. The
+ * write's own outcome event replaces these with what was stored.
+ */
+function draftsAfterReviewPatch(draft: DesignDrafts, patch: DesignPatch): DesignDrafts {
+  const next = { ...draft };
+
+  for (const field of DESIGN_TEXT_FIELDS) {
+    if (field in patch) next[field] = patch[field] ?? "";
+  }
+
+  for (const field of DESIGN_CHOICE_FIELDS) {
+    if (field in patch) next[field] = patch[field] ?? null;
+  }
+
+  return next;
+}
+
 /** The row a confirmed write collapses: the one it stored, if it is still open. */
 function collapsedRow(editing: EditDesignRow | null, patch: DesignPatch): EditDesignRow | null {
   if (editing === null || editing === "taxonomy") return editing;
@@ -682,6 +708,31 @@ export function editDesignReducer(
       return {
         state: next,
         effects: [writeEffect(next, { fields: draftPatch(event.field, event.value) }, event.now)],
+      };
+    }
+    case "review-applied": {
+      // The accepted subset is one write through this visit's own effect, so
+      // stored state advances only on the write's outcome and the visit
+      // still closes as one Event. An empty subset, an unseeded visit, and a
+      // closing visit have nothing to apply.
+      if (!state.isSeeded || state.closing || Object.keys(event.patch).length === 0) {
+        return only(state);
+      }
+
+      let error = state.error;
+      for (const field of Object.keys(event.patch) as DesignEditableField[]) {
+        error = clearedError(error, field);
+      }
+
+      const next = {
+        ...state,
+        draft: draftsAfterReviewPatch(state.draft, event.patch),
+        error,
+      };
+
+      return {
+        state: next,
+        effects: [writeEffect(next, { fields: event.patch }, event.now)],
       };
     }
     case "material-use-add-confirmed": {
