@@ -39,7 +39,7 @@ export function nextCorpusFileName(names: readonly string[]): string {
   return `corpus-${String(last + 1).padStart(WAV_FILE_DIGITS, "0")}.wav`;
 }
 
-/** The JSON sidecar beside a WAV: `corpus-001.wav`'s Transcript is `corpus-001.json`. */
+/** The settled Transcript's JSON beside the WAV: `corpus-001.wav`'s is `corpus-001.json`. */
 export function transcriptFileName(wavFileName: string): string {
   return wavFileName.replace(/\.wav$/i, ".json");
 }

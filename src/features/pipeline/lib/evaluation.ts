@@ -19,8 +19,9 @@
  * - Precision and recall are reported per field, never averaged. A rate
  *   with no denominator is null, written "n/a", never zero.
  * - Every extraction failure is classified into exactly one of the ten
- *   classes below; the precedence in `classifyMismatch` guarantees one
- *   class per failure. An explicit abstention on a gold field is a recall
+ *   classes below; the scorer's precedence — normalization, then
+ *   granularity, then `classifyMismatch` — guarantees one class per
+ *   failure. An explicit abstention on a gold field is a recall
  *   miss tracked separately from failures, never a failure itself.
  * - The held-out rate carries a Wilson score interval, and the headline
  *   names the Owner, the device, and the split beside the number.
@@ -28,6 +29,7 @@
 
 import type { Candidates, FieldDef } from "@/features/extraction";
 import type { Transcript } from "@/features/speech";
+import { HELD_OUT_SPLIT, validateHeldOutSplit } from "./held-out-split";
 
 /** One stored corpus record: its settled Transcript and its gold candidate set. */
 export type EvaluationRecord = {
@@ -90,7 +92,8 @@ export const EVALUATION_FAILURE_CLASSES: readonly EvaluationFailureClass[] = [
 /** One classified failure: its record and field, its one class, and the values at stake. */
 export type EvaluationFailure = {
   record: string;
-  field: string;
+  /** Absent only when a record-level run error names no field. */
+  field?: string;
   failureClass: EvaluationFailureClass;
   gold?: string;
   predicted?: string;
@@ -261,6 +264,7 @@ export function evaluateExtractions(
 
   for (const { record, predicted } of inputs) {
     let recordCorrect = true;
+    let recordHasGold = false;
 
     for (const field of fields) {
       const fieldScore = perField.get(field.key);
@@ -271,11 +275,14 @@ export function evaluateExtractions(
       const hasGold = gold !== undefined && gold.trim() !== "";
       const hasValue = value !== undefined && value.trim() !== "";
 
+      if (hasGold) recordHasGold = true;
+
       if (predicted.error !== null) {
+        recordCorrect = false;
+
         if (hasGold) {
           fail({ record: record.name, field: field.key, failureClass: predicted.error, gold });
           fieldScore.falseNegatives += 1;
-          recordCorrect = false;
         }
         continue;
       }
@@ -353,6 +360,11 @@ export function evaluateExtractions(
       }
     }
 
+    if (predicted.error !== null && !recordHasGold) {
+      recordCorrect = false;
+      fail({ record: record.name, failureClass: predicted.error });
+    }
+
     if (recordCorrect) allCorrectCount += 1;
 
     if (context.heldOutNames.has(record.name)) {
@@ -387,14 +399,23 @@ export function evaluateExtractions(
  * Replays stored Transcripts through one extractor, in record order, and
  * scores the answers against the gold sets. One record's extraction answers
  * before the next begins, so a frozen split is measured with no drift
- * between records.
+ * between records. The records must still match the frozen held-out split
+ * under `sha256`; a corpus that does not is refused, listing every
+ * violation, before the first replay.
  */
 export async function runEvaluation(
   records: readonly EvaluationRecord[],
   fields: readonly FieldDef[],
   extract: EvaluationExtractor,
   context: EvaluationContext,
+  sha256: (canonicalJson: string) => string,
 ): Promise<EvaluationReport> {
+  const violations = validateHeldOutSplit(HELD_OUT_SPLIT, records, sha256);
+
+  if (violations.length > 0) {
+    throw new Error(`The corpus does not match the frozen held-out split: ${violations.join(" ")}`);
+  }
+
   const inputs: { record: EvaluationRecord; predicted: PredictedExtraction }[] = [];
 
   for (const record of records) {

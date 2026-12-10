@@ -76,9 +76,10 @@ function createExpoCorpusFileStore(): CorpusFileStore {
     },
 
     async writeTranscript(folder, fileName, transcript) {
-      const sidecar = jsonIn(folderDirectory(folder), fileName);
+      // The settled Transcript's JSON beside the WAV.
+      const transcriptJson = jsonIn(folderDirectory(folder), fileName);
 
-      await sidecar.write(JSON.stringify(transcript));
+      await transcriptJson.write(JSON.stringify(transcript));
     },
 
     async deleteFile(path) {

@@ -15,7 +15,7 @@ const TRANSCRIPT: Transcript = {
 class MemoryCorpus implements CorpusFileStore {
   names = ["manifest.jsonl"];
   entries: CorpusEntry[] = [];
-  sidecars: { fileName: string; transcript: Transcript }[] = [];
+  transcripts: { fileName: string; transcript: Transcript }[] = [];
   deleted: string[] = [];
   answer: CorpusFolder | null = FOLDER;
 
@@ -42,7 +42,7 @@ class MemoryCorpus implements CorpusFileStore {
     fileName: string,
     transcript: Transcript,
   ): Promise<void> {
-    this.sidecars.push({ fileName, transcript });
+    this.transcripts.push({ fileName, transcript });
   }
 
   async deleteFile(path: string): Promise<void> {
@@ -83,14 +83,14 @@ describe("the A7 corpus writer", () => {
     expect(store.entries).toEqual([{ audio: "corpus-001.wav", text: "Bias cut in silk" }]);
   });
 
-  test("recording writes the final Transcript as JSON beside its WAV", async () => {
+  test("recording writes the settled Transcript's JSON beside the WAV", async () => {
     const store = new MemoryCorpus();
     const corpus = corpusOver(store);
     const recording = await corpus.createRecording(FOLDER);
 
     await corpus.record(recording, "Bias cut in silk", TRANSCRIPT);
 
-    expect(store.sidecars).toEqual([{ fileName: "corpus-001.json", transcript: TRANSCRIPT }]);
+    expect(store.transcripts).toEqual([{ fileName: "corpus-001.json", transcript: TRANSCRIPT }]);
   });
 
   test("a run that produced no transcript deletes its WAV and writes no entry", async () => {

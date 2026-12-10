@@ -228,6 +228,17 @@ describe("evaluateExtractions", () => {
     ]);
   });
 
+  it("classifies a run error on a record with no gold as one record-level failure", () => {
+    const report = evaluateExtractions(
+      [input("rec-empty", {}, { error: "timeout" })],
+      FIELDS,
+      context,
+    );
+
+    expect(report.failures).toEqual([{ record: "rec-empty", failureClass: "timeout" }]);
+    expect(report.allCorrect).toMatchObject({ correct: 0, total: 1, rate: 0 });
+  });
+
   it("tracks abstentions separately from failures, as recall misses", () => {
     const report = evaluateExtractions(
       [
@@ -297,12 +308,46 @@ describe("runEvaluation", () => {
         device: "Redmi Note 13 4G (6 GB)",
         heldOutNames: heldOutNames(HELD_OUT_SPLIT),
       },
+      sha256,
     );
 
     expect(seen).toEqual(HELD_OUT_RECORDS.map((record) => record.transcript.text));
     expect(report.allCorrect).toMatchObject({ correct: 10, total: 10, rate: 1 });
     expect(report.heldOut).toMatchObject({ correct: 10, total: 10, rate: 1 });
     expect(report.failures).toEqual([]);
+  });
+
+  it("refuses a corpus that no longer matches the frozen split, before any replay", async () => {
+    const seen: string[] = [];
+    const altered = HELD_OUT_RECORDS.map((record, index) =>
+      index === 0
+        ? { ...record, transcript: { ...record.transcript, text: "Changed words entirely." } }
+        : record,
+    );
+
+    await expect(
+      runEvaluation(
+        altered,
+        EVALUATION_FIELDS,
+        async (transcriptText) => {
+          seen.push(transcriptText);
+          return {
+            candidates: {},
+            abstainedFields: [],
+            rejectedFields: [],
+            error: null,
+          };
+        },
+        {
+          owner: "the Owner",
+          device: "Redmi Note 13 4G (6 GB)",
+          heldOutNames: heldOutNames(HELD_OUT_SPLIT),
+        },
+        sha256,
+      ),
+    ).rejects.toThrow("corpus-001's Transcript no longer matches its frozen pin.");
+
+    expect(seen).toEqual([]);
   });
 });
 

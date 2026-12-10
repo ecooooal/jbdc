@@ -12,6 +12,7 @@ import {
   type VoiceDelivery,
   type VoiceDeliveryReading,
 } from "./contracts";
+import { transcriptFileName } from "./corpus-writer";
 import { rawFinalPreview } from "./dictation-run";
 import { SPEECH_MODEL_MANIFEST, type SpeechModelManifest } from "./model-manifest";
 
@@ -77,7 +78,7 @@ export type FakeSpeech = Speech & {
   corpusCalls: FakeCorpusCall[];
   /** The manifest entries the corpus wrote, in order. */
   corpusEntries: CorpusEntry[];
-  /** The Transcript JSON sidecars the corpus wrote (`corpus-001.json`), in order. */
+  /** The settled Transcript's JSON beside each WAV the corpus wrote (`corpus-001.json`), in order. */
   corpusTranscripts: { fileName: string; transcript: Transcript }[];
   /** The WAV paths a discarded run deleted, in order. */
   corpusDiscards: string[];
@@ -292,7 +293,7 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
     async record(recording, text, transcript) {
       corpusCalls.push("record");
       corpusTranscripts.push({
-        fileName: recording.fileName.replace(/\.wav$/i, ".json"),
+        fileName: transcriptFileName(recording.fileName),
         transcript,
       });
       corpusEntries.push({ audio: recording.fileName, text });
