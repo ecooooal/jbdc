@@ -5,8 +5,11 @@ import {
   buildExtractionSchema,
   formatBenchmarkRun,
   parsePeakRssBytes,
-  peakRssGrowthBytes,
 } from "../lib/benchmark";
+import { LLM_COMPLETION_SETTINGS, LLM_CONTEXT_SETTINGS } from "../lib/llm-settings";
+
+const SETTINGS = { context: LLM_CONTEXT_SETTINGS, completion: LLM_COMPLETION_SETTINGS };
+const FIELD_KEYS = ["silhouette", "neckline", "sleeveType"];
 
 function field(overrides: Pick<FieldDef, "key"> & Partial<FieldDef>): FieldDef {
   return { label: overrides.key, kind: "line", authority: "llm", hint: "", ...overrides };
@@ -69,7 +72,7 @@ describe("benchmarkRunFromTimings", () => {
     expect(
       benchmarkRunFromTimings(
         { promptTokens: 100, promptMs: 500, predictedTokens: 40, predictedMs: 2_000 },
-        612_000_000,
+        { settings: SETTINGS, fieldKeys: FIELD_KEYS, peakRssBytes: 612_000_000 },
       ),
     ).toEqual({
       promptTokens: 100,
@@ -78,6 +81,9 @@ describe("benchmarkRunFromTimings", () => {
       predictedTokens: 40,
       predictedMs: 2_000,
       decodeTokensPerSecond: 20,
+      context: LLM_CONTEXT_SETTINGS,
+      completion: LLM_COMPLETION_SETTINGS,
+      fieldKeys: FIELD_KEYS,
       peakRssBytes: 612_000_000,
     });
   });
@@ -85,7 +91,7 @@ describe("benchmarkRunFromTimings", () => {
   it("answers zero rather than Infinity for a phase that took no time", () => {
     const run = benchmarkRunFromTimings(
       { promptTokens: 0, promptMs: 0, predictedTokens: 0, predictedMs: 0 },
-      null,
+      { settings: SETTINGS, fieldKeys: FIELD_KEYS, peakRssBytes: null },
     );
 
     expect(run.prefillTokensPerSecond).toBe(0);
@@ -98,7 +104,7 @@ describe("formatBenchmarkRun", () => {
   it("reports one structured line carrying the whole run", () => {
     const run = benchmarkRunFromTimings(
       { promptTokens: 100, promptMs: 500, predictedTokens: 40, predictedMs: 2_000 },
-      612_000_000,
+      { settings: SETTINGS, fieldKeys: FIELD_KEYS, peakRssBytes: 612_000_000 },
     );
     const line = formatBenchmarkRun(run);
 
@@ -117,12 +123,5 @@ describe("peak RSS", () => {
 
   it("answers null when the status names no high-water mark", () => {
     expect(parsePeakRssBytes("VmRSS:\t 500000 kB")).toBeNull();
-  });
-
-  it("measures the growth the run added, never a shrinking peak", () => {
-    expect(peakRssGrowthBytes(500_000, 612_000)).toBe(112_000);
-    expect(peakRssGrowthBytes(612_000, 500_000)).toBe(0);
-    expect(peakRssGrowthBytes(null, 612_000)).toBeNull();
-    expect(peakRssGrowthBytes(500_000, null)).toBeNull();
   });
 });

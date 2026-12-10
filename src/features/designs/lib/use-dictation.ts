@@ -135,18 +135,25 @@ export function useDictation(
 
       case "run-benchmark": {
         if (benchmark === null) {
-          dispatch({ type: "benchmark-failed", message: BENCHMARK_UNAVAILABLE });
+          dispatch({
+            type: "benchmark-failed",
+            message: BENCHMARK_UNAVAILABLE,
+            runId: effect.runId,
+          });
           return;
         }
 
         // The G0 table is assembled from logcat, one structured line per run;
-        // the strip keeps the last measurement in memory.
+        // the strip keeps the last measurement in memory. The outcome always
+        // comes back carrying the run's id, so the reducer can refuse one a
+        // visit close orphaned.
         benchmark.run().then(
           (run) => {
             console.log(formatBenchmarkRun(run));
-            dispatch({ type: "benchmark-completed", run });
+            dispatch({ type: "benchmark-completed", run, runId: effect.runId });
           },
-          () => dispatch({ type: "benchmark-failed", message: BENCHMARK_FAILED }),
+          () =>
+            dispatch({ type: "benchmark-failed", message: BENCHMARK_FAILED, runId: effect.runId }),
         );
         return;
       }

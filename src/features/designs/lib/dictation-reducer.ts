@@ -98,6 +98,8 @@ export type DictationState = {
   corpusError: string | null;
   /** Whether an LLM benchmark run is in flight; a second press while it runs asks for nothing. */
   benchmarkRunning: boolean;
+  /** The benchmark run's identity: bumped on every accepted press so a stale outcome can name its run. */
+  benchmarkRunId: number;
   /** The diagnostics strip's last benchmark this visit; memory only, one at a time. */
   lastBenchmark: BenchmarkRun | null;
   /** The last benchmark failure, shown in the strip; the next press clears it. */
@@ -133,8 +135,8 @@ export type DictationEvent =
   | { type: "corpus-recording-created"; recording: CorpusRecording; runId: number }
   | { type: "corpus-failed"; message: string; runId: number }
   | { type: "benchmark-pressed" }
-  | { type: "benchmark-completed"; run: BenchmarkRun }
-  | { type: "benchmark-failed"; message: string }
+  | { type: "benchmark-completed"; run: BenchmarkRun; runId: number }
+  | { type: "benchmark-failed"; message: string; runId: number }
   | { type: "limit-reached" }
   | { type: "failed"; error: { stage: SttError["stage"]; message: string } }
   | { type: "backgrounded" }
@@ -158,7 +160,7 @@ export type DictationEffect =
   | { type: "pick-corpus-folder" }
   | { type: "corpus-record"; recording: CorpusRecording; text: string; runId: number }
   | { type: "corpus-discard"; recording: CorpusRecording }
-  | { type: "run-benchmark" }
+  | { type: "run-benchmark"; runId: number }
   | { type: "open-voice-feature" }
   | { type: "open-settings" };
 
@@ -193,6 +195,7 @@ export function createInitialDictationState(): DictationState {
     corpusExpectedText: "",
     corpusError: null,
     benchmarkRunning: false,
+    benchmarkRunId: 0,
     lastBenchmark: null,
     benchmarkError: null,
   };
@@ -670,20 +673,23 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       // and a press clears the failure the last run left in the strip.
       if (state.benchmarkRunning) return only(state);
 
+      const benchmarkRunId = state.benchmarkRunId + 1;
+
       return {
-        state: { ...state, benchmarkRunning: true, benchmarkError: null },
-        effects: [{ type: "run-benchmark" }],
+        state: { ...state, benchmarkRunning: true, benchmarkRunId, benchmarkError: null },
+        effects: [{ type: "run-benchmark", runId: benchmarkRunId }],
       };
     }
     case "benchmark-completed": {
-      // Only the run in flight lands: a completion that arrives after the
-      // visit closed — its reset cleared the flag — arrives nowhere.
-      if (!state.benchmarkRunning) return only(state);
+      // Only the run in flight lands: an outcome whose id is not the current
+      // run's — one orphaned by the visit closing, say — arrives nowhere, so
+      // it can neither land nor clear a later run's flag.
+      if (!state.benchmarkRunning || event.runId !== state.benchmarkRunId) return only(state);
 
       return only({ ...state, benchmarkRunning: false, lastBenchmark: event.run });
     }
     case "benchmark-failed": {
-      if (!state.benchmarkRunning) return only(state);
+      if (!state.benchmarkRunning || event.runId !== state.benchmarkRunId) return only(state);
 
       return only({ ...state, benchmarkRunning: false, benchmarkError: event.message });
     }
@@ -777,8 +783,10 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
     case "visit-closed": {
       const live = isLive(state.phase);
 
+      // The reset keeps the benchmark run counter: a run orphaned by the close
+      // carries an id the next press must never reissue.
       return {
-        state: createInitialDictationState(),
+        state: { ...createInitialDictationState(), benchmarkRunId: state.benchmarkRunId },
         effects: [
           ...(live ? [{ type: "cancel" } as const] : []),
           { type: "release" },

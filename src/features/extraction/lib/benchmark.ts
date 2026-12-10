@@ -1,4 +1,5 @@
 import type { FieldDef } from "./contracts";
+import type { LLM_COMPLETION_SETTINGS, LLM_CONTEXT_SETTINGS } from "./llm-settings";
 
 /**
  * The LLM benchmark's pure parts. The Expo adapter loads the real model with
@@ -16,7 +17,7 @@ export type BenchmarkTimings = {
   predictedMs: number;
 };
 
-/** One benchmark run: prefill and decode speeds, their counts and times, and the peak RSS the run added. */
+/** One benchmark run: prefill and decode speeds, their counts and times, the settings and field keys it ran under, and the process's peak RSS after it. */
 export type BenchmarkRun = {
   promptTokens: number;
   promptMs: number;
@@ -24,7 +25,11 @@ export type BenchmarkRun = {
   predictedTokens: number;
   predictedMs: number;
   decodeTokensPerSecond: number;
-  /** The growth in the process's peak RSS over the run, or null when the platform cannot say. */
+  context: typeof LLM_CONTEXT_SETTINGS;
+  completion: typeof LLM_COMPLETION_SETTINGS;
+  /** The ordered keys of the fields the run ran against. */
+  fieldKeys: readonly string[];
+  /** The process's absolute peak RSS after the run, or null when the platform cannot say. */
   peakRssBytes: number | null;
 };
 
@@ -114,10 +119,17 @@ function tokensPerSecond(tokens: number, ms: number): number {
   return ms > 0 ? (tokens * 1_000) / ms : 0;
 }
 
-/** One run, measured: the phase counts and times with the speeds they imply. */
+/** One run, measured: the phase counts and times with the speeds they imply, beside the settings and field keys it ran under and the process's peak RSS after it. */
 export function benchmarkRunFromTimings(
   timings: BenchmarkTimings,
-  peakRssBytes: number | null,
+  evidence: {
+    settings: {
+      context: typeof LLM_CONTEXT_SETTINGS;
+      completion: typeof LLM_COMPLETION_SETTINGS;
+    };
+    fieldKeys: readonly string[];
+    peakRssBytes: number | null;
+  },
 ): BenchmarkRun {
   return {
     promptTokens: timings.promptTokens,
@@ -126,7 +138,10 @@ export function benchmarkRunFromTimings(
     predictedTokens: timings.predictedTokens,
     predictedMs: timings.predictedMs,
     decodeTokensPerSecond: tokensPerSecond(timings.predictedTokens, timings.predictedMs),
-    peakRssBytes,
+    context: evidence.settings.context,
+    completion: evidence.settings.completion,
+    fieldKeys: [...evidence.fieldKeys],
+    peakRssBytes: evidence.peakRssBytes,
   };
 }
 
@@ -149,15 +164,4 @@ export function parsePeakRssBytes(statusText: string): number | null {
   const match = PEAK_RSS_LINE.exec(statusText);
 
   return match ? Number(match[1]) * 1024 : null;
-}
-
-/**
- * The peak RSS a run added: the high-water mark's growth over it, clamped at
- * zero because a mark that did not grow during the run added nothing this run
- * can claim. Null when either reading is unavailable.
- */
-export function peakRssGrowthBytes(before: number | null, after: number | null): number | null {
-  if (before === null || after === null) return null;
-
-  return Math.max(0, after - before);
 }

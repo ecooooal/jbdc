@@ -1,3 +1,4 @@
+import type { BenchmarkRun } from "@/features/extraction";
 import { createVoiceFeatureBenchmark, initialLlmFields } from "../lib/benchmark";
 
 describe("initialLlmFields", () => {
@@ -31,13 +32,16 @@ describe("initialLlmFields", () => {
 describe("createVoiceFeatureBenchmark", () => {
   it("runs the extraction benchmark over the assembled fields", async () => {
     const seen: unknown[] = [];
-    const run = {
+    const run: BenchmarkRun = {
       promptTokens: 100,
       promptMs: 500,
       prefillTokensPerSecond: 200,
       predictedTokens: 40,
       predictedMs: 2_000,
       decodeTokensPerSecond: 20,
+      context: { n_ctx: 2048, n_parallel: 1, n_gpu_layers: 0, n_threads: 4, use_mmap: true },
+      completion: { enable_thinking: false, temperature: 0, top_k: 1, seed: 42 },
+      fieldKeys: ["silhouette", "neckline", "sleeveType"],
       peakRssBytes: 612_000_000,
     };
     const benchmark = createVoiceFeatureBenchmark({

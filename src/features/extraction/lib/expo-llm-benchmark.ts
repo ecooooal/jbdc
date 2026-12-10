@@ -6,7 +6,6 @@ import {
   buildBenchmarkPrompt,
   buildExtractionSchema,
   parsePeakRssBytes,
-  peakRssGrowthBytes,
   type LlmBenchmark,
 } from "./benchmark";
 import { LLM_COMPLETION_SETTINGS, LLM_CONTEXT_SETTINGS } from "./llm-settings";
@@ -27,14 +26,14 @@ async function peakRssBytes(): Promise<number | null> {
  * The app's LLM benchmark: one real llama.rn context per run, created with
  * the shipping settings over the downloaded model file, one completion under
  * the real schema, and the context released before the run answers. The
- * timings are the runtime's own; the peak RSS is the high-water mark's growth
- * over the run. Failures reject — the diagnostics surface shows its one
- * sentence. Device-only: Jest never imports this file.
+ * timings are the runtime's own; the peak RSS is the process's absolute
+ * high-water mark read once after the completion. Failures reject — the
+ * diagnostics surface shows its one sentence. Device-only: Jest never imports
+ * this file.
  */
 export function createExpoLlmBenchmark(modelPath: string): LlmBenchmark {
   return {
     async run(fields) {
-      const before = await peakRssBytes();
       const context = await initLlama({ model: modelPath, ...LLM_CONTEXT_SETTINGS });
 
       try {
@@ -48,7 +47,7 @@ export function createExpoLlmBenchmark(modelPath: string): LlmBenchmark {
           n_predict: BENCHMARK_GENERATION_CAP,
           ...LLM_COMPLETION_SETTINGS,
         });
-        const after = await peakRssBytes();
+        const peakRss = await peakRssBytes();
 
         return benchmarkRunFromTimings(
           {
@@ -57,7 +56,13 @@ export function createExpoLlmBenchmark(modelPath: string): LlmBenchmark {
             predictedTokens: result.timings.predicted_n,
             predictedMs: result.timings.predicted_ms,
           },
-          peakRssGrowthBytes(before, after),
+          {
+            settings: { context: LLM_CONTEXT_SETTINGS, completion: LLM_COMPLETION_SETTINGS },
+            fieldKeys: fields
+              .filter((field) => field.authority === "llm")
+              .map((field) => field.key),
+            peakRssBytes: peakRss,
+          },
         );
       } finally {
         await context.release().catch(() => {});

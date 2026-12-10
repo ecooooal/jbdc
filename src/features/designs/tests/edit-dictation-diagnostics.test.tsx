@@ -1,4 +1,5 @@
 import { screen, userEvent, waitFor } from "@testing-library/react-native";
+import type { BenchmarkRun } from "@/features/pipeline";
 import type { DictationRun } from "@/features/speech";
 import { createFakeSpeech } from "@/features/speech/testing";
 import { newDesign, setupEditDesignFixtures } from "./edit-design-screen-fixtures";
@@ -218,13 +219,16 @@ describe("the A7 corpus in the flag build", () => {
 });
 
 describe("the LLM benchmark in the flag build", () => {
-  const BENCHMARK = {
+  const BENCHMARK: BenchmarkRun = {
     promptTokens: 100,
     promptMs: 500,
     prefillTokensPerSecond: 200,
     predictedTokens: 40,
     predictedMs: 2_000,
     decodeTokensPerSecond: 20,
+    context: { n_ctx: 2048, n_parallel: 1, n_gpu_layers: 0, n_threads: 4, use_mmap: true },
+    completion: { enable_thinking: false, temperature: 0, top_k: 1, seed: 42 },
+    fieldKeys: ["silhouette", "neckline", "sleeveType"],
     peakRssBytes: 612_000_000,
   };
 

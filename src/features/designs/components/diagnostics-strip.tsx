@@ -50,7 +50,7 @@ function rawFinalLine(run: DictationRun): string {
   }`;
 }
 
-/** The last benchmark as the strip shows it: prefill and decode speeds, and the peak RSS its run added. */
+/** The last benchmark as the strip shows it: prefill and decode speeds, and the process's peak RSS after it. */
 function benchmarkLine(run: BenchmarkRun): string {
   const rss =
     run.peakRssBytes === null ? "unknown" : `${Math.round(run.peakRssBytes / 1_000_000)} MB`;

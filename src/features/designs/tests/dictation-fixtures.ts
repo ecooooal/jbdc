@@ -54,6 +54,7 @@ export const INITIAL: DictationState = {
   corpusExpectedText: "",
   corpusError: null,
   benchmarkRunning: false,
+  benchmarkRunId: 0,
   lastBenchmark: null,
   benchmarkError: null,
 };

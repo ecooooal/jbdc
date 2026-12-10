@@ -1,5 +1,5 @@
-import { Directory, File, Paths } from "expo-file-system";
 import { createExpoLlmBenchmark } from "@/features/extraction/expo";
+import { voiceModelFile } from "@/features/speech";
 import { createVoiceFeatureBenchmark, type VoiceFeatureBenchmark } from "./lib/benchmark";
 import { VOICE_FEATURE_MANIFEST } from "./lib/model-manifest";
 
@@ -17,11 +17,9 @@ export function createExpoVoiceFeatureBenchmark(): VoiceFeatureBenchmark {
     throw new Error("The Voice Feature manifest has no extraction model file.");
   }
 
-  // The speech delivery's directory (`voice-model-files.ts`); the file names are the manifest's.
-  const modelPath = new File(
-    new Directory(Paths.document, "voice-feature"),
-    extractionFile.fileName,
-  ).uri;
+  // The speech package's own file helper owns the delivery directory; the
+  // file names are the manifest's.
+  const modelPath = voiceModelFile(extractionFile.fileName).uri;
 
   return createVoiceFeatureBenchmark(createExpoLlmBenchmark(modelPath));
 }
