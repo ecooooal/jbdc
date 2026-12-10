@@ -44,10 +44,12 @@ export function createPipelineDriver({
 }: PipelineDriverDeps): PipelineDriver {
   const reducer = createPipelineReducer(fields);
   let state = createInitialPipelineState();
+  let liveRunId: number | null = null;
 
   function perform(effect: PipelineEffect): void {
     switch (effect.type) {
       case "start-speech":
+        liveRunId = effect.runId;
         engine.start(effect.settings).then(
           () => dispatch({ type: "engine-started", runId: effect.runId }),
           () =>
@@ -67,6 +69,10 @@ export function createPipelineDriver({
             runId: effect.runId,
           }),
         );
+        return;
+
+      case "cancel-speech":
+        engine.cancel().catch(() => {});
         return;
 
       case "extract-llm":
@@ -94,6 +100,8 @@ export function createPipelineDriver({
   }
 
   function dispatch(event: PipelineEvent): void {
+    if (event.type === "run-dismissed") liveRunId = null;
+
     const result = reducer(state, event);
     state = result.state;
 
@@ -101,13 +109,17 @@ export function createPipelineDriver({
   }
 
   const unsubscribe = engine.subscribe((event) => {
+    if (liveRunId === null) return;
+
+    const runId = liveRunId;
+
     if (event.type === "transcript") {
-      dispatch({ type: "transcript-received", transcript: event.transcript, runId: state.runId });
+      dispatch({ type: "transcript-received", transcript: event.transcript, runId });
     } else if (event.type === "error") {
       dispatch({
         type: "speech-failed",
         error: { stage: event.error.stage, message: event.error.message },
-        runId: state.runId,
+        runId,
       });
     }
   });

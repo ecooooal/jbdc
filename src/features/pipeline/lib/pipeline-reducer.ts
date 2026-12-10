@@ -67,6 +67,7 @@ export type PipelineEvent =
 export type PipelineEffect =
   | { type: "start-speech"; settings: DictationSettings; runId: number }
   | { type: "stop-speech"; runId: number }
+  | { type: "cancel-speech"; runId: number }
   | { type: "extract-llm"; transcript: string; runId: number };
 
 export type PipelineResult = {
@@ -108,7 +109,7 @@ export function createPipelineReducer(fields: readonly FieldDef[]) {
 
   /** Normalizes one merged set once, then validates it — the one order the pipeline judges in. */
   function judged(state: PipelineState, merged: Candidates): PipelineResult {
-    const validation = validateCandidates(normalizeCandidates(merged, fields), fields);
+    const validation = validateCandidates(normalizeCandidates(merged, fields), fields, merged);
     const settled = Object.keys(validation.accepted).length > 0 || validation.rejected.length > 0;
 
     return answer({
@@ -192,6 +193,7 @@ export function createPipelineReducer(fields: readonly FieldDef[]) {
         const validation = validateCandidates(
           normalizeCandidates(state.ruleCandidates, fields),
           fields,
+          state.ruleCandidates,
         );
 
         return answer({
@@ -204,8 +206,14 @@ export function createPipelineReducer(fields: readonly FieldDef[]) {
         });
       }
 
-      case "run-dismissed":
-        return answer({ ...createInitialPipelineState(), runId: state.runId + 1 });
+      case "run-dismissed": {
+        const effects: PipelineEffect[] =
+          state.phase === "starting" || state.phase === "transcribing"
+            ? [{ type: "cancel-speech", runId: state.runId }]
+            : [];
+
+        return answer({ ...createInitialPipelineState(), runId: state.runId + 1 }, ...effects);
+      }
     }
   };
 }

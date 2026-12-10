@@ -77,6 +77,27 @@ describe("the pipeline state machine", () => {
     driver.dispose();
   });
 
+  it("keeps the raw emitted text when normalization would change a rejected value", async () => {
+    const speech = createFakeSpeech();
+    const raw = `  ${"s".repeat(121)}  `;
+    const driver = createPipelineDriver({
+      engine: speech.engine,
+      extractor: fakeExtractor({ candidates: { silhouette: raw } }, []),
+      fields,
+    });
+
+    driver.start();
+    await flush();
+    speech.emit({ type: "slice-settled", sliceIndex: 0, text: "A coat" });
+    driver.stop();
+    await flush();
+
+    expect(driver.getState().rejected).toEqual([
+      { key: "silhouette", value: raw, reason: "too-long" },
+    ]);
+    driver.dispose();
+  });
+
   it("degrades to the rule-owned rows only when the extractor fails", async () => {
     const speech = createFakeSpeech();
     const driver = createPipelineDriver({
@@ -173,6 +194,56 @@ describe("the pipeline state machine", () => {
 
     expect(driver.getState().phase).toBe("idle");
     expect(driver.getState().candidates).toEqual({});
+    driver.dispose();
+  });
+
+  it("cancels speech when a live run is dismissed while transcribing", async () => {
+    const speech = createFakeSpeech();
+    const driver = createPipelineDriver({
+      engine: speech.engine,
+      extractor: fakeExtractor({ candidates: {} }, []),
+      fields,
+    });
+
+    driver.start();
+    await flush();
+    expect(driver.getState().phase).toBe("transcribing");
+
+    driver.dismiss();
+    await flush();
+
+    expect(driver.getState().phase).toBe("idle");
+    expect(speech.engineCalls).toContain("cancel");
+    driver.dispose();
+  });
+
+  it("does not let an engine transcript after a dismiss enter the next run", async () => {
+    const speech = createFakeSpeech();
+    const seen: { transcript: string; fields: readonly FieldDef[] }[] = [];
+    const driver = createPipelineDriver({
+      engine: speech.engine,
+      extractor: fakeExtractor({ candidates: {} }, seen),
+      fields,
+    });
+
+    driver.start();
+    await flush();
+    driver.dismiss();
+
+    // A stale engine fact from the dismissed run arrives while no run is live.
+    speech.emit({
+      type: "transcript",
+      transcript: { text: "Stale coat", segments: [], language: "en", audioMs: 0, finalizeMs: 0 },
+    });
+
+    driver.start();
+    await flush();
+    speech.emit({ type: "slice-settled", sliceIndex: 0, text: "A coat" });
+    driver.stop();
+    await flush();
+
+    expect(driver.getState().transcript?.text).toBe("A coat");
+    expect(seen.map((entry) => entry.transcript)).toEqual(["A coat"]);
     driver.dispose();
   });
 });

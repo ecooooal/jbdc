@@ -49,11 +49,13 @@ function hasLineBreak(value: string): boolean {
  * kind (a line or choice holds no line break; a paragraph may), choice
  * membership against the field's supplied options, and the length bound
  * for the field's kind. It never rewrites a value and never mutates the
- * set it reads.
+ * set it reads. When the un-normalized set is passed beside the normalized
+ * one, a rejected row carries that raw entry's text.
  */
 export function validateCandidates(
   candidates: Candidates,
   fields: readonly FieldDef[],
+  rawCandidates?: Candidates,
 ): PatchValidation {
   const byKey = new Map(fields.map((field) => [field.key, field]));
   const accepted: Candidates = {};
@@ -61,29 +63,30 @@ export function validateCandidates(
 
   for (const [key, value] of Object.entries(candidates)) {
     const field = byKey.get(key);
+    const rawValue = rawCandidates?.[key] ?? value;
 
     if (!field) {
-      rejected.push({ key, value, reason: "unknown-field" });
+      rejected.push({ key, value: rawValue, reason: "unknown-field" });
       continue;
     }
 
     if (value.trim() === "") {
-      rejected.push({ key, value, reason: "empty" });
+      rejected.push({ key, value: rawValue, reason: "empty" });
       continue;
     }
 
     if (field.kind !== "paragraph" && hasLineBreak(value)) {
-      rejected.push({ key, value, reason: "wrong-kind" });
+      rejected.push({ key, value: rawValue, reason: "wrong-kind" });
       continue;
     }
 
     if (field.kind === "choice" && !(field.options?.includes(value) ?? false)) {
-      rejected.push({ key, value, reason: "not-a-choice" });
+      rejected.push({ key, value: rawValue, reason: "not-a-choice" });
       continue;
     }
 
     if ([...value].length > MAX_LENGTH_BY_KIND[field.kind]) {
-      rejected.push({ key, value, reason: "too-long" });
+      rejected.push({ key, value: rawValue, reason: "too-long" });
       continue;
     }
 
