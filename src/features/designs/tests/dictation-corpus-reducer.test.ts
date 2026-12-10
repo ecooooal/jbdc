@@ -136,7 +136,13 @@ describe("the A7 corpus", () => {
       { type: "prepare" },
       { type: "create-corpus-recording", folder: FOLDER, runId: 1 },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: RECORDING.path },
-      { type: "corpus-record", recording: RECORDING, text: "Bias cut in raw silk", runId: 1 },
+      {
+        type: "corpus-record",
+        recording: RECORDING,
+        text: "Bias cut in raw silk",
+        transcript: TRANSCRIPT,
+        runId: 1,
+      },
     ]);
   });
 

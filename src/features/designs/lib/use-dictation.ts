@@ -166,7 +166,7 @@ export function useDictation(
         return;
 
       case "corpus-record":
-        speech.corpus.record(effect.recording, effect.text).catch(() => {
+        speech.corpus.record(effect.recording, effect.text, effect.transcript).catch(() => {
           dispatch({ type: "corpus-failed", message: CORPUS_FAILED, runId: effect.runId });
         });
         return;

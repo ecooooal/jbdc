@@ -8,6 +8,7 @@ import {
   type Speech,
   type SpeechEngine,
   type SpeechEngineEvent,
+  type Transcript,
   type VoiceDelivery,
   type VoiceDeliveryReading,
 } from "./contracts";
@@ -76,6 +77,8 @@ export type FakeSpeech = Speech & {
   corpusCalls: FakeCorpusCall[];
   /** The manifest entries the corpus wrote, in order. */
   corpusEntries: CorpusEntry[];
+  /** The Transcript JSON sidecars the corpus wrote (`corpus-001.json`), in order. */
+  corpusTranscripts: { fileName: string; transcript: Transcript }[];
   /** The WAV paths a discarded run deleted, in order. */
   corpusDiscards: string[];
 };
@@ -266,6 +269,7 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
 
   const corpusCalls: FakeCorpusCall[] = [];
   const corpusEntries: CorpusEntry[] = [];
+  const corpusTranscripts: { fileName: string; transcript: Transcript }[] = [];
   const corpusDiscards: string[] = [];
   let corpusRecordings = 0;
 
@@ -285,8 +289,12 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
       return { folder, fileName, path: `${folder.uri}/${fileName}` };
     },
 
-    async record(recording, text) {
+    async record(recording, text, transcript) {
       corpusCalls.push("record");
+      corpusTranscripts.push({
+        fileName: recording.fileName.replace(/\.wav$/i, ".json"),
+        transcript,
+      });
       corpusEntries.push({ audio: recording.fileName, text });
     },
 
@@ -333,6 +341,7 @@ export function createFakeSpeech(options: FakeSpeechOptions = {}): FakeSpeech {
     startAudioPaths,
     corpusCalls,
     corpusEntries,
+    corpusTranscripts,
     corpusDiscards,
   };
 }

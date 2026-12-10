@@ -1,12 +1,21 @@
-import type { CorpusEntry, CorpusFolder } from "../lib/contracts";
+import type { CorpusEntry, CorpusFolder, Transcript } from "../lib/contracts";
 import { createCorpusWriter, type CorpusFileStore } from "../lib/corpus-writer";
 
 const FOLDER: CorpusFolder = { uri: "file:///storage/corpus", name: "corpus" };
+
+const TRANSCRIPT: Transcript = {
+  text: "Bias cut in silk",
+  segments: [{ text: "Bias cut in silk", t0: 0, t1: 240, sliceIndex: 0 }],
+  language: "en",
+  audioMs: 2_400,
+  finalizeMs: 310,
+};
 
 /** An in-memory export folder: names, the manifest lines, and what was deleted. */
 class MemoryCorpus implements CorpusFileStore {
   names = ["manifest.jsonl"];
   entries: CorpusEntry[] = [];
+  sidecars: { fileName: string; transcript: Transcript }[] = [];
   deleted: string[] = [];
   answer: CorpusFolder | null = FOLDER;
 
@@ -26,6 +35,14 @@ class MemoryCorpus implements CorpusFileStore {
 
   async appendEntry(_folder: CorpusFolder, entry: CorpusEntry): Promise<void> {
     this.entries.push(entry);
+  }
+
+  async writeTranscript(
+    _folder: CorpusFolder,
+    fileName: string,
+    transcript: Transcript,
+  ): Promise<void> {
+    this.sidecars.push({ fileName, transcript });
   }
 
   async deleteFile(path: string): Promise<void> {
@@ -61,9 +78,19 @@ describe("the A7 corpus writer", () => {
     const corpus = corpusOver(store);
     const recording = await corpus.createRecording(FOLDER);
 
-    await corpus.record(recording, "Bias cut in silk");
+    await corpus.record(recording, "Bias cut in silk", TRANSCRIPT);
 
     expect(store.entries).toEqual([{ audio: "corpus-001.wav", text: "Bias cut in silk" }]);
+  });
+
+  test("recording writes the final Transcript as JSON beside its WAV", async () => {
+    const store = new MemoryCorpus();
+    const corpus = corpusOver(store);
+    const recording = await corpus.createRecording(FOLDER);
+
+    await corpus.record(recording, "Bias cut in silk", TRANSCRIPT);
+
+    expect(store.sidecars).toEqual([{ fileName: "corpus-001.json", transcript: TRANSCRIPT }]);
   });
 
   test("a run that produced no transcript deletes its WAV and writes no entry", async () => {

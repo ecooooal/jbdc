@@ -7,6 +7,7 @@ export const CORPUS_MANIFEST_FILE_NAME = "manifest.jsonl";
 
 const WAV_MIME_TYPE = "audio/wav";
 const MANIFEST_MIME_TYPE = "text/plain";
+const TRANSCRIPT_MIME_TYPE = "application/json";
 
 function folderDirectory(folder: CorpusFolder): Directory {
   return new Directory(folder.uri);
@@ -23,11 +24,21 @@ function manifestIn(directory: Directory): File {
   return existing ?? directory.createFile(CORPUS_MANIFEST_FILE_NAME, MANIFEST_MIME_TYPE);
 }
 
+/** The named JSON file in a picked folder, created on first use. */
+function jsonIn(directory: Directory, fileName: string): File {
+  const existing = directory
+    .list()
+    .find((entry): entry is File => entry instanceof File && entry.name === fileName);
+
+  return existing ?? directory.createFile(fileName, TRANSCRIPT_MIME_TYPE);
+}
+
 /**
  * The A7 corpus over expo-file-system: the SDK's directory picker, a WAV
- * created in the picked folder (which may be an Android SAF content URI), and
- * one appended JSON line per settled WAV. Mechanical; the pairing is the
- * corpus writer's rule. Device-only: no CI test imports this file.
+ * created in the picked folder (which may be an Android SAF content URI), the
+ * settled Transcript's JSON written beside it, and one appended JSON line per
+ * settled WAV. Mechanical; the pairing is the corpus writer's rule.
+ * Device-only: no CI test imports this file.
  */
 function createExpoCorpusFileStore(): CorpusFileStore {
   return {
@@ -62,6 +73,12 @@ function createExpoCorpusFileStore(): CorpusFileStore {
       const manifest = manifestIn(folderDirectory(folder));
 
       await manifest.write(`${JSON.stringify(entry)}\n`, { append: true });
+    },
+
+    async writeTranscript(folder, fileName, transcript) {
+      const sidecar = jsonIn(folderDirectory(folder), fileName);
+
+      await sidecar.write(JSON.stringify(transcript));
     },
 
     async deleteFile(path) {

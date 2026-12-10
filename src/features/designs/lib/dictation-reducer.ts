@@ -158,7 +158,13 @@ export type DictationEffect =
   | { type: "release" }
   | { type: "log-run"; run: DictationRun }
   | { type: "pick-corpus-folder" }
-  | { type: "corpus-record"; recording: CorpusRecording; text: string; runId: number }
+  | {
+      type: "corpus-record";
+      recording: CorpusRecording;
+      text: string;
+      transcript: Transcript;
+      runId: number;
+    }
   | { type: "corpus-discard"; recording: CorpusRecording }
   | { type: "run-benchmark"; runId: number }
   | { type: "open-voice-feature" }
@@ -530,6 +536,7 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
                     type: "corpus-record",
                     recording,
                     text: state.corpusExpectedText,
+                    transcript: event.transcript,
                     runId: state.runId,
                   },
             ];
