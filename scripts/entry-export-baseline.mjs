@@ -19,8 +19,13 @@ export const baseline = {
     "ExtractError",
     "ExtractOutcome",
     "FieldDef",
+    "LlmBudget",
     "LlmExtractor",
+    "llmBudgetFromBenchmark",
     "normalizeCandidates",
     "runDeterministicPass",
   ],
+  // #179 composes the real extractor behind the pipeline's Expo seam. Remove
+  // the name as that work imports it.
+  "src/features/extraction/expo.ts": ["createExpoLlmExtractor"],
 };

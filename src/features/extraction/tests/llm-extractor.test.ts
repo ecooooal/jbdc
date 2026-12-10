@@ -1,7 +1,9 @@
 import type { FieldDef } from "../lib/contracts";
-import { BENCHMARK_GENERATION_CAP, buildExtractionSchema } from "../lib/benchmark";
+import { buildExtractionSchema, type BenchmarkRun } from "../lib/benchmark";
 import {
   createLlmExtractor,
+  llmBudgetFromBenchmark,
+  type LlmBudget,
   type LlmCompletionRequest,
   type LlmCompletionResult,
   type LlmRuntime,
@@ -27,6 +29,7 @@ const category = field({
 });
 
 const FIELDS: readonly FieldDef[] = [silhouette, category, neckline, sleeveType];
+const BUDGET: LlmBudget = { budgetMs: 2_000, generationCap: 40 };
 const TRANSCRIPT = "A relaxed A-line coat with a wide boat neckline and dropped shoulders.";
 
 function fakeRuntime(result: LlmCompletionResult): {
@@ -53,7 +56,7 @@ describe("createLlmExtractor", () => {
       text: JSON.stringify({ silhouette: "Relaxed A-line", neckline: "Wide boat neck" }),
       truncated: false,
     });
-    const extractor = createLlmExtractor(runtime);
+    const extractor = createLlmExtractor(runtime, BUDGET);
 
     await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
       candidates: { silhouette: "Relaxed A-line", neckline: "Wide boat neck" },
@@ -62,7 +65,7 @@ describe("createLlmExtractor", () => {
 
   it("asks the runtime for deterministic decoding under the real schema, transcript last", async () => {
     const { runtime, requests } = fakeRuntime({ text: "{}", truncated: false });
-    const extractor = createLlmExtractor(runtime);
+    const extractor = createLlmExtractor(runtime, BUDGET);
 
     await extractor.extract(TRANSCRIPT, FIELDS);
 
@@ -72,7 +75,7 @@ describe("createLlmExtractor", () => {
       temperature: 0,
       top_k: 1,
       seed: 42,
-      n_predict: BENCHMARK_GENERATION_CAP,
+      n_predict: BUDGET.generationCap,
     });
     expect(JSON.parse(requests[0].json_schema)).toEqual(buildExtractionSchema(FIELDS));
 
@@ -93,7 +96,7 @@ describe("createLlmExtractor", () => {
       text: JSON.stringify({ categoryId: "Outerwear", silhouette: "Relaxed A-line" }),
       truncated: false,
     });
-    const extractor = createLlmExtractor(runtime);
+    const extractor = createLlmExtractor(runtime, BUDGET);
 
     await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
       candidates: { silhouette: "Relaxed A-line" },
@@ -109,7 +112,7 @@ describe("createLlmExtractor", () => {
       }),
       truncated: false,
     });
-    const extractor = createLlmExtractor(runtime);
+    const extractor = createLlmExtractor(runtime, BUDGET);
 
     await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
       candidates: { sleeveType: "Dropped shoulder" },
@@ -121,7 +124,7 @@ describe("createLlmExtractor", () => {
       text: JSON.stringify({ silhouette: "Relaxed A-line" }),
       truncated: true,
     });
-    const extractor = createLlmExtractor(runtime);
+    const extractor = createLlmExtractor(runtime, BUDGET);
 
     await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
       error: { stage: "generate", message: expect.any(String) },
@@ -134,7 +137,7 @@ describe("createLlmExtractor", () => {
         throw new Error("The model stopped answering.");
       },
     };
-    const extractor = createLlmExtractor(runtime);
+    const extractor = createLlmExtractor(runtime, BUDGET);
 
     await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
       error: { stage: "generate", message: "The model stopped answering." },
@@ -146,7 +149,7 @@ describe("createLlmExtractor", () => {
       text: JSON.stringify({ silhouette: 42 }),
       truncated: false,
     });
-    const extractor = createLlmExtractor(runtime);
+    const extractor = createLlmExtractor(runtime, BUDGET);
 
     await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
       error: { stage: "parse", message: expect.any(String) },
@@ -155,10 +158,85 @@ describe("createLlmExtractor", () => {
 
   it("answers a parse error rather than a partial candidate set for unreadable text", async () => {
     const { runtime } = fakeRuntime({ text: "not json", truncated: false });
-    const extractor = createLlmExtractor(runtime);
+    const extractor = createLlmExtractor(runtime, BUDGET);
 
     await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
       error: { stage: "parse", message: expect.any(String) },
+    });
+  });
+
+  it("passes an init failure from the runtime through as its own stage", async () => {
+    const runtime: LlmRuntime = {
+      complete: async () => {
+        throw { stage: "init", message: "The extraction model could not load." };
+      },
+    };
+    const extractor = createLlmExtractor(runtime, BUDGET);
+
+    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
+      error: { stage: "init", message: "The extraction model could not load." },
+    });
+  });
+
+  it("answers a timeout error when the runtime outruns the budget", async () => {
+    jest.useFakeTimers();
+
+    try {
+      const runtime: LlmRuntime = { complete: () => new Promise<LlmCompletionResult>(() => {}) };
+      const extractor = createLlmExtractor(runtime, BUDGET);
+
+      const pending = extractor.extract(TRANSCRIPT, FIELDS);
+      await jest.advanceTimersByTimeAsync(BUDGET.budgetMs);
+
+      await expect(pending).resolves.toEqual({
+        error: { stage: "timeout", message: expect.any(String) },
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("never asks the runtime when the budget affords no tokens", async () => {
+    const { runtime, requests } = fakeRuntime({ text: "{}", truncated: false });
+    const extractor = createLlmExtractor(runtime, { budgetMs: 2_000, generationCap: 0 });
+
+    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
+      error: { stage: "timeout", message: expect.any(String) },
+    });
+    expect(requests).toEqual([]);
+  });
+});
+
+describe("llmBudgetFromBenchmark", () => {
+  const RUN: BenchmarkRun = {
+    promptTokens: 100,
+    promptMs: 500,
+    prefillTokensPerSecond: 200,
+    predictedTokens: 40,
+    predictedMs: 2_000,
+    decodeTokensPerSecond: 20,
+    context: { n_ctx: 2048, n_parallel: 1, n_gpu_layers: 0, n_threads: 4, use_mmap: true },
+    completion: { enable_thinking: false, temperature: 0, top_k: 1, seed: 42 },
+    fieldKeys: ["silhouette", "neckline", "sleeveType"],
+    peakRssBytes: 612_000_000,
+  };
+
+  it("sets the decode budget from the readable target minus speech and measured prefill", () => {
+    // 5 s readable target − 2.5 s measured speech share − 500 ms measured prefill.
+    expect(llmBudgetFromBenchmark(RUN)).toEqual({ budgetMs: 2_000, generationCap: 40 });
+  });
+
+  it("shrinks the token cap at a slower measured decode rate, never the budget", () => {
+    expect(llmBudgetFromBenchmark({ ...RUN, decodeTokensPerSecond: 10 })).toEqual({
+      budgetMs: 2_000,
+      generationCap: 20,
+    });
+  });
+
+  it("clamps at zero when prefill alone outruns the readable target", () => {
+    expect(llmBudgetFromBenchmark({ ...RUN, promptMs: 3_000 })).toEqual({
+      budgetMs: 0,
+      generationCap: 0,
     });
   });
 });

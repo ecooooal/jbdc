@@ -1,8 +1,8 @@
 import {
-  BENCHMARK_GENERATION_CAP,
   buildExtractionPrompt,
   buildExtractionSchema,
   llmOwnedFields,
+  type BenchmarkRun,
 } from "./benchmark";
 import type { Candidates, ExtractError, FieldDef } from "./contracts";
 import { LLM_COMPLETION_SETTINGS } from "./llm-settings";
@@ -44,6 +44,32 @@ export type LlmExtractor = {
   extract(transcript: string, fields: readonly FieldDef[]): Promise<ExtractOutcome>;
 };
 
+/** The time and token budget one extraction runs under, set from a benchmark run. */
+export type LlmBudget = {
+  /** How long one completion may run, in milliseconds. */
+  budgetMs: number;
+  /** The generation cap that budget affords at the measured decode rate. */
+  generationCap: number;
+};
+
+/** The readable-sheet target one dictation aims at, stop to review: about five seconds. */
+const READABLE_TARGET_MS = 5_000;
+
+/** The measured speech share of that target (A5, on the target device). */
+const SPEECH_SHARE_MS = 2_500;
+
+/**
+ * The budget a benchmark run affords: the readable target minus the measured
+ * speech share minus the run's measured prefill, with the token cap that
+ * time buys at the run's measured decode rate. A shortfall shrinks the cap —
+ * fewer fields, never a longer budget — and the result clamps at zero.
+ */
+export function llmBudgetFromBenchmark(run: BenchmarkRun): LlmBudget {
+  const budgetMs = Math.max(0, READABLE_TARGET_MS - SPEECH_SHARE_MS - run.promptMs);
+
+  return { budgetMs, generationCap: Math.floor((budgetMs / 1_000) * run.decodeTokensPerSecond) };
+}
+
 /** The one sentence a parse failure answers with. */
 const PARSE_ERROR_MESSAGE = "The extraction did not answer with readable fields.";
 
@@ -52,6 +78,25 @@ const TRUNCATED_ERROR_MESSAGE = "The extraction ran out of room to finish.";
 
 /** The one sentence a runtime failure without a message of its own answers with. */
 const GENERATE_ERROR_MESSAGE = "The extraction could not finish.";
+
+/** The one sentence an over-budget run answers with. */
+const TIMEOUT_ERROR_MESSAGE = "The extraction ran out of time.";
+
+/** Every stage an ExtractError can name. */
+const EXTRACT_STAGES: readonly ExtractError["stage"][] = ["init", "generate", "parse", "timeout"];
+
+/** Whether a thrown value already is an ExtractError — the adapter's init failure, or the timeout below. */
+function isExtractError(value: unknown): value is ExtractError {
+  if (typeof value !== "object" || value === null) return false;
+
+  const { stage, message } = value as { stage?: unknown; message?: unknown };
+
+  return (
+    typeof stage === "string" &&
+    EXTRACT_STAGES.includes(stage as ExtractError["stage"]) &&
+    typeof message === "string"
+  );
+}
 
 /** The explicit abstention the prompt asks for: dropped after generation, never stored. */
 const ABSTENTION = "none";
@@ -89,27 +134,47 @@ function candidatesFromText(text: string, fields: readonly FieldDef[]): Candidat
 }
 
 /**
- * The extractor over one runtime. Only LLM-owned fields enter the schema and
- * the prompt, so its candidate set and the rules pass's stay disjoint by
- * construction; a key the answer names outside that share never emits.
+ * The extractor over one runtime, under one budget. Only LLM-owned fields
+ * enter the schema and the prompt, so its candidate set and the rules pass's
+ * stay disjoint by construction; a key the answer names outside that share
+ * never emits. A budget that affords no tokens answers timeout without
+ * asking the runtime, and a completion that outruns the budget answers the
+ * same — the caller's degradation path, never a partial candidate set.
  */
-export function createLlmExtractor(runtime: LlmRuntime): LlmExtractor {
+export function createLlmExtractor(runtime: LlmRuntime, budget: LlmBudget): LlmExtractor {
   return {
     async extract(transcript, fields) {
+      if (budget.budgetMs <= 0 || budget.generationCap <= 0) {
+        return { error: { stage: "timeout", message: TIMEOUT_ERROR_MESSAGE } };
+      }
+
       const prompt = buildExtractionPrompt(fields, transcript);
       let result;
+      let timer: ReturnType<typeof setTimeout> | undefined;
 
       try {
-        result = await runtime.complete({
-          ...LLM_COMPLETION_SETTINGS,
-          messages: [
-            { role: "system", content: prompt.system },
-            { role: "user", content: prompt.transcript },
-          ],
-          json_schema: JSON.stringify(buildExtractionSchema(fields)),
-          n_predict: BENCHMARK_GENERATION_CAP,
+        const timedOut = new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(
+            () => reject({ stage: "timeout", message: TIMEOUT_ERROR_MESSAGE }),
+            budget.budgetMs,
+          );
         });
+
+        result = await Promise.race([
+          runtime.complete({
+            ...LLM_COMPLETION_SETTINGS,
+            messages: [
+              { role: "system", content: prompt.system },
+              { role: "user", content: prompt.transcript },
+            ],
+            json_schema: JSON.stringify(buildExtractionSchema(fields)),
+            n_predict: budget.generationCap,
+          }),
+          timedOut,
+        ]);
       } catch (error) {
+        if (isExtractError(error)) return { error };
+
         return {
           error: {
             stage: "generate",
@@ -117,6 +182,8 @@ export function createLlmExtractor(runtime: LlmRuntime): LlmExtractor {
               error instanceof Error && error.message ? error.message : GENERATE_ERROR_MESSAGE,
           },
         };
+      } finally {
+        if (timer !== undefined) clearTimeout(timer);
       }
 
       if (result.truncated) {
