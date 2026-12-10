@@ -1,5 +1,5 @@
 ---
-description: Orchestrate JBDC tickets through ticket-implementer and ticket-repairer subagents, review each diff, merge to the slice branch
+description: Orchestrate JBDC tickets through ticket-implementer and ticket-repairer subagents, review each diff, merge to the slice branch; `muse` in the arguments runs ticket agents on Muse Ember 1.1 Free
 ---
 
 You are the orchestrator for JBDC tickets: $ARGUMENTS
@@ -9,7 +9,8 @@ You never implement a ticket yourself. You dispatch `ticket-implementer` (one ti
 Work from a session whose agent allows shell without prompts (the default `plan` agent does), on the
 strongest chat model available. The division of labour: the orchestrator supplies the judgement —
 frontier checks, scope skims, verdicts — while the ticket agents run their
-pinned DeepSeek model and only execute steps.
+pinned DeepSeek model and only execute steps. The word `muse` in $ARGUMENTS swaps the ticket pins for
+`opencode/muse-ember-1.1-free` (§0b).
 
 Tool note: `shell`, `read`, `write`, `edit`, and `subagent` are top-level tools — call them directly.
 `execute` hosts only the `opencode` tools.
@@ -20,9 +21,10 @@ Tool note: `shell`, `read`, `write`, `edit`, and `subagent` are top-level tools 
 - Worktree root: `/home/echo/workspace/wt/<n>`. Branch: `ticket/<n>-<slug>`.
 - At most 2 ticket subagents alive at once, implementers and repairers together.
 - #24 is the slice spec, not a ticket. Never dispatch it.
-- Ticket models: omit the `model` parameter on every ticket dispatch and repair — `ticket-implementer` pins
-  `opencode-go/deepseek-v4.1-flash#high` and `ticket-repairer` pins `opencode-go/deepseek-v4.1-flash#max` in their
-  agent files. Review axis subagents inherit this session's model.
+- Ticket models: default mode omits the `model` parameter on every ticket dispatch and repair — `ticket-implementer`
+  pins `opencode-go/deepseek-v4.1-flash#high` and `ticket-repairer` pins `opencode-go/deepseek-v4.1-flash#max` in
+  their agent files. Muse mode passes `opencode/muse-ember-1.1-free` explicitly (§0b). Review axis subagents inherit
+  this session's model.
 - The model a subagent ran is a recorded fact, read back in §8: `session_v2.model` in
   `~/.local/share/opencode/opencode.db` carries the `variant`, and `session_v2.tokens_reasoning` carries what
   the effort spent. `~/.local/share/opencode/log` holds shell events only and cannot answer it.
@@ -49,9 +51,24 @@ fi
 
 A branch **behind** `origin/main` has shipped: its base is stale, so stop, name it, and ask which branch is live. A branch **equal** to `origin/main`'s tip is a fresh slice: it has no commits of its own, so nothing has shipped from it and the wave's merges land ahead of main — proceed, and say so once in the report. Testing equality before the ancestor check is what keeps a fresh wave from stopping on its first turn. A detached HEAD, or `main` itself, is also a stop. Carry the resolved name as `<slice>` below — §2 derives the Base from it, §3 hands it to the subagent, §5 refuses to merge anywhere else, and §8 reports it. Never substitute a name from memory, a doc, or this file.
 
+## 0b. Model mode
+
+Parse $ARGUMENTS once. The bare word `muse` anywhere in it is a mode switch, not a ticket number:
+strip it, and the remaining numbers are the tickets (`muse 12` and `12 muse` are the same wave). Never
+pass `muse` to `gh`.
+
+- **Default mode** (no `muse`): omit `model` on every ticket dispatch and repair — the agent files pin
+  `opencode-go/deepseek-v4.1-flash`, `#high` for `ticket-implementer`, `#max` for `ticket-repairer`.
+- **Muse mode** (`muse` present): pass `model` explicitly on every ticket dispatch and repair —
+  `opencode/muse-ember-1.1-free#high` for a `ticket-implementer`, `opencode/muse-ember-1.1-free#max` for a
+  `ticket-repairer`. An explicit tool parameter wins over the agent file's pin.
+
+Review axes (§4.2) and this orchestrator session are unaffected: they keep the session's model. Name the
+mode in the §8 report.
+
 ## 1. Frontier check
 
-For each ticket number in $ARGUMENTS:
+For each ticket number parsed in §0b:
 
 ```
 gh issue view <n> --json number,title,state,body,labels,blockedBy \
@@ -149,8 +166,9 @@ the slice.
 
 ## 3. Dispatch
 
-One subagent per ticket after the 2b gate passes: `agent: "ticket-implementer"`, `background: true`, and no
-`model` parameter — the agent file pins `opencode-go/deepseek-v4.1-flash#high`. Prompt:
+One subagent per ticket after the 2b gate passes: `agent: "ticket-implementer"`, `background: true`. Default
+mode passes no `model` parameter — the agent file pins `opencode-go/deepseek-v4.1-flash#high`; muse mode
+(§0b) passes `model: "opencode/muse-ember-1.1-free#high"`. Prompt:
 
 ```
 #<n>. worktree /home/echo/workspace/wt/<n>, branch ticket/<n>-<slug>,
@@ -167,18 +185,20 @@ sqlite3 ~/.local/share/opencode/opencode.db \
   "select model->>'$.providerID', model->>'$.variant' from session_v2 where title='Implement #<n>' order by time_created desc limit 1;"
 ```
 
-It must read `opencode-go|high` for an implementer. A null, another provider, or any other variant means the
-dispatch dropped the pin — the tool call accepting the dispatch is not evidence. Redispatch against the same base on
-§7's rejected-override path, and do not count an attempt.
+It must read `opencode-go|high` for an implementer in default mode, and `opencode|high` in muse mode. A null,
+another provider, or any other variant means the dispatch dropped the pin — the tool call accepting the
+dispatch is not evidence. Redispatch against the same base on §7's rejected-override path, and do not count
+an attempt.
 
 ## 4. Review each report
 
 1. `git -C /home/echo/workspace/wt/<n> log --oneline <base>..HEAD` — every range check reads the worktree, never the integration checkout: the integration checkout stands at the base during a wave, so a diff there is empty for every ticket and proves nothing. An empty range in the worktree is the only valid "no change" signal. On the first review, compare the final commit list to the implementer's declared steps plus the exception commits it declared (a rename, generated files, steering, a broken baseline). Each step has one `implement (#<n>): behaviour` commit; each exception travels alone and was named in the first response. A missing step, an undeclared commit, or a step collapsed into another holds the ticket: send it back with the declared list; the repairer cannot add step commits. The one exception is a step whose code is forced by the previous step's signature change: it lands in that commit when the implementer named it in the first response, and its driving test still lands in its own step. After a repair the branch carries the same list plus one `review` commit; do not reapply the check to a delta review.
 2. Load the `code-review` skill and run it here, against the worktree: fixed point `<base>`, diff command `git -C /home/echo/workspace/wt/<n> diff <base>...HEAD`, commit list from the same worktree, spec the ticket itself (`gh issue view <n>`), plus the parent's `## Decisions` (titled `## Implementation Decisions` in some parents) when the ticket carries a `## Parent`. The review axes inherit this session's model; a repair (§6) dispatches `ticket-repairer` with no `model`
-parameter, so its `#max` pin applies rather than the implementer's `#high`. You own its step 4: start the two axis subagents yourself. The harness permits one level of subagent, so they run at level one from here; a subagent that loaded this skill would need level two, and the harness refuses it. Its Standards axis covers the `CODING_STANDARDS.md` judgement calls; its Spec axis covers each acceptance criterion and flags anything outside the ticket's scope. Give the Standards axis the ticket body too, and say that the body is spec: wording it mandates — a doc citation, a commit subject, a field name — is not a standards breach, while a `## Decisions` bullet that asserts behaviour is a claim the review tests against the code and the docs it cites. Give the Spec axis `CODING_STANDARDS.md` and `DESIGN.md` to resolve conflicts only: a criterion a repo doc forbids or overrides is a **Conflict**, not a miss — name the criterion, the doc, and the winner. Repo docs win on imports; `DESIGN.md` wins on visual decisions.
+parameter in default mode, so its `#max` pin applies rather than the implementer's `#high`; in muse mode the
+same dispatch names `opencode/muse-ember-1.1-free#max` (§0b). You own its step 4: start the two axis subagents yourself. The harness permits one level of subagent, so they run at level one from here; a subagent that loaded this skill would need level two, and the harness refuses it. Its Standards axis covers the `CODING_STANDARDS.md` judgement calls; its Spec axis covers each acceptance criterion and flags anything outside the ticket's scope. Give the Standards axis the ticket body too, and say that the body is spec: wording it mandates — a doc citation, a commit subject, a field name — is not a standards breach, while a `## Decisions` bullet that asserts behaviour is a claim the review tests against the code and the docs it cites. Give the Spec axis `CODING_STANDARDS.md` and `DESIGN.md` to resolve conflicts only: a criterion a repo doc forbids or overrides is a **Conflict**, not a miss — name the criterion, the doc, and the winner. Repo docs win on imports; `DESIGN.md` wins on visual decisions.
 3. Skim the diff for scope; do not line-read it. `git diff --stat <base>...HEAD`, `git diff --name-only <base>...HEAD`, and the step subjects. Confirm the file set matches the ticket's package and screens; anything outside the ticket is a finding, not a bonus. The axes read the lines.
-4. Record which model dispatched the ticket: the report names it, and the repair runs the repairer's own
-   pinned model (`#max`), not the implementer's.
+4. Record which model dispatched the ticket: the report names it, and the repair runs the repairer's
+   model (`#max`, or `opencode/muse-ember-1.1-free#max` in muse mode), not the implementer's.
 
 Verdict: merge, repair, or `device-pending`.
 
@@ -215,10 +235,11 @@ report, move on.
 ## 6. Repair belongs to review
 
 Load `code-review`; its `dispatch-repair` step runs in this session. When the aggregate has `Fix` items, you write
-and post the brief, then dispatch one `ticket-repairer` on the same branch with no `model` parameter — its
-agent file pins `opencode-go/deepseek-v4.1-flash#max`; the skill owns the brief's
-format and the one-round rule, and you own the judgement that produced the rows. `code-review` §6 then re-reviews
-the delta. A clean review posts a `Reviewed at <sha> — no Fix items` comment and returns.
+and post the brief, then dispatch one `ticket-repairer` on the same branch — with no `model` parameter in default
+mode (its agent file pins `opencode-go/deepseek-v4.1-flash#max`), or `model: "opencode/muse-ember-1.1-free#max"` in
+muse mode (§0b); the skill owns the brief's format and the one-round rule, and you own the judgement that produced
+the rows. `code-review` §6 then re-reviews the delta. A clean review posts a `Reviewed at <sha> — no Fix items`
+comment and returns.
 
 After the repair returns, read the delta in full:
 
@@ -242,8 +263,9 @@ a design decision rather than a repair, hold the branch and report.
 
 A step-0 report whose only content is `permission.rejected` is a configuration fault, not a ticket failure: fix the agent
 file, redispatch against the same base, and do not count an attempt. The same holds for a rejected model pin — an
-unknown model ID or a provider that is not connected: correct the `model` in the agent file
-(`ticket-implementer` or `ticket-repairer`), redispatch against the same base, and do not count an attempt.
+unknown model ID or a provider that is not connected: correct the `model`, in the agent file for default mode
+(`ticket-implementer` or `ticket-repairer`) or in the dispatch override for muse mode (§0b), redispatch against the
+same base, and do not count an attempt.
 Any other subagent that returns without a SHA range or with no commits gets one retry continuing from its
 last green commit (same worktree, same base). A second failure
 marks the ticket stalled: leave the branch, report, move on. Never attempt a third time, never "just fix it yourself".
@@ -262,17 +284,21 @@ Read the models back once, across the whole wave:
 ```
 sqlite3 -column ~/.local/share/opencode/opencode.db \
   "select substr(title,1,34) as session, agent,
-          model->>'$.providerID' as provider, model->>'$.variant' as variant,
+          model->>'$.providerID' as provider, model->>'$.modelID' as model,
+          model->>'$.variant' as variant,
           tokens_reasoning as reasoning, tokens_output as output
      from session_v2
     where parent_id = '$OPENCODE_SESSION_ID'
     order by time_created;"
 ```
 
-Implementer rows answer as `provider = opencode-go, variant = high` and repairer rows as
-`provider = opencode-go, variant = max`, each with reasoning tokens above zero. A different provider, a null or
-mismatched variant means the dispatch dropped the pin, whatever the tool call accepted. The subagent's title is its
-dispatch `description` (§3's prompt fixes that as `Implement #<n>`), so a title filter for `Implement ticket%`
+In default mode, implementer rows answer as `provider = opencode-go, model = deepseek-v4.1-flash, variant = high`
+and repairer rows as `provider = opencode-go, model = deepseek-v4.1-flash, variant = max`. In muse mode both read
+`provider = opencode, model = muse-ember-1.1-free`, implementers at `variant = high` and repairers at `variant = max`.
+Each row has reasoning tokens above zero. A different provider, a null or mismatched model or variant, or the
+default pin in a muse wave means the dispatch dropped the model, whatever the tool call accepted. The subagent's
+title is its dispatch `description` (§3's prompt fixes that as `Implement #<n>`), so a title filter for
+`Implement ticket%`
 matches nothing; read the ticket rows by `agent`. Review-axis sessions are also children of this session and inherit
 its model, so their provider and variant are the session's, not a ticket pin's.
 
