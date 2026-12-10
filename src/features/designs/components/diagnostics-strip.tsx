@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronUp } from "lucide-react-native";
 import { Pressable, View } from "react-native";
+import type { BenchmarkRun } from "@/features/pipeline";
 import type { DictationRun, DictationSettings } from "@/features/speech";
 import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";
@@ -47,6 +48,16 @@ function rawFinalLine(run: DictationRun): string {
   return `raw final ${run.rawFinalCharacters} chars: ${
     run.rawFinalPreview === "" ? "(empty)" : run.rawFinalPreview
   }`;
+}
+
+/** The last benchmark as the strip shows it: prefill and decode speeds, and the peak RSS its run added. */
+function benchmarkLine(run: BenchmarkRun): string {
+  const rss =
+    run.peakRssBytes === null ? "unknown" : `${Math.round(run.peakRssBytes / 1_000_000)} MB`;
+
+  return `prefill ${run.prefillTokensPerSecond.toFixed(1)} tok/s · decode ${run.decodeTokensPerSecond.toFixed(
+    1,
+  )} tok/s · peak rss ${rss}`;
 }
 
 /** The settings the run used, not the ones the strip is currently set to. */
@@ -99,9 +110,11 @@ function SettingRow({
 export function DiagnosticsStrip({
   state,
   send,
+  benchmarkAvailable,
 }: {
   state: DictationState;
   send: (event: DictationEvent) => void;
+  benchmarkAvailable: boolean;
 }) {
   const run = state.lastRun;
 
@@ -213,6 +226,35 @@ export function DiagnosticsStrip({
               </Text>
             ) : null}
           </View>
+
+          {benchmarkAvailable ? (
+            <View className="border-border mt-1 gap-2 border-t pt-2">
+              <Button
+                size="sm"
+                variant="outline"
+                accessibilityLabel="Run benchmark"
+                disabled={state.benchmarkRunning}
+                onPress={() => send({ type: "benchmark-pressed" })}
+                className="self-start"
+              >
+                <Text variant="monoSm">
+                  {state.benchmarkRunning ? "Running…" : "Run benchmark"}
+                </Text>
+              </Button>
+
+              {state.lastBenchmark !== null ? (
+                <Text testID="diagnostics-benchmark" variant="monoSm">
+                  {benchmarkLine(state.lastBenchmark)}
+                </Text>
+              ) : null}
+
+              {state.benchmarkError !== null ? (
+                <Text testID="diagnostics-benchmark-error" variant="monoSm">
+                  {state.benchmarkError}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
         </View>
       ) : null}
     </View>

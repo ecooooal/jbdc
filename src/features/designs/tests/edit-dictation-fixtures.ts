@@ -7,6 +7,7 @@
  */
 import { act, screen, userEvent, waitFor } from "@testing-library/react-native";
 import { AppState } from "react-native";
+import type { VoiceFeatureBenchmark } from "@/features/pipeline";
 import type { Speech } from "@/features/speech";
 import { createFakeSpeech, type FakeSpeech } from "@/features/speech/testing";
 import { renderEdit } from "./edit-design-screen-fixtures";
@@ -23,8 +24,12 @@ export function readySpeech(): FakeSpeech {
 }
 
 /** Renders Edit, lets the readiness read and permission request settle, and returns the fake. */
-export async function openDictation(speech: Speech, designId: string) {
-  const view = await renderEdit(designId, { speech });
+export async function openDictation(
+  speech: Speech,
+  designId: string,
+  benchmark?: VoiceFeatureBenchmark,
+) {
+  const view = await renderEdit(designId, { speech, benchmark });
 
   // The disk read, the permission request, and the prepare are microtasks.
   await act(async () => {});

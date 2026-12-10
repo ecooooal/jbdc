@@ -13,6 +13,7 @@ import {
 import type { DesignEditableField } from "@/features/designs";
 import { DESIGN_NAME_POLICY } from "../lib/records";
 import { useTaxonomy } from "@/features/taxonomy/react";
+import { useVoiceFeatureBenchmark } from "@/features/pipeline/react";
 import { useSpeech } from "@/features/speech/react";
 import { FieldError } from "@/shared/components/field-error";
 import { Sheet, SheetBody, SheetFooter } from "@/shared/components/sheet";
@@ -86,7 +87,8 @@ export function EditDesignScreen({
   const { categories, collections, error: taxonomyError, status: taxonomyStatus } = useTaxonomy();
   const [state, send] = useEditVisit(designId, moveToTrash);
   const speech = useSpeech();
-  const [dictation, sendDictation] = useDictation(speech, DICTATION_ENABLED);
+  const benchmark = useVoiceFeatureBenchmark();
+  const [dictation, sendDictation] = useDictation(speech, benchmark, DICTATION_ENABLED);
   const nameInput = useRef<TextInputInstance | null>(null);
   const descriptionInput = useRef<TextInputInstance | null>(null);
   /** The form beneath the mic, so the control's backdrop can blur it. */
@@ -346,7 +348,11 @@ export function EditDesignScreen({
           accessibilityElementsHidden={live}
           importantForAccessibility={live ? "no-hide-descendants" : "auto"}
         >
-          <DiagnosticsStrip state={dictation} send={sendDictation} />
+          <DiagnosticsStrip
+            state={dictation}
+            send={sendDictation}
+            benchmarkAvailable={benchmark !== null}
+          />
         </View>
       ) : null}
 

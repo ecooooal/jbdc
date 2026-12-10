@@ -216,3 +216,64 @@ describe("the A7 corpus in the flag build", () => {
     expect(speech.corpusEntries).toEqual([]);
   });
 });
+
+describe("the LLM benchmark in the flag build", () => {
+  const BENCHMARK = {
+    promptTokens: 100,
+    promptMs: 500,
+    prefillTokensPerSecond: 200,
+    predictedTokens: 40,
+    predictedMs: 2_000,
+    decodeTokensPerSecond: 20,
+    peakRssBytes: 612_000_000,
+  };
+
+  test("running the benchmark shows its line and logs one structured line", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+    const run = jest.fn(async () => BENCHMARK);
+
+    await openDictation(speech, design.id, { run });
+    await userEvent.press(screen.getByTestId("diagnostics-toggle"));
+    await userEvent.press(screen.getByRole("button", { name: "Run benchmark" }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("diagnostics-benchmark")).toHaveTextContent(
+        "prefill 200.0 tok/s · decode 20.0 tok/s · peak rss 612 MB",
+      ),
+    );
+    expect(run).toHaveBeenCalledTimes(1);
+
+    const [line] =
+      consoleLog.mock.calls.find(([text]) => String(text).startsWith("[benchmark] ")) ?? [];
+
+    expect(JSON.parse(String(line).slice("[benchmark] ".length))).toEqual(BENCHMARK);
+  });
+
+  test("the run button is disabled while a run is in flight", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+    const run = jest.fn(() => new Promise<never>(() => {}));
+
+    await openDictation(speech, design.id, { run });
+    await userEvent.press(screen.getByTestId("diagnostics-toggle"));
+    await userEvent.press(screen.getByRole("button", { name: "Run benchmark" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Run benchmark" }).props.accessibilityState,
+      ).toEqual({ disabled: true }),
+    );
+    expect(screen.getByText("Running…")).toBeTruthy();
+  });
+
+  test("without a composed benchmark the strip offers no run", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+    await userEvent.press(screen.getByTestId("diagnostics-toggle"));
+
+    expect(screen.queryByRole("button", { name: "Run benchmark" })).toBeNull();
+  });
+});

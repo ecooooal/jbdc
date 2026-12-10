@@ -9,6 +9,7 @@
  * expo seam (`expo.ts`), which the pipeline composes.
  */
 export type { BenchmarkRun, LlmBenchmark } from "./lib/benchmark";
+export { formatBenchmarkRun } from "./lib/benchmark";
 export type { Candidates, ExtractError, FieldDef } from "./lib/contracts";
 export { runDeterministicPass } from "./lib/deterministic-pass";
 export { normalizeCandidates } from "./lib/normalizer";

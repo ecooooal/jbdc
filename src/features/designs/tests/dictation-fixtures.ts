@@ -53,6 +53,9 @@ export const INITIAL: DictationState = {
   corpusRecording: null,
   corpusExpectedText: "",
   corpusError: null,
+  benchmarkRunning: false,
+  lastBenchmark: null,
+  benchmarkError: null,
 };
 
 export function dictation() {

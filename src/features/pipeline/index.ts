@@ -6,4 +6,7 @@
  * Design screen's form; the pipeline assembles the field list the extraction
  * passes are offered.
  */
+export type { BenchmarkRun } from "@/features/extraction";
+export { formatBenchmarkRun } from "@/features/extraction";
+export type { VoiceFeatureBenchmark } from "./lib/benchmark";
 export { VOICE_FEATURE_MANIFEST } from "./lib/model-manifest";

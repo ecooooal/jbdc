@@ -1,4 +1,4 @@
-import { createContext, type PropsWithChildren } from "react";
+import { createContext, useContext, type PropsWithChildren } from "react";
 import type { VoiceFeatureBenchmark } from "./lib/benchmark";
 
 /**
@@ -22,4 +22,13 @@ export function VoiceFeatureBenchmarkProvider({
       {children}
     </VoiceFeatureBenchmarkContext.Provider>
   );
+}
+
+/**
+ * The composed benchmark, or null where no provider composed one — a rendered
+ * suite that mounts Edit without the benchmark, where the diagnostics strip
+ * simply offers no run.
+ */
+export function useVoiceFeatureBenchmark(): VoiceFeatureBenchmark | null {
+  return useContext(VoiceFeatureBenchmarkContext);
 }

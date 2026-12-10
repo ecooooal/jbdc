@@ -1,3 +1,4 @@
+import type { BenchmarkRun } from "@/features/pipeline";
 import {
   DEFAULT_DICTATION_SETTINGS,
   RECORDING_LIMIT_MS,
@@ -95,6 +96,12 @@ export type DictationState = {
   corpusExpectedText: string;
   /** The last corpus failure or refusal, shown in the strip; the next pick or text change clears it. */
   corpusError: string | null;
+  /** Whether an LLM benchmark run is in flight; a second press while it runs asks for nothing. */
+  benchmarkRunning: boolean;
+  /** The diagnostics strip's last benchmark this visit; memory only, one at a time. */
+  lastBenchmark: BenchmarkRun | null;
+  /** The last benchmark failure, shown in the strip; the next press clears it. */
+  benchmarkError: string | null;
 };
 
 /**
@@ -125,6 +132,9 @@ export type DictationEvent =
   | { type: "expected-text-changed"; text: string }
   | { type: "corpus-recording-created"; recording: CorpusRecording; runId: number }
   | { type: "corpus-failed"; message: string; runId: number }
+  | { type: "benchmark-pressed" }
+  | { type: "benchmark-completed"; run: BenchmarkRun }
+  | { type: "benchmark-failed"; message: string }
   | { type: "limit-reached" }
   | { type: "failed"; error: { stage: SttError["stage"]; message: string } }
   | { type: "backgrounded" }
@@ -148,6 +158,7 @@ export type DictationEffect =
   | { type: "pick-corpus-folder" }
   | { type: "corpus-record"; recording: CorpusRecording; text: string; runId: number }
   | { type: "corpus-discard"; recording: CorpusRecording }
+  | { type: "run-benchmark" }
   | { type: "open-voice-feature" }
   | { type: "open-settings" };
 
@@ -181,6 +192,9 @@ export function createInitialDictationState(): DictationState {
     corpusRecording: null,
     corpusExpectedText: "",
     corpusError: null,
+    benchmarkRunning: false,
+    lastBenchmark: null,
+    benchmarkError: null,
   };
 }
 
@@ -650,6 +664,28 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
         state: failed,
         effects: [{ type: "start", settings: state.settings, path: null }],
       };
+    }
+    case "benchmark-pressed": {
+      // One run at a time: a press while a run is in flight asks for nothing,
+      // and a press clears the failure the last run left in the strip.
+      if (state.benchmarkRunning) return only(state);
+
+      return {
+        state: { ...state, benchmarkRunning: true, benchmarkError: null },
+        effects: [{ type: "run-benchmark" }],
+      };
+    }
+    case "benchmark-completed": {
+      // Only the run in flight lands: a completion that arrives after the
+      // visit closed — its reset cleared the flag — arrives nowhere.
+      if (!state.benchmarkRunning) return only(state);
+
+      return only({ ...state, benchmarkRunning: false, lastBenchmark: event.run });
+    }
+    case "benchmark-failed": {
+      if (!state.benchmarkRunning) return only(state);
+
+      return only({ ...state, benchmarkRunning: false, benchmarkError: event.message });
     }
     case "limit-reached":
       // The engine's own sixty-second fact: it stops and settles itself, so

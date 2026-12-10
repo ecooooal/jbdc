@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useEffect, useRef } from "react";
 import { Linking } from "react-native";
+import { formatBenchmarkRun, type VoiceFeatureBenchmark } from "@/features/pipeline";
 import { formatDictationRun, type Speech, type SpeechEngine } from "@/features/speech";
 import { useReducerRunner } from "@/shared/hooks/use-reducer-runner";
 import {
@@ -20,6 +21,8 @@ const TICK_MS = 250;
 
 const START_FAILED = "Speech recognition could not start.";
 const CORPUS_FAILED = "The corpus folder could not be written.";
+const BENCHMARK_FAILED = "The benchmark could not run.";
+const BENCHMARK_UNAVAILABLE = "The benchmark is not available.";
 
 type EngineEvent = Parameters<Parameters<SpeechEngine["subscribe"]>[0]>[0];
 
@@ -57,9 +60,12 @@ function engineFact(event: EngineEvent): DictationEvent | null {
  *
  * `enabled` is the build-time flag: without it the screen still owns the
  * reducer (hooks cannot be conditional) but never subscribes to the engine.
+ * `benchmark` is the pipeline's composed LLM benchmark, or null where no
+ * provider composed one; a run asked for without it fails into the strip.
  */
 export function useDictation(
   speech: Speech,
+  benchmark: VoiceFeatureBenchmark | null,
   enabled: boolean,
 ): readonly [DictationState, (event: DictationEvent) => void] {
   const generation = useRef(0);
@@ -126,6 +132,24 @@ export function useDictation(
         // The A5 table is assembled from logcat; the strip only keeps one run.
         console.log(formatDictationRun(effect.run));
         return;
+
+      case "run-benchmark": {
+        if (benchmark === null) {
+          dispatch({ type: "benchmark-failed", message: BENCHMARK_UNAVAILABLE });
+          return;
+        }
+
+        // The G0 table is assembled from logcat, one structured line per run;
+        // the strip keeps the last measurement in memory.
+        benchmark.run().then(
+          (run) => {
+            console.log(formatBenchmarkRun(run));
+            dispatch({ type: "benchmark-completed", run });
+          },
+          () => dispatch({ type: "benchmark-failed", message: BENCHMARK_FAILED }),
+        );
+        return;
+      }
 
       case "pick-corpus-folder":
         speech.corpus.pickFolder().then(

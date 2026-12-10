@@ -13,6 +13,8 @@ import { createSyncSubscribe, createTempDatabase } from "@/features/database/tes
 import { writeDesign } from "@/features/designs";
 import { createStoredDesign } from "@/features/designs/testing";
 import { EditDesignScreen } from "@/features/designs/react";
+import type { VoiceFeatureBenchmark } from "@/features/pipeline";
+import { VoiceFeatureBenchmarkProvider } from "@/features/pipeline/react";
 import type { Speech } from "@/features/speech";
 import { SpeechProvider } from "@/features/speech/react";
 import { createFakeSpeech } from "@/features/speech/testing";
@@ -45,16 +47,29 @@ const INITIAL_METRICS = {
 /** The Edit surface in the providers it reads through, with the route's trash write. */
 export async function renderEdit(
   designId: string,
-  { speech = createFakeSpeech() }: { speech?: Speech } = {},
+  {
+    speech = createFakeSpeech(),
+    benchmark,
+  }: { speech?: Speech; benchmark?: VoiceFeatureBenchmark } = {},
 ) {
+  const screen = (
+    <EditDesignScreen
+      designId={designId}
+      moveToTrash={(id, now) => trashDesign(database, id, now)}
+    />
+  );
+
   return render(
     <SafeAreaProvider initialMetrics={INITIAL_METRICS}>
       <SpeechProvider speech={speech}>
         <DatabaseProvider database={database} subscribe={live.subscribe}>
-          <EditDesignScreen
-            designId={designId}
-            moveToTrash={(id, now) => trashDesign(database, id, now)}
-          />
+          {benchmark ? (
+            <VoiceFeatureBenchmarkProvider benchmark={benchmark}>
+              {screen}
+            </VoiceFeatureBenchmarkProvider>
+          ) : (
+            screen
+          )}
           <PortalHost />
         </DatabaseProvider>
       </SpeechProvider>
