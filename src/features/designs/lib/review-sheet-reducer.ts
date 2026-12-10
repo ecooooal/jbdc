@@ -1,12 +1,12 @@
-import { CREATIVE_DIRECTION_FIELDS } from "./creative-direction-fields";
 import {
+  DESIGN_CHOICE_FIELDS,
   DESIGN_IDENTITY_FIELDS,
   designFieldLabel,
   type DesignChoiceEditableField,
   type DesignEditableField,
 } from "./fields";
 import type { DesignFields, DesignPatch } from "./records";
-import { SPECIFICATION_FIELDS } from "./specification-fields";
+import { DESIGN_SECTIONS, type DesignSectionTab } from "./sections";
 
 /**
  * The review sheet's decisions, on the Edit surface beside the dictation
@@ -20,8 +20,8 @@ import { SPECIFICATION_FIELDS } from "./specification-fields";
  * so a late result from a dismissed sheet arrives nowhere.
  */
 
-/** The three groups the form reads in, in the form's own order. */
-export type ReviewSheetSection = "identity" | "specification" | "creativeDirection";
+/** The three groups the form reads in, in the form's own order. Identity stays local: the form's sections do not model it. */
+export type ReviewSheetSection = "identity" | DesignSectionTab;
 
 /** One proposed change, as the sheet shows it: a from → to. Nothing is editable. */
 export type ReviewSheetRow = {
@@ -118,16 +118,11 @@ const SECTION_FIELDS: readonly {
   fields: readonly DesignEditableField[];
 }[] = [
   { section: "identity", label: "Identity", fields: DESIGN_IDENTITY_FIELDS },
-  {
-    section: "specification",
-    label: "Specification",
-    fields: SPECIFICATION_FIELDS.map((f) => f.field),
-  },
-  {
-    section: "creativeDirection",
-    label: "Creative direction",
-    fields: CREATIVE_DIRECTION_FIELDS.map((f) => f.field),
-  },
+  ...DESIGN_SECTIONS.map((section) => ({
+    section: section.tab,
+    label: section.label,
+    fields: section.fields.map((field) => field.field),
+  })),
 ];
 
 const SECTION_BY_FIELD = new Map<DesignEditableField, ReviewSheetSection>(
@@ -140,7 +135,7 @@ const FIELD_ORDER = new Map<DesignEditableField, number>(
 );
 
 function isChoiceField(field: DesignEditableField): field is DesignChoiceEditableField {
-  return field === "categoryId" || field === "collectionId";
+  return DESIGN_CHOICE_FIELDS.some((choice) => choice === field);
 }
 
 function isEditableField(key: string): key is DesignEditableField {
@@ -372,6 +367,7 @@ export function reviewSheetReducer(
     }
     case "transcript-arrived": {
       if (event.generation !== state.generation) return only(state);
+      if (state.phase === "review") return only({ ...state, transcript: event.transcript });
       if (state.phase !== "transcribing" && state.phase !== "sorting") return only(state);
 
       return only({ ...state, phase: "sorting", transcript: event.transcript });

@@ -1,5 +1,4 @@
 import { createReducerTester } from "@/shared/testing/reducer-tester";
-import type { DesignFields } from "../lib/records";
 import {
   createInitialReviewSheetState,
   reviewSheetAcceptedPatch,
@@ -8,30 +7,8 @@ import {
   reviewSheetSections,
   reviewSheetStage,
   reviewSheetReducer,
-  type ReviewSheetChoices,
 } from "../lib/review-sheet-reducer";
-import { EMPTY_CREATIVE_DIRECTION, EMPTY_SPECIFICATION } from "./edit-design-fixtures";
-
-const CURRENT: DesignFields = {
-  name: "Silk slip dress",
-  description: null,
-  categoryId: "category-dress",
-  collectionId: null,
-  ...EMPTY_SPECIFICATION,
-  neckline: "Square neck",
-  ...EMPTY_CREATIVE_DIRECTION,
-};
-
-const CHOICES: ReviewSheetChoices = {
-  byName: {
-    categoryId: { Dress: "category-dress", Coat: "category-coat" },
-    collectionId: { SS24: "collection-ss24" },
-  },
-  currentNames: {
-    categoryId: { "category-dress": "Dress" },
-    collectionId: {},
-  },
-};
+import { CHOICES, CURRENT } from "./review-sheet-fixtures";
 
 function sheet() {
   return createReducerTester(reviewSheetReducer, createInitialReviewSheetState());
@@ -449,5 +426,25 @@ describe("the review sheet reducer", () => {
 
     expect(tester.getState().transcript).toBe("a cream wool coat");
     expect(reviewSheetStage(tester.getState())).toBe("Sorting into fields");
+  });
+
+  test("a transcript that settles after the first rows still reads beside the fields", () => {
+    const tester = opened();
+    tester.send({
+      type: "rows-arrived",
+      generation: 7,
+      candidates: { categoryId: "Coat" },
+      complete: false,
+    });
+    const before = tester.getState();
+    expect(before.phase).toBe("review");
+
+    tester.send({ type: "transcript-arrived", generation: 7, transcript: "a cream wool coat" });
+
+    const state = tester.getState();
+    expect(state.transcript).toBe("a cream wool coat");
+    expect(state.phase).toBe("review");
+    expect(state.pending).toBe(before.pending);
+    expect(state.rows).toBe(before.rows);
   });
 });
