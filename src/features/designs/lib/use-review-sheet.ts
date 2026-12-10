@@ -32,8 +32,8 @@ import {
  * the generation the sheet opened with, so a late result from a dismissed
  * sheet arrives nowhere. Apply's effect is handed to the Edit visit, which
  * stamps it as its own fact: the sheet never writes the Design. Dismissing
- * while rows are still pending declares the discard the bridge performs as
- * `onDiscard`, beside the dictation run's kept text it clears.
+ * while rows are still pending dismisses the pipeline run and discards the
+ * dictation run's kept text beside it, as `onDiscard`.
  */
 export function useReviewSheet({
   enabled,
@@ -65,23 +65,6 @@ export function useReviewSheet({
   /** Discards the dictation run beside a pending dismissal. */
   onDiscard(): void;
 }): readonly [ReviewSheetState, (event: ReviewSheetEvent) => void] {
-  const perform = (effect: ReviewSheetEffect) => {
-    switch (effect.type) {
-      case "apply-candidates":
-        onApply(effect.patch);
-        return;
-      case "discarded":
-        onDiscard();
-        return;
-    }
-  };
-
-  const [state, dispatch] = useReducerRunner(
-    reviewSheetReducer,
-    createInitialReviewSheetState,
-    perform,
-  );
-
   const fields = useMemo(
     () => (!enabled || extractor === null ? null : assembleFieldList(taxonomy)),
     [enabled, extractor, taxonomy],
@@ -93,6 +76,24 @@ export function useReviewSheet({
         ? null
         : createPipelineDriver({ engine, extractor, fields }),
     [engine, extractor, fields],
+  );
+
+  const perform = (effect: ReviewSheetEffect) => {
+    switch (effect.type) {
+      case "apply-candidates":
+        onApply(effect.patch);
+        return;
+      case "discarded":
+        driver?.dismiss();
+        onDiscard();
+        return;
+    }
+  };
+
+  const [state, dispatch] = useReducerRunner(
+    reviewSheetReducer,
+    createInitialReviewSheetState,
+    perform,
   );
 
   useEffect(() => {
