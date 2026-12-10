@@ -1,12 +1,15 @@
 import { createContext, useContext, type PropsWithChildren } from "react";
+import type { LlmExtractor } from "@/features/extraction";
 import type { VoiceFeatureBenchmark } from "./lib/benchmark";
 
 /**
- * Pipeline — React entry. The root injects the one Voice Feature benchmark;
- * Edit's diagnostics surface reads it from here.
+ * Pipeline — React entry. The root injects the one Voice Feature benchmark
+ * and the one extractor; Edit's diagnostics surface reads the benchmark from
+ * here, and its review sheet drives the extractor through the pipeline driver.
  */
 
 const VoiceFeatureBenchmarkContext = createContext<VoiceFeatureBenchmark | null>(null);
+const VoiceFeatureExtractorContext = createContext<LlmExtractor | null>(null);
 
 /**
  * Injects the one benchmark into every surface. The app root composes it from
@@ -31,4 +34,26 @@ export function VoiceFeatureBenchmarkProvider({
  */
 export function useVoiceFeatureBenchmark(): VoiceFeatureBenchmark | null {
   return useContext(VoiceFeatureBenchmarkContext);
+}
+
+/**
+ * Injects the one extractor into every surface. The app root composes it from
+ * the manifest and the extraction Expo seam; a rendered suite may compose a
+ * fake, or compose nothing at all — Edit then keeps the Phase A dictation
+ * sheet alone and no review sheet opens.
+ */
+export function VoiceFeatureExtractorProvider({
+  extractor,
+  children,
+}: PropsWithChildren<{ extractor: LlmExtractor }>) {
+  return (
+    <VoiceFeatureExtractorContext.Provider value={extractor}>
+      {children}
+    </VoiceFeatureExtractorContext.Provider>
+  );
+}
+
+/** The composed extractor, or null where no provider composed one. */
+export function useVoiceFeatureExtractor(): LlmExtractor | null {
+  return useContext(VoiceFeatureExtractorContext);
 }

@@ -9,6 +9,7 @@
  * imports both this package and speech. llama.rn enters only at this package's
  * expo seam (`expo.ts`), which the pipeline composes.
  */
+export { BENCHMARK_GENERATION_CAP } from "./lib/benchmark";
 export type { BenchmarkRun, LlmBenchmark } from "./lib/benchmark";
 export { formatBenchmarkRun } from "./lib/benchmark";
 export type { Candidates, ExtractError, FieldDef } from "./lib/contracts";

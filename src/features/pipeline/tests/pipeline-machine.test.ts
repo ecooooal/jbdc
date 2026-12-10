@@ -246,4 +246,63 @@ describe("the pipeline state machine", () => {
     expect(seen.map((entry) => entry.transcript)).toEqual(["A coat"]);
     driver.dispose();
   });
+
+  it("hands a settled Transcript straight to the passes without touching the engine", async () => {
+    const speech = createFakeSpeech();
+    const seen: { transcript: string; fields: readonly FieldDef[] }[] = [];
+    const driver = createPipelineDriver({
+      engine: speech.engine,
+      extractor: fakeExtractor({ candidates: { silhouette: "Wide lapel" } }, seen),
+      fields,
+    });
+
+    driver.submitTranscript({
+      text: "A coat with a wide lapel",
+      segments: [],
+      language: "en",
+      audioMs: 0,
+      finalizeMs: 0,
+    });
+
+    // The rule pass has already run; the model is still reading.
+    expect(driver.getState().phase).toBe("sorting");
+    expect(driver.getState().ruleCandidates).toEqual({ categoryId: "Coat" });
+
+    await flush();
+
+    const state = driver.getState();
+    expect(state.phase).toBe("ready");
+    expect(state.candidates).toEqual({ categoryId: "Coat", silhouette: "Wide lapel" });
+    expect(seen.map((entry) => entry.transcript)).toEqual(["A coat with a wide lapel"]);
+    expect(speech.engineCalls).toEqual([]);
+    driver.dispose();
+  });
+
+  it("makes a late result from a dismissed submitted Transcript arrive nowhere", async () => {
+    const speech = createFakeSpeech();
+    let answer!: (outcome: ExtractOutcome) => void;
+    const held = new Promise<ExtractOutcome>((resolve) => {
+      answer = resolve;
+    });
+    const driver = createPipelineDriver({
+      engine: speech.engine,
+      extractor: fakeExtractor(held, []),
+      fields,
+    });
+
+    driver.submitTranscript({
+      text: "A coat",
+      segments: [],
+      language: "en",
+      audioMs: 0,
+      finalizeMs: 0,
+    });
+    driver.dismiss();
+    answer({ candidates: { silhouette: "Wide lapel" } });
+    await flush();
+
+    expect(driver.getState().phase).toBe("idle");
+    expect(driver.getState().candidates).toEqual({});
+    driver.dispose();
+  });
 });

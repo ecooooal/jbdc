@@ -1,5 +1,11 @@
 import { DESIGN_FIELD_KINDS, SPECIFICATION_FIELDS, type DesignFieldKind } from "@/features/designs";
-import type { BenchmarkRun, FieldDef, LlmBenchmark } from "@/features/extraction";
+import {
+  BENCHMARK_GENERATION_CAP,
+  type BenchmarkRun,
+  type FieldDef,
+  type LlmBenchmark,
+  type LlmBudget,
+} from "@/features/extraction";
 
 /**
  * The Voice Feature benchmark the Edit diagnostics surface runs. The pipeline
@@ -43,6 +49,19 @@ export function initialLlmFields(): FieldDef[] {
       hint: field.placeholder,
     }));
 }
+
+/**
+ * The extraction budget the shipping extractor runs under: the whole
+ * completion deadline `llmBudgetFromBenchmark` affords every run — the
+ * five-second readable target minus the measured speech share — and the
+ * benchmark's generation cap, so a completion that would outrun the deadline
+ * answers timeout and the sheet degrades to the rule-owned rows. The device
+ * gate's measured table replaces the cap from its own measurement.
+ */
+export const VOICE_FEATURE_EXTRACTION_BUDGET: LlmBudget = {
+  budgetMs: 2_500,
+  generationCap: BENCHMARK_GENERATION_CAP,
+};
 
 /** The diagnostics benchmark over an extraction benchmark: it supplies the assembled fields. */
 export function createVoiceFeatureBenchmark(benchmark: LlmBenchmark): VoiceFeatureBenchmark {

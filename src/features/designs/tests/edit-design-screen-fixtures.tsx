@@ -13,8 +13,11 @@ import { createSyncSubscribe, createTempDatabase } from "@/features/database/tes
 import { writeDesign } from "@/features/designs";
 import { createStoredDesign } from "@/features/designs/testing";
 import { EditDesignScreen } from "@/features/designs/react";
-import type { VoiceFeatureBenchmark } from "@/features/pipeline";
-import { VoiceFeatureBenchmarkProvider } from "@/features/pipeline/react";
+import type { LlmExtractor, VoiceFeatureBenchmark } from "@/features/pipeline";
+import {
+  VoiceFeatureBenchmarkProvider,
+  VoiceFeatureExtractorProvider,
+} from "@/features/pipeline/react";
 import type { Speech } from "@/features/speech";
 import { SpeechProvider } from "@/features/speech/react";
 import { createFakeSpeech } from "@/features/speech/testing";
@@ -50,7 +53,8 @@ export async function renderEdit(
   {
     speech = createFakeSpeech(),
     benchmark,
-  }: { speech?: Speech; benchmark?: VoiceFeatureBenchmark } = {},
+    extractor,
+  }: { speech?: Speech; benchmark?: VoiceFeatureBenchmark; extractor?: LlmExtractor } = {},
 ) {
   const screen = (
     <EditDesignScreen
@@ -65,8 +69,18 @@ export async function renderEdit(
         <DatabaseProvider database={database} subscribe={live.subscribe}>
           {benchmark ? (
             <VoiceFeatureBenchmarkProvider benchmark={benchmark}>
-              {screen}
+              {extractor ? (
+                <VoiceFeatureExtractorProvider extractor={extractor}>
+                  {screen}
+                </VoiceFeatureExtractorProvider>
+              ) : (
+                screen
+              )}
             </VoiceFeatureBenchmarkProvider>
+          ) : extractor ? (
+            <VoiceFeatureExtractorProvider extractor={extractor}>
+              {screen}
+            </VoiceFeatureExtractorProvider>
           ) : (
             screen
           )}

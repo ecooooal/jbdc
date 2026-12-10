@@ -58,6 +58,7 @@ export type PipelineEvent =
   | { type: "engine-started"; runId: number }
   | { type: "stop-pressed" }
   | { type: "transcript-received"; transcript: Transcript; runId: number }
+  | { type: "transcript-submitted"; transcript: Transcript }
   | { type: "speech-failed"; error: { stage: string; message: string }; runId: number }
   | { type: "llm-succeeded"; candidates: Candidates; runId: number }
   | { type: "llm-failed"; error: ExtractError; runId: number }
@@ -167,6 +168,25 @@ export function createPipelineReducer(fields: readonly FieldDef[]) {
             ruleCandidates: runDeterministicPass(event.transcript.text, fields),
           },
           { type: "extract-llm", transcript: event.transcript.text, runId: event.runId },
+        );
+      }
+
+      case "transcript-submitted": {
+        // The Edit surface's dictation slice already recorded the run and
+        // settled its Transcript; the submission is a new run that supersedes
+        // any run in flight, so the rules pass runs at once and only the
+        // extraction is asked for — the engine is never touched.
+        const runId = state.runId + 1;
+
+        return answer(
+          {
+            ...createInitialPipelineState(),
+            phase: "sorting",
+            runId,
+            transcript: event.transcript,
+            ruleCandidates: runDeterministicPass(event.transcript.text, fields),
+          },
+          { type: "extract-llm", transcript: event.transcript.text, runId },
         );
       }
 

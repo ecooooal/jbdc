@@ -1,6 +1,10 @@
-import { createExpoLlmBenchmark } from "@/features/extraction/expo";
+import { createExpoLlmBenchmark, createExpoLlmExtractor } from "@/features/extraction/expo";
 import { voiceModelFile } from "@/features/speech/expo";
-import { createVoiceFeatureBenchmark, type VoiceFeatureBenchmark } from "./lib/benchmark";
+import {
+  VOICE_FEATURE_EXTRACTION_BUDGET,
+  createVoiceFeatureBenchmark,
+  type VoiceFeatureBenchmark,
+} from "./lib/benchmark";
 import { VOICE_FEATURE_MANIFEST } from "./lib/model-manifest";
 
 /**
@@ -9,7 +13,8 @@ import { VOICE_FEATURE_MANIFEST } from "./lib/model-manifest";
  * manifest, resolved in the speech delivery's directory, measured through the
  * extraction package's Expo seam.
  */
-export function createExpoVoiceFeatureBenchmark(): VoiceFeatureBenchmark {
+/** The extraction stack's model file, resolved in the speech delivery's directory. */
+function extractionModelPath(): string {
   // The manifest's last entry is the extraction stack's GGUF, in download order.
   const extractionFile = VOICE_FEATURE_MANIFEST.files[VOICE_FEATURE_MANIFEST.files.length - 1];
 
@@ -19,7 +24,19 @@ export function createExpoVoiceFeatureBenchmark(): VoiceFeatureBenchmark {
 
   // The speech package's own file helper owns the delivery directory; the
   // file names are the manifest's.
-  const modelPath = voiceModelFile(extractionFile.fileName).uri;
+  return voiceModelFile(extractionFile.fileName).uri;
+}
 
-  return createVoiceFeatureBenchmark(createExpoLlmBenchmark(modelPath));
+export function createExpoVoiceFeatureBenchmark(): VoiceFeatureBenchmark {
+  return createVoiceFeatureBenchmark(createExpoLlmBenchmark(extractionModelPath()));
+}
+
+/**
+ * The app's extractor, beside the benchmark: the same manifest-resolved model
+ * file under the shipping extraction budget. The context loads on first use
+ * and stays resident until released; which lifecycle the memory gate chooses
+ * is measured on device, not here.
+ */
+export function createExpoVoiceFeatureExtractor() {
+  return createExpoLlmExtractor(extractionModelPath(), VOICE_FEATURE_EXTRACTION_BUDGET);
 }

@@ -1,5 +1,5 @@
 import type { FieldDef, LlmExtractor } from "@/features/extraction";
-import type { SpeechEngine } from "@/features/speech";
+import type { SpeechEngine, Transcript } from "@/features/speech";
 import {
   createInitialPipelineState,
   createPipelineReducer,
@@ -33,7 +33,11 @@ export type PipelineDriver = {
   getState(): PipelineState;
   start(): void;
   stop(): void;
+  /** Hands a Transcript another surface settled to the passes, without the engine. */
+  submitTranscript(transcript: Transcript): void;
   dismiss(): void;
+  /** Hears every state the driver settles into, until unsubscribed. */
+  subscribe(listener: (state: PipelineState) => void): () => void;
   dispose(): void;
 };
 
@@ -45,6 +49,7 @@ export function createPipelineDriver({
   const reducer = createPipelineReducer(fields);
   let state = createInitialPipelineState();
   let liveRunId: number | null = null;
+  const listeners = new Set<(state: PipelineState) => void>();
 
   function perform(effect: PipelineEffect): void {
     switch (effect.type) {
@@ -105,6 +110,8 @@ export function createPipelineDriver({
     const result = reducer(state, event);
     state = result.state;
 
+    for (const listener of listeners) listener(state);
+
     for (const effect of result.effects) perform(effect);
   }
 
@@ -128,7 +135,23 @@ export function createPipelineDriver({
     getState: () => state,
     start: () => dispatch({ type: "start-pressed" }),
     stop: () => dispatch({ type: "stop-pressed" }),
+    submitTranscript: (transcript) => {
+      // A submitted Transcript is not the engine's live run: an engine fact
+      // from a recording this surface owns must not enter the submitted run.
+      liveRunId = null;
+      dispatch({ type: "transcript-submitted", transcript });
+    },
     dismiss: () => dispatch({ type: "run-dismissed" }),
-    dispose: unsubscribe,
+    subscribe: (listener) => {
+      listeners.add(listener);
+
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    dispose: () => {
+      listeners.clear();
+      unsubscribe();
+    },
   };
 }

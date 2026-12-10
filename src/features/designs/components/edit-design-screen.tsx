@@ -1,7 +1,7 @@
 import { BlurTargetView } from "expo-blur";
 import { router, useFocusEffect } from "expo-router";
 import { ChevronLeft, Trash2 } from "lucide-react-native";
-import { useCallback, useEffect, useLayoutEffect, useRef, type ComponentRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ComponentRef } from "react";
 import { AppState, Keyboard, Pressable, View, type TextInputInstance } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,8 +12,9 @@ import {
 } from "react-native-keyboard-controller";
 import type { DesignEditableField } from "@/features/designs";
 import { DESIGN_NAME_POLICY } from "../lib/records";
+import { taxonomyLabel } from "@/features/taxonomy";
 import { useTaxonomy } from "@/features/taxonomy/react";
-import { useVoiceFeatureBenchmark } from "@/features/pipeline/react";
+import { useVoiceFeatureBenchmark, useVoiceFeatureExtractor } from "@/features/pipeline/react";
 import { useSpeech } from "@/features/speech/react";
 import { FieldError } from "@/shared/components/field-error";
 import { Sheet, SheetBody, SheetFooter } from "@/shared/components/sheet";
@@ -32,6 +33,8 @@ import { dictationHasText, dictationIsLive } from "../lib/dictation-reducer";
 import { DESIGN_SECTIONS, isDesignSectionTab, type DesignSectionTab } from "../lib/sections";
 import { taxonomySelection } from "../lib/taxonomy-selection";
 import { useDesignDetail } from "../lib/use-design-detail";
+import type { ReviewSheetChoices } from "../lib/review-sheet-reducer";
+import { fieldsFromDrafts, useReviewSheet } from "../lib/use-review-sheet";
 import { useDictation } from "../lib/use-dictation";
 import { useEditVisit, type MoveToTrash } from "../lib/use-edit-visit";
 import { DesignStatusBadge } from "./design-status-badge";
@@ -43,6 +46,7 @@ import { FieldRows } from "./field-rows";
 import { MaterialUseSheets } from "./material-use-sheets";
 import { MaterialUsesSection } from "./material-uses-section";
 import { ReadError } from "./read-error";
+import { ReviewSheet } from "./review-sheet";
 import { RowPencil } from "./row-pencil";
 import { EditSectionTabs } from "./section-tabs";
 import { TaxonomyField } from "./taxonomy-field";
@@ -88,6 +92,7 @@ export function EditDesignScreen({
   const [state, send] = useEditVisit(designId, moveToTrash);
   const speech = useSpeech();
   const benchmark = useVoiceFeatureBenchmark();
+  const extractor = useVoiceFeatureExtractor();
   const [dictation, sendDictation] = useDictation(speech, benchmark, DICTATION_ENABLED);
   const nameInput = useRef<TextInputInstance | null>(null);
   const descriptionInput = useRef<TextInputInstance | null>(null);
@@ -213,6 +218,68 @@ export function EditDesignScreen({
     categories,
     collections,
     pickerReady,
+  });
+
+  /**
+   * What the settled Transcript proposes, resolved the form's way: the
+   * pipeline's field list reads the live taxonomy names, and the review
+   * sheet's choices turn a candidate name into the id it would store beside
+   * the name a stored id already shows — the Detail read's name where the
+   * live list no longer carries the row.
+   */
+  const liveNames = useMemo(
+    () => ({
+      categories: categories.map((category) => category.name),
+      collections: collections.map((collection) => taxonomyLabel(collection)),
+    }),
+    [categories, collections],
+  );
+
+  const reviewChoices: ReviewSheetChoices = {
+    byName: {
+      categoryId: Object.fromEntries(categories.map((category) => [category.name, category.id])),
+      collectionId: Object.fromEntries(
+        collections.map((collection) => [taxonomyLabel(collection), collection.id]),
+      ),
+    },
+    currentNames: {
+      categoryId: Object.fromEntries(categories.map((category) => [category.id, category.name])),
+      collectionId: Object.fromEntries(
+        collections.map((collection) => [collection.id, taxonomyLabel(collection)]),
+      ),
+    },
+  };
+
+  const currentCategoryNames: Record<string, string> = {
+    ...reviewChoices.currentNames.categoryId,
+  };
+  const currentCollectionNames: Record<string, string> = {
+    ...reviewChoices.currentNames.collectionId,
+  };
+
+  if (design?.categoryId && design.category) {
+    currentCategoryNames[design.categoryId] = design.category;
+  }
+
+  if (design?.collectionId && design.collection) {
+    currentCollectionNames[design.collectionId] = design.collection;
+  }
+
+  reviewChoices.currentNames = {
+    categoryId: currentCategoryNames,
+    collectionId: currentCollectionNames,
+  };
+
+  const [review, sendReview] = useReviewSheet({
+    enabled: DICTATION_ENABLED && extractor !== null,
+    engine: speech.engine,
+    extractor,
+    dictation,
+    taxonomy: liveNames,
+    current: fieldsFromDrafts(state.draft),
+    choices: reviewChoices,
+    onApply: (patch) => send({ type: "review-applied", patch }),
+    onDiscard: () => sendDictation({ type: "clear-pressed" }),
   });
 
   function textRowLeft(field: DesignTextEditableField): void {
@@ -641,6 +708,8 @@ export function EditDesignScreen({
       )}
 
       {dictationShown ? <DictationSheet state={dictation} send={sendDictation} /> : null}
+
+      {dictationShown ? <ReviewSheet state={review} send={sendReview} /> : null}
 
       {dictationShown ? (
         <View
