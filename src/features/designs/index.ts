@@ -7,8 +7,13 @@
  * decision record, the one Status label rule, and the forget of one Design and
  * its Material uses.
  */
-export { DESIGN_EDITABLE_FIELDS, DESIGN_IDENTITY_FIELDS, designFieldLabel } from "./lib/fields";
-export type { DesignEditableField } from "./lib/fields";
+export {
+  DESIGN_EDITABLE_FIELDS,
+  DESIGN_FIELD_KINDS,
+  DESIGN_IDENTITY_FIELDS,
+  designFieldLabel,
+} from "./lib/fields";
+export type { DesignEditableField, DesignFieldKind } from "./lib/fields";
 export { SPECIFICATION_FIELDS } from "./lib/specification-fields";
 export { DESIGN_SECTIONS } from "./lib/sections";
 export type { DesignSectionTab } from "./lib/sections";

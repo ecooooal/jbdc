@@ -44,6 +44,27 @@ export const DESIGN_EDITABLE_FIELDS = [...DESIGN_TEXT_FIELDS, ...DESIGN_CHOICE_F
 
 export type DesignEditableField = (typeof DESIGN_EDITABLE_FIELDS)[number];
 
+/** One editable field's kind: a single line, a paragraph, or a choice from a list. */
+export type DesignFieldKind = "line" | "paragraph" | "choice";
+
+/**
+ * Every editable field's kind, in the form's own order. A section field's
+ * paragraph kind is derived from its own multiline flag, so the flag stays
+ * the one source: Name is a line, Description a paragraph (its editor is
+ * multiline), and Category and Collection are choices.
+ */
+export const DESIGN_FIELD_KINDS: readonly { field: DesignEditableField; kind: DesignFieldKind }[] =
+  [
+    { field: "name", kind: "line" },
+    { field: "description", kind: "paragraph" },
+    ...[...SPECIFICATION_FIELDS, ...CREATIVE_DIRECTION_FIELDS].map(({ field, multiline }) => ({
+      field,
+      kind: (multiline ? "paragraph" : "line") as DesignFieldKind,
+    })),
+    { field: "categoryId", kind: "choice" },
+    { field: "collectionId", kind: "choice" },
+  ];
+
 /** What the owner has typed, before any of it is written. */
 export type DesignDrafts = Record<DesignTextEditableField, string> & {
   categoryId: string | null;

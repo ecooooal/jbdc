@@ -1,4 +1,4 @@
-import { SPECIFICATION_FIELDS } from "@/features/designs";
+import { DESIGN_FIELD_KINDS, SPECIFICATION_FIELDS, type DesignFieldKind } from "@/features/designs";
 import type { BenchmarkRun, FieldDef, LlmBenchmark } from "@/features/extraction";
 
 /**
@@ -29,12 +29,16 @@ const INITIAL_FIELD_COUNT = 3;
  * description, which the prompt restates.
  */
 export function initialLlmFields(): FieldDef[] {
-  return SPECIFICATION_FIELDS.filter((field) => !field.multiline)
+  const kindByField = new Map<string, DesignFieldKind>(
+    DESIGN_FIELD_KINDS.map(({ field, kind }) => [field, kind]),
+  );
+
+  return SPECIFICATION_FIELDS.filter((field) => kindByField.get(field.field) === "line")
     .slice(0, INITIAL_FIELD_COUNT)
     .map((field) => ({
       key: field.field,
       label: field.label,
-      kind: "line",
+      kind: kindByField.get(field.field) ?? "line",
       authority: "llm",
       hint: field.placeholder,
     }));
