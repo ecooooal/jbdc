@@ -261,6 +261,27 @@ describe("Clear", () => {
     });
     expect(tester.getEffects().slice(before)).toEqual([]);
   });
+
+  test("a review dismissal on a settled run discards it as Clear does", () => {
+    const tester = listening();
+
+    tester.send({ type: "final", sliceIndex: 0, text: "Bias cut" });
+    tester.send({ type: "stop-pressed" });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
+    expect(tester.getState()).toMatchObject({ phase: "settled", sheet: "full" });
+
+    const before = tester.getEffects().length;
+
+    tester.send({ type: "review-dismissed" });
+
+    expect(tester.getState()).toEqual({
+      ...INITIAL,
+      readiness: "ready",
+      permission: "granted",
+      runId: 1,
+    });
+    expect(tester.getEffects().slice(before)).toEqual([]);
+  });
 });
 
 describe("the append rule", () => {

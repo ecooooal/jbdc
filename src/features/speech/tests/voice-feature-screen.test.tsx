@@ -12,10 +12,13 @@ const INITIAL_METRICS = {
 };
 
 /** The screen inside the safe-area seam a real launch supplies, over the app's manifest. */
-async function renderVoiceFeature(speech = createFakeSpeech({ manifest: VOICE_FEATURE_MANIFEST })) {
+async function renderVoiceFeature(
+  speech = createFakeSpeech({ manifest: VOICE_FEATURE_MANIFEST }),
+  releaseCompanionContext?: () => Promise<void>,
+) {
   return render(
     <SafeAreaProvider initialMetrics={INITIAL_METRICS}>
-      <VoiceFeatureScreen speech={speech} />
+      <VoiceFeatureScreen speech={speech} releaseCompanionContext={releaseCompanionContext} />
     </SafeAreaProvider>,
   );
 }
@@ -130,6 +133,28 @@ test("Delete asks on the shared sheet before it removes the Voice Feature", asyn
 
   expect(await screen.findByText("Not downloaded")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Download" })).toBeTruthy();
+  expect(speech.deleteSteps).toEqual(["release", "delete"]);
+});
+
+test("Delete releases the companion context between the engine release and the delivery delete", async () => {
+  const speech = createFakeSpeech({
+    manifest: VOICE_FEATURE_MANIFEST,
+    readiness: { status: "ready" },
+  });
+  const user = userEvent.setup();
+  const stepsAtCompanionRelease: string[] = [];
+
+  await renderVoiceFeature(speech, async () => {
+    stepsAtCompanionRelease.push(...speech.deleteSteps);
+  });
+  await screen.findByText("Ready offline");
+
+  await user.press(screen.getByRole("button", { name: "Delete" }));
+  await user.press(screen.getByRole("button", { name: "Delete the Voice Feature" }));
+
+  expect(await screen.findByText("Not downloaded")).toBeTruthy();
+  // The engine release had run, the delivery delete had not yet.
+  expect(stepsAtCompanionRelease).toEqual(["release"]);
   expect(speech.deleteSteps).toEqual(["release", "delete"]);
 });
 

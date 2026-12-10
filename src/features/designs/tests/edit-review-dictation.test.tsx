@@ -154,6 +154,30 @@ describe("the degradation paths", () => {
     expect(getDesign(database, design.id)?.silhouette).toBeNull();
   });
 
+  test("an over-budget extraction opens the same degradation sheet", async () => {
+    const design = newDesign();
+    createStoredCategory(database, { name: "Coat" });
+
+    const speech = await openWithExtractor(
+      fakeExtractor({ error: { stage: "timeout", message: "The extraction ran out of time." } }),
+      design.id,
+    );
+
+    await dictate(speech, "A coat with a wide lapel");
+
+    await waitFor(() => expect(screen.getByTestId("review-sheet")).toBeTruthy());
+    expect(
+      reviewSheet().getByRole("checkbox", { name: /Category/ }).props.accessibilityLabel,
+    ).toContain("Coat");
+    expect(
+      reviewSheet().getByText(/Enter by hand: Silhouette, Neckline, Sleeve type/),
+    ).toBeTruthy();
+
+    await userEvent.press(reviewSheet().getByRole("button", { name: "Dismiss" }));
+    await waitFor(() => expect(screen.queryByTestId("review-sheet")).toBeNull());
+    expect(getDesign(database, design.id)?.silhouette).toBeNull();
+  });
+
   test("a sheet with nothing to add says so plainly and offers no Apply", async () => {
     const design = newDesign();
 

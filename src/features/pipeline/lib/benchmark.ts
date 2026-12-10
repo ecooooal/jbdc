@@ -1,6 +1,7 @@
 import { DESIGN_FIELD_KINDS, SPECIFICATION_FIELDS, type DesignFieldKind } from "@/features/designs";
 import {
   BENCHMARK_GENERATION_CAP,
+  READABLE_COMPLETION_BUDGET_MS,
   type BenchmarkRun,
   type FieldDef,
   type LlmBenchmark,
@@ -59,7 +60,7 @@ export function initialLlmFields(): FieldDef[] {
  * gate's measured table replaces the cap from its own measurement.
  */
 export const VOICE_FEATURE_EXTRACTION_BUDGET: LlmBudget = {
-  budgetMs: 2_500,
+  budgetMs: READABLE_COMPLETION_BUDGET_MS,
   generationCap: BENCHMARK_GENERATION_CAP,
 };
 

@@ -247,6 +247,28 @@ describe("the pipeline state machine", () => {
     driver.dispose();
   });
 
+  it("notifies a subscribed listener once per distinct state", async () => {
+    const speech = createFakeSpeech();
+    const driver = createPipelineDriver({
+      engine: speech.engine,
+      extractor: fakeExtractor({ candidates: {} }, []),
+      fields,
+    });
+    const heard: string[] = [];
+
+    driver.subscribe((state) => heard.push(state.phase));
+    driver.start();
+    // A second start while starting settles into the same state reference:
+    // the listener hears that state once, not once per dispatch.
+    driver.start();
+
+    expect(heard).toEqual(["starting"]);
+
+    await flush();
+    expect(heard).toEqual(["starting", "transcribing"]);
+    driver.dispose();
+  });
+
   it("hands a settled Transcript straight to the passes without touching the engine", async () => {
     const speech = createFakeSpeech();
     const seen: { transcript: string; fields: readonly FieldDef[] }[] = [];
@@ -256,13 +278,16 @@ describe("the pipeline state machine", () => {
       fields,
     });
 
-    driver.submitTranscript({
+    const runId = driver.submitTranscript({
       text: "A coat with a wide lapel",
       segments: [],
       language: "en",
       audioMs: 0,
       finalizeMs: 0,
     });
+
+    expect(runId).toBe(1);
+    expect(runId).toBe(driver.getState().runId);
 
     // The rule pass has already run; the model is still reading.
     expect(driver.getState().phase).toBe("sorting");

@@ -142,6 +142,7 @@ export type DictationEvent =
   | { type: "backgrounded" }
   | { type: "visit-closed" }
   | { type: "clear-pressed" }
+  | { type: "review-dismissed" }
   | { type: "tick"; now: number };
 
 /**
@@ -802,9 +803,11 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
       };
     }
     case "clear-pressed":
+    case "review-dismissed":
       // Clear is the sheet's one closing door and it is offered only at settled:
       // a live run is stopped first, then cleared. It never stops a live run, so
-      // it costs no final inference.
+      // it costs no final inference. A review dismissal is its own fact for
+      // the same discard: the settled run's kept text goes, as Clear's does.
       if (state.phase !== "settled") return only(state);
 
       return only({ ...withoutText(state), phase: "idle", error: null, sheet: "hidden" });

@@ -72,6 +72,9 @@ const READABLE_TARGET_MS = 5_000;
 /** The measured speech share of that target (A5, on the target device). */
 const SPEECH_SHARE_MS = 2_500;
 
+/** The one completion deadline the readable target leaves: target minus speech share. */
+export const READABLE_COMPLETION_BUDGET_MS = READABLE_TARGET_MS - SPEECH_SHARE_MS;
+
 /**
  * The budget a benchmark run affords: the readable target minus the measured
  * speech share is the whole completion deadline, prefill included, and the
@@ -80,7 +83,7 @@ const SPEECH_SHARE_MS = 2_500;
  * budget, and the cap clamps at zero.
  */
 export function llmBudgetFromBenchmark(run: BenchmarkRun): LlmBudget {
-  const budgetMs = Math.max(0, READABLE_TARGET_MS - SPEECH_SHARE_MS);
+  const budgetMs = Math.max(0, READABLE_COMPLETION_BUDGET_MS);
 
   return {
     budgetMs,

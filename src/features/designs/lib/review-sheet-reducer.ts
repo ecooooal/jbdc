@@ -100,11 +100,13 @@ export type ReviewSheetEvent =
   | { type: "dismiss-pressed" };
 
 /**
- * The one piece of work the sheet asks for. The Edit visit performs it as
- * one visit fact folding into its existing write effect — the sheet never
- * writes the Design directly.
+ * The work the sheet asks for. `apply-candidates` — the Edit visit performs
+ * it as one visit fact folding into its existing write effect; the sheet
+ * never writes the Design directly. `discarded` — a dismissal while rows
+ * were pending: the bridge discards the dictation run beside it.
  */
-export type ReviewSheetEffect = { type: "apply-candidates"; patch: DesignPatch };
+export type ReviewSheetEffect =
+  { type: "apply-candidates"; patch: DesignPatch } | { type: "discarded" };
 
 export type ReviewSheetResult = {
   state: ReviewSheetState;
@@ -444,7 +446,10 @@ export function reviewSheetReducer(
     case "dismiss-pressed": {
       if (state.phase === "closed") return only(state);
 
-      return only(closed(state));
+      return {
+        state: closed(state),
+        effects: state.pending ? [{ type: "discarded" }] : [],
+      };
     }
   }
 }

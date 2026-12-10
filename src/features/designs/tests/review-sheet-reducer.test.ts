@@ -344,6 +344,23 @@ describe("the review sheet reducer", () => {
     tester.send({ type: "transcript-arrived", generation: 7, transcript: "late words" });
 
     expect(tester.getState()).toBe(dismissed);
+    // The dismissal happened while rows were pending, so it declares the
+    // discard the bridge performs beside the pipeline's dismissal.
+    expect(tester.getEffects()).toEqual([{ type: "discarded" }]);
+  });
+
+  test("a dismissal when nothing is pending declares no discard", () => {
+    const tester = opened("words");
+    tester.send({
+      type: "rows-arrived",
+      generation: 7,
+      candidates: { silhouette: "A-line" },
+      complete: true,
+    });
+
+    tester.send({ type: "dismiss-pressed" });
+
+    expect(tester.getState().phase).toBe("closed");
     expect(tester.getEffects()).toEqual([]);
   });
 

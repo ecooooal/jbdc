@@ -1,5 +1,13 @@
-import type { BenchmarkRun } from "@/features/extraction";
-import { createVoiceFeatureBenchmark, initialLlmFields } from "../lib/benchmark";
+import {
+  llmBudgetFromBenchmark,
+  READABLE_COMPLETION_BUDGET_MS,
+  type BenchmarkRun,
+} from "@/features/extraction";
+import {
+  createVoiceFeatureBenchmark,
+  initialLlmFields,
+  VOICE_FEATURE_EXTRACTION_BUDGET,
+} from "../lib/benchmark";
 
 describe("initialLlmFields", () => {
   it("assembles the initial three short fields from the form's own definitions", () => {
@@ -26,6 +34,26 @@ describe("initialLlmFields", () => {
         hint: "Sleeve construction",
       },
     ]);
+  });
+});
+
+describe("VOICE_FEATURE_EXTRACTION_BUDGET", () => {
+  it("reads the one readable completion deadline the benchmark budget also reads", () => {
+    const run: BenchmarkRun = {
+      promptTokens: 100,
+      promptMs: 500,
+      prefillTokensPerSecond: 200,
+      predictedTokens: 40,
+      predictedMs: 2_000,
+      decodeTokensPerSecond: 20,
+      context: { n_ctx: 2048, n_parallel: 1, n_gpu_layers: 0, n_threads: 4, use_mmap: true },
+      completion: { enable_thinking: false, temperature: 0, top_k: 1, seed: 42 },
+      fieldKeys: ["silhouette", "neckline", "sleeveType"],
+      peakRssBytes: 612_000_000,
+    };
+
+    expect(VOICE_FEATURE_EXTRACTION_BUDGET.budgetMs).toBe(READABLE_COMPLETION_BUDGET_MS);
+    expect(llmBudgetFromBenchmark(run).budgetMs).toBe(READABLE_COMPLETION_BUDGET_MS);
   });
 });
 

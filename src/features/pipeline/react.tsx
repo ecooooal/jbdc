@@ -1,4 +1,4 @@
-import { createContext, useContext, type PropsWithChildren } from "react";
+import { createContext, useCallback, useContext, type PropsWithChildren } from "react";
 import type { LlmExtractor } from "@/features/extraction";
 import type { VoiceFeatureBenchmark } from "./lib/benchmark";
 
@@ -8,8 +8,11 @@ import type { VoiceFeatureBenchmark } from "./lib/benchmark";
  * here, and its review sheet drives the extractor through the pipeline driver.
  */
 
+/** The injected extractor, plus the release its resident context needs where the composing seam supplies one. */
+type VoiceFeatureExtractor = LlmExtractor & { release?: () => Promise<void> };
+
 const VoiceFeatureBenchmarkContext = createContext<VoiceFeatureBenchmark | null>(null);
-const VoiceFeatureExtractorContext = createContext<LlmExtractor | null>(null);
+const VoiceFeatureExtractorContext = createContext<VoiceFeatureExtractor | null>(null);
 
 /**
  * Injects the one benchmark into every surface. The app root composes it from
@@ -45,7 +48,7 @@ export function useVoiceFeatureBenchmark(): VoiceFeatureBenchmark | null {
 export function VoiceFeatureExtractorProvider({
   extractor,
   children,
-}: PropsWithChildren<{ extractor: LlmExtractor }>) {
+}: PropsWithChildren<{ extractor: VoiceFeatureExtractor }>) {
   return (
     <VoiceFeatureExtractorContext.Provider value={extractor}>
       {children}
@@ -56,4 +59,18 @@ export function VoiceFeatureExtractorProvider({
 /** The composed extractor, or null where no provider composed one. */
 export function useVoiceFeatureExtractor(): LlmExtractor | null {
   return useContext(VoiceFeatureExtractorContext);
+}
+
+/**
+ * The injected extractor's release, bound to the one extractor the provider
+ * composed: releasing it frees the extraction model file before a delete
+ * removes it. Where no provider composed an extractor, or the composed one
+ * carries no release, the bound release is a no-op.
+ */
+export function useReleaseVoiceFeatureExtractor(): () => Promise<void> {
+  const extractor = useContext(VoiceFeatureExtractorContext);
+
+  return useCallback(async () => {
+    await extractor?.release?.();
+  }, [extractor]);
 }

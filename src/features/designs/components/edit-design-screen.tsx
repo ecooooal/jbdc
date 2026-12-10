@@ -235,40 +235,54 @@ export function EditDesignScreen({
     [categories, collections],
   );
 
-  const reviewChoices: ReviewSheetChoices = {
-    byName: {
-      categoryId: Object.fromEntries(categories.map((category) => [category.name, category.id])),
-      collectionId: Object.fromEntries(
-        collections.map((collection) => [taxonomyLabel(collection), collection.id]),
-      ),
-    },
-    currentNames: {
-      categoryId: Object.fromEntries(categories.map((category) => [category.id, category.name])),
-      collectionId: Object.fromEntries(
-        collections.map((collection) => [collection.id, taxonomyLabel(collection)]),
-      ),
-    },
-  };
+  const designCategoryId = design?.categoryId ?? null;
+  const designCategoryName = design?.category ?? null;
+  const designCollectionId = design?.collectionId ?? null;
+  const designCollectionName = design?.collection ?? null;
+  const draft = state.draft;
 
-  const currentCategoryNames: Record<string, string> = {
-    ...reviewChoices.currentNames.categoryId,
-  };
-  const currentCollectionNames: Record<string, string> = {
-    ...reviewChoices.currentNames.collectionId,
-  };
+  // One memo for both handoff inputs: rebuilt only when the taxonomy names,
+  // the Design's stored Category and Collection names, or the drafts move —
+  // not on every render the screen happens to make.
+  const reviewInputs = useMemo(() => {
+    const currentCategoryNames: Record<string, string> = Object.fromEntries(
+      categories.map((category) => [category.id, category.name]),
+    );
+    const currentCollectionNames: Record<string, string> = Object.fromEntries(
+      collections.map((collection) => [collection.id, taxonomyLabel(collection)]),
+    );
 
-  if (design?.categoryId && design.category) {
-    currentCategoryNames[design.categoryId] = design.category;
-  }
+    if (designCategoryId && designCategoryName) {
+      currentCategoryNames[designCategoryId] = designCategoryName;
+    }
 
-  if (design?.collectionId && design.collection) {
-    currentCollectionNames[design.collectionId] = design.collection;
-  }
+    if (designCollectionId && designCollectionName) {
+      currentCollectionNames[designCollectionId] = designCollectionName;
+    }
 
-  reviewChoices.currentNames = {
-    categoryId: currentCategoryNames,
-    collectionId: currentCollectionNames,
-  };
+    const choices: ReviewSheetChoices = {
+      byName: {
+        categoryId: Object.fromEntries(categories.map((category) => [category.name, category.id])),
+        collectionId: Object.fromEntries(
+          collections.map((collection) => [taxonomyLabel(collection), collection.id]),
+        ),
+      },
+      currentNames: {
+        categoryId: currentCategoryNames,
+        collectionId: currentCollectionNames,
+      },
+    };
+
+    return { choices, current: fieldsFromDrafts(draft) };
+  }, [
+    categories,
+    collections,
+    designCategoryId,
+    designCategoryName,
+    designCollectionId,
+    designCollectionName,
+    draft,
+  ]);
 
   const [review, sendReview] = useReviewSheet({
     enabled: DICTATION_ENABLED && extractor !== null,
@@ -276,10 +290,10 @@ export function EditDesignScreen({
     extractor,
     dictation,
     taxonomy: liveNames,
-    current: fieldsFromDrafts(state.draft),
-    choices: reviewChoices,
+    current: reviewInputs.current,
+    choices: reviewInputs.choices,
     onApply: (patch) => send({ type: "review-applied", patch }),
-    onDiscard: () => sendDictation({ type: "clear-pressed" }),
+    onDiscard: () => sendDictation({ type: "review-dismissed" }),
   });
 
   function textRowLeft(field: DesignTextEditableField): void {

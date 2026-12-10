@@ -33,8 +33,8 @@ export type PipelineDriver = {
   getState(): PipelineState;
   start(): void;
   stop(): void;
-  /** Hands a Transcript another surface settled to the passes, without the engine. */
-  submitTranscript(transcript: Transcript): void;
+  /** Hands a Transcript another surface settled to the passes, without the engine; answers the run it opened. */
+  submitTranscript(transcript: Transcript): number;
   dismiss(): void;
   /** Hears every state the driver settles into, until unsubscribed. */
   subscribe(listener: (state: PipelineState) => void): () => void;
@@ -49,6 +49,7 @@ export function createPipelineDriver({
   const reducer = createPipelineReducer(fields);
   let state = createInitialPipelineState();
   let liveRunId: number | null = null;
+  let lastNotifiedState = state;
   const listeners = new Set<(state: PipelineState) => void>();
 
   function perform(effect: PipelineEffect): void {
@@ -110,7 +111,13 @@ export function createPipelineDriver({
     const result = reducer(state, event);
     state = result.state;
 
-    for (const listener of listeners) listener(state);
+    // A state a dispatch leaves untouched (the same reference) is not heard
+    // again: a listener hears each state it is passed once.
+    if (state !== lastNotifiedState) {
+      lastNotifiedState = state;
+
+      for (const listener of listeners) listener(state);
+    }
 
     for (const effect of result.effects) perform(effect);
   }
@@ -140,6 +147,8 @@ export function createPipelineDriver({
       // from a recording this surface owns must not enter the submitted run.
       liveRunId = null;
       dispatch({ type: "transcript-submitted", transcript });
+
+      return state.runId;
     },
     dismiss: () => dispatch({ type: "run-dismissed" }),
     subscribe: (listener) => {

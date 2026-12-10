@@ -16,6 +16,7 @@ import {
   createInitialReviewSheetState,
   reviewSheetReducer,
   type ReviewSheetChoices,
+  type ReviewSheetEffect,
   type ReviewSheetEvent,
   type ReviewSheetState,
 } from "./review-sheet-reducer";
@@ -29,10 +30,10 @@ import {
  * the merged rows when the model answers, the extraction-failure exit naming
  * the fields to enter by hand, and the nothing-to-add exit — each carrying
  * the generation the sheet opened with, so a late result from a dismissed
- * sheet arrives nowhere. Apply's one effect is handed to the Edit visit,
- * which stamps it as its own fact: the sheet never writes the Design.
- * Dismissing while rows are still pending dismisses the pipeline run and
- * discards the dictation run's kept text beside it.
+ * sheet arrives nowhere. Apply's effect is handed to the Edit visit, which
+ * stamps it as its own fact: the sheet never writes the Design. Dismissing
+ * while rows are still pending declares the discard the bridge performs as
+ * `onDiscard`, beside the dictation run's kept text it clears.
  */
 export function useReviewSheet({
   enabled,
@@ -64,8 +65,15 @@ export function useReviewSheet({
   /** Discards the dictation run beside a pending dismissal. */
   onDiscard(): void;
 }): readonly [ReviewSheetState, (event: ReviewSheetEvent) => void] {
-  const perform = (effect: { type: "apply-candidates"; patch: DesignPatch }) => {
-    onApply(effect.patch);
+  const perform = (effect: ReviewSheetEffect) => {
+    switch (effect.type) {
+      case "apply-candidates":
+        onApply(effect.patch);
+        return;
+      case "discarded":
+        onDiscard();
+        return;
+    }
   };
 
   const [state, dispatch] = useReducerRunner(
@@ -93,43 +101,32 @@ export function useReviewSheet({
     };
   }, [driver]);
 
-  const generationRef = useRef(0);
-  const openGenerationRef = useRef(0);
+  const reviewPhase = state.phase;
+  const reviewGeneration = state.generation;
+
   const submittedTranscriptRef = useRef<DictationState["transcript"]>(null);
   const submittedRunRef = useRef(0);
-  const rowsSentForRunRef = useRef(0);
-  const settledForRunRef = useRef(0);
-  const previousPhaseRef = useRef(dictation.phase);
-  const stateRef = useRef(state);
-
-  useEffect(() => {
-    stateRef.current = state;
-  }, [state]);
+  const openedSpeechErrorRef = useRef<DictationState["error"]>(null);
 
   // The pipeline's states, as the review sheet's facts. A state naming any
   // run but the submitted one — a dismissed run's late answer included —
   // arrives nowhere, as does anything after the sheet's generation closed.
+  // The driver hears each distinct state once; the bridge also hears the
+  // state the driver has already settled into as it subscribes, so the
+  // sorting state the submission landed while the sheet was still closed is
+  // not lost when the open sheet's subscription replaces the closed one.
   useEffect(() => {
     if (driver === null) return;
 
-    return driver.subscribe((pipeline: PipelineState) => {
-      const generation = openGenerationRef.current;
+    const hearPipeline = (pipeline: PipelineState) => {
+      if (reviewPhase === "closed") return;
 
-      if (generation === 0) return;
-
-      // The sorting state is notified from inside the submission itself,
-      // before the submitting breath can record the run it just made; the
-      // sorting run is the submitted one.
-      if (pipeline.phase === "sorting" && pipeline.runId !== submittedRunRef.current) {
-        submittedRunRef.current = pipeline.runId;
-      }
+      const generation = reviewGeneration;
 
       if (pipeline.runId !== submittedRunRef.current) return;
 
       switch (pipeline.phase) {
         case "sorting": {
-          if (rowsSentForRunRef.current === pipeline.runId) return;
-          rowsSentForRunRef.current = pipeline.runId;
           dispatch({
             type: "rows-arrived",
             generation,
@@ -140,8 +137,6 @@ export function useReviewSheet({
         }
 
         case "ready": {
-          if (settledForRunRef.current === pipeline.runId) return;
-          settledForRunRef.current = pipeline.runId;
           dispatch({
             type: "rows-arrived",
             generation,
@@ -153,24 +148,20 @@ export function useReviewSheet({
         }
 
         case "degraded": {
-          if (settledForRunRef.current === pipeline.runId) return;
-          settledForRunRef.current = pipeline.runId;
-          if (pipeline.rejected.length > 0) {
-            dispatch({
-              type: "rows-arrived",
-              generation,
-              candidates: {},
-              rejected: pipeline.rejected,
-              complete: true,
-            });
-          }
+          // The degraded state's own candidates are the rule rows: heard
+          // here, they stand whichever state the bridge caught first.
+          dispatch({
+            type: "rows-arrived",
+            generation,
+            candidates: pipeline.candidates,
+            rejected: pipeline.rejected,
+            complete: true,
+          });
           dispatch({ type: "extraction-failed", generation, manualFields: pipeline.manualFields });
           return;
         }
 
         case "nothing-to-add": {
-          if (settledForRunRef.current === pipeline.runId) return;
-          settledForRunRef.current = pipeline.runId;
           dispatch({ type: "rows-arrived", generation, candidates: {}, complete: true });
           return;
         }
@@ -184,22 +175,27 @@ export function useReviewSheet({
         default:
           return;
       }
-    });
-  }, [dispatch, driver]);
+    };
 
-  // The settled Transcript is the handoff: it opens the sheet beside its
-  // proposals and goes to the pipeline in the same breath. A speech failure
-  // opens the sheet on its one sentence instead. Both facts are heard from
-  // the dictation slice's state, once per run.
+    const unsubscribe = driver.subscribe(hearPipeline);
+
+    hearPipeline(driver.getState());
+
+    return unsubscribe;
+  }, [dispatch, driver, reviewGeneration, reviewPhase]);
+
+  // The settled Transcript is the handoff: it goes to the pipeline and opens
+  // the sheet beside its proposals in the same breath, the submitted run
+  // recorded from the submission's own answer. A speech failure opens the
+  // sheet on its one sentence instead. Both facts are heard from the
+  // dictation slice's state, once per run — the settled edge on the
+  // Transcript submitted, the error edge on the error object opened on.
   const phase = dictation.phase;
   const transcript = dictation.transcript;
   const speechError = dictation.error;
 
   useEffect(() => {
-    const previousPhase = previousPhaseRef.current;
-    previousPhaseRef.current = phase;
-
-    if (!enabled || driver === null || stateRef.current.phase !== "closed") return;
+    if (!enabled || driver === null || reviewPhase !== "closed") return;
 
     if (
       phase === "settled" &&
@@ -207,10 +203,9 @@ export function useReviewSheet({
       transcript !== submittedTranscriptRef.current
     ) {
       submittedTranscriptRef.current = transcript;
+      submittedRunRef.current = driver.submitTranscript(transcript);
 
-      const generation = generationRef.current + 1;
-      generationRef.current = generation;
-      openGenerationRef.current = generation;
+      const generation = reviewGeneration + 1;
 
       dispatch({
         type: "sheet-opened",
@@ -219,32 +214,31 @@ export function useReviewSheet({
         current,
         choices,
       });
-      driver.submitTranscript(transcript);
-      submittedRunRef.current = driver.getState().runId;
       return;
     }
 
-    if (phase === "error" && previousPhase !== "error" && speechError !== null) {
-      const generation = generationRef.current + 1;
-      generationRef.current = generation;
-      openGenerationRef.current = generation;
+    if (phase === "error" && speechError !== null && speechError !== openedSpeechErrorRef.current) {
+      openedSpeechErrorRef.current = speechError;
+
+      const generation = reviewGeneration + 1;
 
       dispatch({ type: "sheet-opened", generation, transcript: "", current, choices });
       dispatch({ type: "speech-failed", generation, message: speechError.message });
     }
-  }, [choices, current, dispatch, driver, enabled, phase, speechError, transcript]);
+  }, [
+    choices,
+    current,
+    dispatch,
+    driver,
+    enabled,
+    phase,
+    reviewGeneration,
+    reviewPhase,
+    speechError,
+    transcript,
+  ]);
 
   function sendReview(event: ReviewSheetEvent): void {
-    if (event.type === "dismiss-pressed") {
-      const pending = stateRef.current.pending;
-
-      openGenerationRef.current = 0;
-      driver?.dismiss();
-      dispatch(event);
-      if (pending) onDiscard();
-      return;
-    }
-
     dispatch(event);
   }
 

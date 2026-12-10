@@ -132,7 +132,14 @@ function PrimaryAction({
  * built over the delivery's manifest, and the question is this surface's reducer. No
  * model name reaches the screen.
  */
-export function VoiceFeatureScreen({ speech }: { speech: Speech }) {
+export function VoiceFeatureScreen({
+  speech,
+  releaseCompanionContext,
+}: {
+  speech: Speech;
+  /** Releases a companion resident context the route composed beside speech, where one exists. */
+  releaseCompanionContext?: () => Promise<void>;
+}) {
   // One call per declared effect; the delivery's answer comes back as the fact
   // the reducer decides on, and a failure keeps the file's bytes for Retry.
   const perform = (effect: VoiceFeatureEffect, dispatch: (event: VoiceFeatureEvent) => void) => {
@@ -171,9 +178,11 @@ export function VoiceFeatureScreen({ speech }: { speech: Speech }) {
 
       case "delete":
         // The resident contexts hold the files open, so they go before the
-        // delivery removes them; one outcome reports both calls.
+        // delivery removes them — the engine's own, then any companion
+        // context the route composed beside it; one outcome reports the calls.
         speech.engine
           .release()
+          .then(() => releaseCompanionContext?.())
           .then(() => speech.delivery.delete())
           .then(
             () => dispatch({ type: "deleted" }),

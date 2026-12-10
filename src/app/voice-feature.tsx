@@ -1,4 +1,5 @@
 import { Redirect } from "expo-router";
+import { useReleaseVoiceFeatureExtractor } from "@/features/pipeline/react";
 import { useSpeech, VoiceFeatureScreen } from "@/features/speech/react";
 import { DICTATION_ENABLED } from "@/shared/lib/dictation-flag";
 
@@ -9,8 +10,11 @@ import { DICTATION_ENABLED } from "@/shared/lib/dictation-flag";
  */
 export default function VoiceFeatureRoute() {
   const speech = useSpeech();
+  const releaseVoiceFeatureExtractor = useReleaseVoiceFeatureExtractor();
 
   if (!DICTATION_ENABLED) return <Redirect href="/" />;
 
-  return <VoiceFeatureScreen speech={speech} />;
+  return (
+    <VoiceFeatureScreen speech={speech} releaseCompanionContext={releaseVoiceFeatureExtractor} />
+  );
 }
