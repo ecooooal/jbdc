@@ -1,9 +1,11 @@
 import type { FieldDef } from "../lib/contracts";
 import {
+  BENCHMARK_GENERATION_CAP,
   benchmarkRunFromTimings,
   buildBenchmarkPrompt,
   buildExtractionSchema,
   formatBenchmarkRun,
+  llmOwnedFields,
   parsePeakRssBytes,
 } from "../lib/benchmark";
 import { LLM_COMPLETION_SETTINGS, LLM_CONTEXT_SETTINGS } from "../lib/llm-settings";
@@ -28,6 +30,14 @@ const category = field({
   kind: "choice",
   authority: "rule",
   options: ["Outerwear", "Dress"],
+});
+
+const FIELDS_WITH_RULE: readonly FieldDef[] = [silhouette, category, neckline, sleeveType];
+
+describe("llmOwnedFields", () => {
+  it("selects the LLM-owned fields only, in the given order", () => {
+    expect(llmOwnedFields(FIELDS_WITH_RULE)).toEqual([silhouette, neckline, sleeveType]);
+  });
 });
 
 describe("buildExtractionSchema", () => {
@@ -72,7 +82,7 @@ describe("benchmarkRunFromTimings", () => {
     expect(
       benchmarkRunFromTimings(
         { promptTokens: 100, promptMs: 500, predictedTokens: 40, predictedMs: 2_000 },
-        { settings: SETTINGS, fieldKeys: FIELD_KEYS, peakRssBytes: 612_000_000 },
+        { settings: SETTINGS, fields: FIELDS_WITH_RULE, peakRssBytes: 612_000_000 },
       ),
     ).toEqual({
       promptTokens: 100,
@@ -88,10 +98,25 @@ describe("benchmarkRunFromTimings", () => {
     });
   });
 
+  it("records the completion settings it was given, generation cap included", () => {
+    const completion = { ...LLM_COMPLETION_SETTINGS, n_predict: BENCHMARK_GENERATION_CAP };
+    const run = benchmarkRunFromTimings(
+      { promptTokens: 100, promptMs: 500, predictedTokens: 40, predictedMs: 2_000 },
+      {
+        settings: { context: LLM_CONTEXT_SETTINGS, completion },
+        fields: FIELDS_WITH_RULE,
+        peakRssBytes: 612_000_000,
+      },
+    );
+
+    expect(run.completion).toEqual(completion);
+    expect(run.completion.n_predict).toBe(BENCHMARK_GENERATION_CAP);
+  });
+
   it("answers zero rather than Infinity for a phase that took no time", () => {
     const run = benchmarkRunFromTimings(
       { promptTokens: 0, promptMs: 0, predictedTokens: 0, predictedMs: 0 },
-      { settings: SETTINGS, fieldKeys: FIELD_KEYS, peakRssBytes: null },
+      { settings: SETTINGS, fields: FIELDS_WITH_RULE, peakRssBytes: null },
     );
 
     expect(run.prefillTokensPerSecond).toBe(0);
@@ -104,7 +129,7 @@ describe("formatBenchmarkRun", () => {
   it("reports one structured line carrying the whole run", () => {
     const run = benchmarkRunFromTimings(
       { promptTokens: 100, promptMs: 500, predictedTokens: 40, predictedMs: 2_000 },
-      { settings: SETTINGS, fieldKeys: FIELD_KEYS, peakRssBytes: 612_000_000 },
+      { settings: SETTINGS, fields: FIELDS_WITH_RULE, peakRssBytes: 612_000_000 },
     );
     const line = formatBenchmarkRun(run);
 

@@ -5,3 +5,4 @@
 export { createWhisperSpeechEngine } from "./lib/whisper-speech-engine";
 export { createExpoVoiceDelivery } from "./lib/expo-voice-delivery";
 export { createExpoCorpusWriter } from "./lib/expo-corpus-writer";
+export { voiceModelFile } from "./lib/voice-model-files";

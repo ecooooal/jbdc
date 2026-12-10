@@ -17,6 +17,9 @@ export type BenchmarkTimings = {
   predictedMs: number;
 };
 
+/** The completion settings a benchmark run records: the shipping settings, plus the generation cap on a real run. */
+export type BenchmarkCompletionSettings = typeof LLM_COMPLETION_SETTINGS & { n_predict?: number };
+
 /** One benchmark run: prefill and decode speeds, their counts and times, the settings and field keys it ran under, and the process's peak RSS after it. */
 export type BenchmarkRun = {
   promptTokens: number;
@@ -26,7 +29,7 @@ export type BenchmarkRun = {
   predictedMs: number;
   decodeTokensPerSecond: number;
   context: typeof LLM_CONTEXT_SETTINGS;
-  completion: typeof LLM_COMPLETION_SETTINGS;
+  completion: BenchmarkCompletionSettings;
   /** The ordered keys of the fields the run ran against. */
   fieldKeys: readonly string[];
   /** The process's absolute peak RSS after the run, or null when the platform cannot say. */
@@ -64,6 +67,15 @@ export type ExtractionSchema = {
 };
 
 /**
+ * The LLM-owned fields among the given fields, in the given order. The one
+ * selection every benchmark consumer shares — schema, prompt, and the run's
+ * field keys — so the candidate sets stay disjoint by construction.
+ */
+export function llmOwnedFields(fields: readonly FieldDef[]): FieldDef[] {
+  return fields.filter((field) => field.authority === "llm");
+}
+
+/**
  * The real schema over the given fields. Only LLM-owned fields enter it, so
  * the two passes' candidate sets stay disjoint by construction; every field
  * is optional, because a required-everywhere schema would force the model to
@@ -75,9 +87,7 @@ export type ExtractionSchema = {
 export function buildExtractionSchema(fields: readonly FieldDef[]): ExtractionSchema {
   const properties: Record<string, ExtractionSchemaProperty> = {};
 
-  for (const field of fields) {
-    if (field.authority !== "llm") continue;
-
+  for (const field of llmOwnedFields(fields)) {
     properties[field.key] =
       field.kind === "choice" && field.options
         ? { type: "string", enum: [...field.options] }
@@ -101,9 +111,7 @@ export type BenchmarkPrompt = {
  * recordings.
  */
 export function buildBenchmarkPrompt(fields: readonly FieldDef[]): BenchmarkPrompt {
-  const declared = fields
-    .filter((field) => field.authority === "llm")
-    .map((field) => `${field.label}: ${field.hint}`);
+  const declared = llmOwnedFields(fields).map((field) => `${field.label}: ${field.hint}`);
 
   return {
     system: [
@@ -125,9 +133,9 @@ export function benchmarkRunFromTimings(
   evidence: {
     settings: {
       context: typeof LLM_CONTEXT_SETTINGS;
-      completion: typeof LLM_COMPLETION_SETTINGS;
+      completion: BenchmarkCompletionSettings;
     };
-    fieldKeys: readonly string[];
+    fields: readonly FieldDef[];
     peakRssBytes: number | null;
   },
 ): BenchmarkRun {
@@ -140,7 +148,7 @@ export function benchmarkRunFromTimings(
     decodeTokensPerSecond: tokensPerSecond(timings.predictedTokens, timings.predictedMs),
     context: evidence.settings.context,
     completion: evidence.settings.completion,
-    fieldKeys: [...evidence.fieldKeys],
+    fieldKeys: llmOwnedFields(evidence.fields).map((field) => field.key),
     peakRssBytes: evidence.peakRssBytes,
   };
 }

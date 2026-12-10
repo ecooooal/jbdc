@@ -1,5 +1,5 @@
 import { createExpoLlmBenchmark } from "@/features/extraction/expo";
-import { voiceModelFile } from "@/features/speech";
+import { voiceModelFile } from "@/features/speech/expo";
 import { createVoiceFeatureBenchmark, type VoiceFeatureBenchmark } from "./lib/benchmark";
 import { VOICE_FEATURE_MANIFEST } from "./lib/model-manifest";
 

@@ -37,6 +37,7 @@ export function createExpoLlmBenchmark(modelPath: string): LlmBenchmark {
       const context = await initLlama({ model: modelPath, ...LLM_CONTEXT_SETTINGS });
 
       try {
+        const completion = { ...LLM_COMPLETION_SETTINGS, n_predict: BENCHMARK_GENERATION_CAP };
         const prompt = buildBenchmarkPrompt(fields);
         const result = await context.completion({
           messages: [
@@ -44,8 +45,7 @@ export function createExpoLlmBenchmark(modelPath: string): LlmBenchmark {
             { role: "user", content: prompt.transcript },
           ],
           json_schema: JSON.stringify(buildExtractionSchema(fields)),
-          n_predict: BENCHMARK_GENERATION_CAP,
-          ...LLM_COMPLETION_SETTINGS,
+          ...completion,
         });
         const peakRss = await peakRssBytes();
 
@@ -57,10 +57,8 @@ export function createExpoLlmBenchmark(modelPath: string): LlmBenchmark {
             predictedMs: result.timings.predicted_ms,
           },
           {
-            settings: { context: LLM_CONTEXT_SETTINGS, completion: LLM_COMPLETION_SETTINGS },
-            fieldKeys: fields
-              .filter((field) => field.authority === "llm")
-              .map((field) => field.key),
+            settings: { context: LLM_CONTEXT_SETTINGS, completion },
+            fields,
             peakRssBytes: peakRss,
           },
         );
