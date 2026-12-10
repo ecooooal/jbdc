@@ -1,6 +1,7 @@
 import type { FieldDef } from "../lib/contracts";
 import { buildExtractionSchema, type BenchmarkRun } from "../lib/benchmark";
 import {
+  completionTruncated,
   createLlmExtractor,
   llmBudgetFromBenchmark,
   type LlmBudget,
@@ -207,6 +208,46 @@ describe("createLlmExtractor", () => {
   });
 });
 
+describe("completionTruncated", () => {
+  type StopFlags = Parameters<typeof completionTruncated>[0];
+
+  const CLEAR: StopFlags = { truncated: false, stopped_limit: 0, context_full: false };
+
+  function extractorFor(result: StopFlags) {
+    const runtime: LlmRuntime = {
+      complete: async () => ({
+        text: JSON.stringify({ silhouette: "Relaxed A-line" }),
+        truncated: completionTruncated(result),
+      }),
+    };
+
+    return createLlmExtractor(runtime, BUDGET);
+  }
+
+  it.each([
+    ["stopped_limit alone", { ...CLEAR, stopped_limit: 1 }],
+    ["context_full alone", { ...CLEAR, context_full: true }],
+    ["truncated alone", { ...CLEAR, truncated: true }],
+  ] as const)(
+    "answers a generate error with no candidates when %s is set",
+    async (_label, flags) => {
+      expect(completionTruncated(flags)).toBe(true);
+
+      await expect(extractorFor(flags).extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
+        error: { stage: "generate", message: expect.any(String) },
+      });
+    },
+  );
+
+  it("answers candidates when every stop flag is clear", async () => {
+    expect(completionTruncated(CLEAR)).toBe(false);
+
+    await expect(extractorFor(CLEAR).extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
+      candidates: { silhouette: "Relaxed A-line" },
+    });
+  });
+});
+
 describe("llmBudgetFromBenchmark", () => {
   const RUN: BenchmarkRun = {
     promptTokens: 100,
@@ -221,21 +262,21 @@ describe("llmBudgetFromBenchmark", () => {
     peakRssBytes: 612_000_000,
   };
 
-  it("sets the decode budget from the readable target minus speech and measured prefill", () => {
-    // 5 s readable target − 2.5 s measured speech share − 500 ms measured prefill.
-    expect(llmBudgetFromBenchmark(RUN)).toEqual({ budgetMs: 2_000, generationCap: 40 });
+  it("sets the whole deadline from the readable target minus speech, and the cap from what prefill leaves", () => {
+    // 5 s target − 2.5 s speech leaves a 2.5 s allowance, and 500 ms of it prefill leaves 2 s of decode.
+    expect(llmBudgetFromBenchmark(RUN)).toEqual({ budgetMs: 2_500, generationCap: 40 });
   });
 
   it("shrinks the token cap at a slower measured decode rate, never the budget", () => {
     expect(llmBudgetFromBenchmark({ ...RUN, decodeTokensPerSecond: 10 })).toEqual({
-      budgetMs: 2_000,
+      budgetMs: 2_500,
       generationCap: 20,
     });
   });
 
-  it("clamps at zero when prefill alone outruns the readable target", () => {
+  it("clamps the token cap at zero when prefill alone outruns the allowance", () => {
     expect(llmBudgetFromBenchmark({ ...RUN, promptMs: 3_000 })).toEqual({
-      budgetMs: 0,
+      budgetMs: 2_500,
       generationCap: 0,
     });
   });

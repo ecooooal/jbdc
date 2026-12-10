@@ -31,6 +31,20 @@ export type LlmCompletionResult = {
   truncated: boolean;
 };
 
+/**
+ * Whether a llama.rn completion stopped short of a finished answer. Its
+ * `truncated` flag covers prompt truncation and context shift only; a
+ * generation that hit the cap sets `stopped_limit`, and a full context sets
+ * `context_full` — any of the three is a hard error, never a partial set.
+ */
+export function completionTruncated(result: {
+  truncated: boolean;
+  stopped_limit: number;
+  context_full: boolean;
+}): boolean {
+  return result.truncated || Boolean(result.stopped_limit) || result.context_full;
+}
+
 /** The runtime port beneath the extractor: one completion, answered or rejected. */
 export type LlmRuntime = {
   complete(request: LlmCompletionRequest): Promise<LlmCompletionResult>;
@@ -46,7 +60,7 @@ export type LlmExtractor = {
 
 /** The time and token budget one extraction runs under, set from a benchmark run. */
 export type LlmBudget = {
-  /** How long one completion may run, in milliseconds. */
+  /** How long one completion may run, in milliseconds, prefill included. */
   budgetMs: number;
   /** The generation cap that budget affords at the measured decode rate. */
   generationCap: number;
@@ -60,14 +74,21 @@ const SPEECH_SHARE_MS = 2_500;
 
 /**
  * The budget a benchmark run affords: the readable target minus the measured
- * speech share minus the run's measured prefill, with the token cap that
- * time buys at the run's measured decode rate. A shortfall shrinks the cap —
- * fewer fields, never a longer budget — and the result clamps at zero.
+ * speech share is the whole completion deadline, prefill included, and the
+ * token cap is what that deadline leaves after the run's measured prefill at
+ * its measured decode rate. A shortfall shrinks the cap, never lengthens the
+ * budget, and the cap clamps at zero.
  */
 export function llmBudgetFromBenchmark(run: BenchmarkRun): LlmBudget {
-  const budgetMs = Math.max(0, READABLE_TARGET_MS - SPEECH_SHARE_MS - run.promptMs);
+  const budgetMs = Math.max(0, READABLE_TARGET_MS - SPEECH_SHARE_MS);
 
-  return { budgetMs, generationCap: Math.floor((budgetMs / 1_000) * run.decodeTokensPerSecond) };
+  return {
+    budgetMs,
+    generationCap: Math.max(
+      0,
+      Math.floor(((budgetMs - run.promptMs) / 1_000) * run.decodeTokensPerSecond),
+    ),
+  };
 }
 
 /** The one sentence a parse failure answers with. */

@@ -1,6 +1,7 @@
 import { initLlama } from "llama.rn";
 import type { ExtractError } from "./contracts";
 import {
+  completionTruncated,
   createLlmExtractor,
   type LlmBudget,
   type LlmExtractor,
@@ -44,7 +45,7 @@ export function createExpoLlmExtractor(modelPath: string, budget: LlmBudget): Ex
       const context = await ensureContext();
       const result = await context.completion(request);
 
-      return { text: result.content, truncated: result.truncated };
+      return { text: result.content, truncated: completionTruncated(result) };
     },
   };
 
