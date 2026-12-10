@@ -198,11 +198,13 @@ function score(correct: number, total: number): HeldOutScore {
 }
 
 /**
- * The one class of a both-present mismatch, by precedence: an echo of the
- * schema or hint, a value that belongs to another field, a value that only
- * differs loosely, a value at the wrong granularity (one contains the
- * other), a wrong choice on a choice field, and finally a hallucinated
- * value with no support in the gold set.
+ * The one class of a both-present mismatch the caller leaves to this
+ * function, by precedence: an echo of the schema or hint, a value that
+ * belongs to another field, a wrong choice on a choice field, and finally
+ * a hallucinated value with no support in the gold set. The caller
+ * (`evaluateExtractions`) decides before calling this function, in this
+ * order: normalization-mismatch first (a value that only differs loosely),
+ * then wrong-granularity (one value contains the other).
  */
 function classifyMismatch(
   field: FieldDef,
