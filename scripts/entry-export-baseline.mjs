@@ -17,7 +17,9 @@ export const baseline = {
   "src/features/extraction/index.ts": [
     "Candidates",
     "ExtractError",
+    "ExtractOutcome",
     "FieldDef",
+    "LlmExtractor",
     "normalizeCandidates",
     "runDeterministicPass",
   ],

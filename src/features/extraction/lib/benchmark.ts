@@ -104,22 +104,32 @@ export type BenchmarkPrompt = {
 };
 
 /**
- * The prompt one benchmark completion runs. It declares the LLM-owned fields
- * in the schema's fixed key order — each label restated with its hint, since
- * the grammar constrains tokens the model never sees the schema for — and the
- * transcript follows last, so the invariant prefix stays cacheable across
- * recordings.
+ * The prose-schema prompt over the given fields and transcript. It declares
+ * the LLM-owned fields in the schema's fixed key order — each label restated
+ * with its hint, since the grammar constrains tokens the model never sees the
+ * schema for — and tells the model to abstain with `none` for a field the
+ * transcript does not mention. The transcript follows last, so the invariant
+ * prefix stays cacheable across recordings.
  */
-export function buildBenchmarkPrompt(fields: readonly FieldDef[]): BenchmarkPrompt {
+export function buildExtractionPrompt(
+  fields: readonly FieldDef[],
+  transcript: string,
+): BenchmarkPrompt {
   const declared = llmOwnedFields(fields).map((field) => `${field.label}: ${field.hint}`);
 
   return {
     system: [
       "Read the transcript and answer with a JSON object naming only the fields it mentions.",
       ...declared,
+      'Answer "none" for a field the transcript does not mention.',
     ].join("\n"),
-    transcript: BENCHMARK_TRANSCRIPT,
+    transcript,
   };
+}
+
+/** The prompt one benchmark completion runs: the extraction prompt over the benchmark transcript. */
+export function buildBenchmarkPrompt(fields: readonly FieldDef[]): BenchmarkPrompt {
+  return buildExtractionPrompt(fields, BENCHMARK_TRANSCRIPT);
 }
 
 /** Tokens per second over one phase, or zero when the phase took no time. */

@@ -72,6 +72,7 @@ describe("buildBenchmarkPrompt", () => {
     expect(prompt.system).toContain("Neckline: Neckline design");
     expect(prompt.system).toContain("Sleeve type: Sleeve construction");
     expect(prompt.system.indexOf("Silhouette")).toBeLessThan(prompt.system.indexOf("Sleeve type"));
+    expect(prompt.system).toContain('Answer "none" for a field the transcript does not mention.');
     expect(prompt.transcript).toContain("cream wool coat");
     expect(prompt.system).not.toContain(prompt.transcript);
   });
