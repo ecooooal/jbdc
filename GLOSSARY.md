@@ -124,6 +124,10 @@ _Avoid_: interim transcript, partial text, live transcript
 What a Dictation shows once the Owner stops: the whole Transcript, settled in ink from its first word under the dictation sheet's "Heard" line, in the sheet's body, which scrolls once the text outgrows it.
 _Avoid_: final transcript, settled text, result text
 
+**Review sheet**:
+What a Dictation proposes for a Design, shown beside the final Transcript for the Owner to confirm: each proposed change as a from → to, grouped as the form groups its fields, pre-checked only where the field was empty. Nothing in it is editable and it writes nothing itself; Apply writes the checked rows in one action through the Edit visit, so the visit still closes as one Event and the fields are ordinary fields afterwards. A value that cannot be read says "could not read".
+_Avoid_: confirmation dialog, proposal, preview, import sheet
+
 **Voice Feature**:
 The models as one thing the Owner downloads, sees, and deletes from the Library's gear menu: 662 MB, verified against a published checksum, and named no more specifically anywhere in the interface. Its readiness is one state shared by the Edit control and the Voice Feature screen.
 _Avoid_: speech pack, model pack, voice model, Whisper, Silero
