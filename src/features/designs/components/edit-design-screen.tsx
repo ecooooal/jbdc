@@ -223,15 +223,16 @@ export function EditDesignScreen({
 
   /**
    * What the settled Transcript proposes, resolved the form's way: the
-   * pipeline's field list reads the live taxonomy names, and the review
-   * sheet's choices turn a candidate name into the id it would store beside
-   * the name a stored id already shows — the Detail read's name where the
-   * live list no longer carries the row.
+   * pipeline's field list reads the live taxonomy names, so a spoken name
+   * matches the Collection even when the taxonomy displays a year beside it,
+   * and the review sheet's choices turn that name into the id it would store
+   * beside the label the row shows — the Detail read's name where the live
+   * list no longer carries the row.
    */
   const liveNames = useMemo(
     () => ({
       categories: categories.map((category) => category.name),
-      collections: collections.map((collection) => taxonomyLabel(collection)),
+      collections: collections.map((collection) => collection.name),
     }),
     [categories, collections],
   );
@@ -265,7 +266,7 @@ export function EditDesignScreen({
       byName: {
         categoryId: Object.fromEntries(categories.map((category) => [category.name, category.id])),
         collectionId: Object.fromEntries(
-          collections.map((collection) => [taxonomyLabel(collection), collection.id]),
+          collections.map((collection) => [collection.name, collection.id]),
         ),
       },
       currentNames: {

@@ -25,11 +25,11 @@ export const CURRENT: DesignFields = {
 export const CHOICES: ReviewSheetChoices = {
   byName: {
     categoryId: { Dress: "category-dress", Coat: "category-coat" },
-    collectionId: { SS24: "collection-ss24" },
+    collectionId: { SS24: "collection-ss24", Spring: "collection-spring" },
   },
   currentNames: {
     categoryId: { "category-dress": "Dress" },
-    collectionId: {},
+    collectionId: { "collection-spring": "Spring (2027)" },
   },
 };
 

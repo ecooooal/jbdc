@@ -42,10 +42,11 @@ export type ReviewSheetRow = {
 
 /**
  * How choice candidates resolve. A candidate arrives as a taxonomy *name*
- * (the extraction passes read names, never ids); the sheet shows names and
- * carries ids, so both directions arrive: `byName` turns a candidate name
- * into the id it would store, `currentNames` turns the stored id into the
- * name the row shows as its from. A stored id absent here no longer resolves.
+ * (the extraction passes read names, never ids); the sheet shows the taxonomy's
+ * label and carries ids, so both directions arrive: `byName` turns a candidate
+ * name into the id it would store, and `currentNames` turns an id — a stored
+ * one, or the one `byName` just resolved — into the label the row shows.
+ * A stored id absent here no longer resolves.
  */
 export type ReviewSheetChoices = {
   byName: Partial<Record<DesignChoiceEditableField, Readonly<Record<string, string>>>>;
@@ -178,9 +179,9 @@ function wasEmpty(current: DesignFields, field: DesignEditableField): boolean {
 
 /**
  * One candidate row, read against the row the sheet opened on. A choice
- * candidate is a taxonomy name: the row shows names both ways and carries
- * the resolved id. A stored id with no name, or a candidate name with no
- * id, cannot be read and carries no checkbox.
+ * candidate is a taxonomy name: the row resolves it to the id it would store
+ * and shows the taxonomy's label for that id. A stored id with no label, or a
+ * candidate name with no id, cannot be read and carries no checkbox.
  */
 function rowFor(
   state: ReviewSheetState,
@@ -201,6 +202,10 @@ function rowFor(
     const fromName = storedId === null ? null : (choices?.currentNames[field]?.[storedId] ?? null);
     const unresolvedFrom = storedId !== null && fromName === null;
     const resolvedId = to === null ? null : (choices?.byName[field]?.[to] ?? null);
+    // The match reads the spoken name; the row reads the taxonomy's label for
+    // the id that name resolved to, so a year-bearing Collection keeps its year.
+    const toLabel =
+      to === null || resolvedId === null ? to : (choices?.currentNames[field]?.[resolvedId] ?? to);
     const unreadable = rejected || unresolvedFrom || resolvedId === null;
 
     return {
@@ -208,7 +213,7 @@ function rowFor(
       label,
       section,
       from: fromName,
-      to: unreadable ? null : to,
+      to: unreadable ? null : toLabel,
       value: unreadable ? null : resolvedId,
       checked: !unreadable && storedId === null,
       unreadable,
