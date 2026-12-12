@@ -45,7 +45,8 @@ test("the sheet shows the stage, the transcript, and each row as a checkbox nami
 
   const silhouette = sheet().getByRole("checkbox", { name: /Silhouette/ });
   expect(silhouette.props.accessibilityLabel).toContain("Wide lapel");
-  expect(sheet().getByText(/Wide lapel/)).toBeTruthy();
+  // The change reads on the row itself, not only in its accessible name.
+  expect(within(silhouette).getByText(/Wide lapel/)).toBeTruthy();
   // Choice rows carry resolved names, never ids.
   expect(sheet().getByRole("checkbox", { name: /Category/ }).props.accessibilityLabel).toContain(
     "Dress",

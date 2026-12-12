@@ -209,6 +209,24 @@ export function ReviewSheet({
                   </ListGroup>
                 </View>
               ))}
+
+              {/* A development aid until the extraction run reports on its own:
+                  each proposed row as the sheet resolved it. The stored value is
+                  left out because the sheet never shows an id. */}
+              {__DEV__ ? (
+                <View className="gap-1">
+                  <Text variant="labelSm" className="text-muted-foreground">
+                    Proposed rows
+                  </Text>
+                  <Text selectable variant="monoSm" className="text-muted-foreground">
+                    {JSON.stringify(
+                      state.rows.map(({ field, to, unreadable }) => ({ field, to, unreadable })),
+                      null,
+                      2,
+                    )}
+                  </Text>
+                </View>
+              ) : null}
             </>
           )}
         </SheetBody>
