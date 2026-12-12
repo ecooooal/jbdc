@@ -282,7 +282,12 @@ function withBatchRows(state: ReviewSheetState, incoming: ReviewSheetRow[]): Rev
   );
 }
 
-/** The stage line the sheet announces: Transcribing, then Sorting into fields, then Review. */
+/**
+ * The stage line the sheet announces: Sorting into fields until the last row
+ * lands, then Review. A sheet with no rows has nothing to review, so neither
+ * empty state — an extraction that ran and found nothing, or a failed one —
+ * reaches "Review" and the line is absent there.
+ */
 export function reviewSheetStage(state: ReviewSheetState): string | null {
   switch (state.phase) {
     case "transcribing":
@@ -290,7 +295,8 @@ export function reviewSheetStage(state: ReviewSheetState): string | null {
     case "sorting":
       return "Sorting into fields";
     case "review":
-      return state.pending ? "Sorting into fields" : "Review";
+      if (state.pending) return "Sorting into fields";
+      return state.rows.length === 0 ? null : "Review";
     case "closed":
     case "speech-error":
       return null;
@@ -310,6 +316,16 @@ export function reviewSheetAcceptedPatch(state: ReviewSheetState): DesignPatch {
   return patch;
 }
 
+/**
+ * Whether the footer offers Apply at all. A speech failure and an empty
+ * Review sheet offer none — their one line stands alone — while rows still
+ * arriving keep Apply offered, disabled until they land.
+ */
+export function reviewSheetOffersApply(state: ReviewSheetState): boolean {
+  if (state.phase === "closed" || state.phase === "speech-error") return false;
+  return !(state.phase === "review" && state.rows.length === 0);
+}
+
 /** Apply is offered only in Review, with no row pending and at least one row checked. */
 export function reviewSheetCanApply(state: ReviewSheetState): boolean {
   return (
@@ -319,9 +335,18 @@ export function reviewSheetCanApply(state: ReviewSheetState): boolean {
   );
 }
 
-/** A completed sheet with nothing proposed: it says so plainly and offers no Apply. */
+/**
+ * A completed extraction that proposed nothing: it says so plainly and offers
+ * no Apply. Reserved for an extraction that ran — when the extraction failed
+ * on an empty sheet, the enter-by-hand line stands alone instead.
+ */
 export function reviewSheetHasNothingToAdd(state: ReviewSheetState): boolean {
-  return state.phase === "review" && !state.pending && state.rows.length === 0;
+  return (
+    state.phase === "review" &&
+    !state.pending &&
+    state.rows.length === 0 &&
+    state.manualFields.length === 0
+  );
 }
 
 export type ReviewSheetSectionView = {

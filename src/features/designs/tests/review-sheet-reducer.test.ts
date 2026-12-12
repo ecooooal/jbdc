@@ -4,6 +4,7 @@ import {
   reviewSheetAcceptedPatch,
   reviewSheetCanApply,
   reviewSheetHasNothingToAdd,
+  reviewSheetOffersApply,
   reviewSheetSections,
   reviewSheetStage,
   reviewSheetReducer,
@@ -57,6 +58,7 @@ describe("the review sheet reducer", () => {
     const state = tester.getState();
     expect(state.phase).toBe("review");
     expect(reviewSheetStage(state)).toBe("Sorting into fields");
+    expect(reviewSheetOffersApply(state)).toBe(true);
     expect(reviewSheetCanApply(state)).toBe(false);
     expect(state.rows).toHaveLength(1);
 
@@ -450,12 +452,35 @@ describe("the review sheet reducer", () => {
     expect(reviewSheetStage(tester.getState())).toBeNull();
   });
 
-  test("a completed sheet with no rows has nothing to add and offers no Apply", () => {
+  test("a completed sheet with no rows has nothing to add and reaches no Review", () => {
     const tester = opened("quietly made");
     tester.send({ type: "rows-arrived", generation: 7, candidates: {}, complete: true });
 
-    expect(reviewSheetHasNothingToAdd(tester.getState())).toBe(true);
-    expect(reviewSheetCanApply(tester.getState())).toBe(false);
+    const state = tester.getState();
+    expect(reviewSheetHasNothingToAdd(state)).toBe(true);
+    expect(reviewSheetStage(state)).toBeNull();
+    expect(reviewSheetOffersApply(state)).toBe(false);
+    expect(reviewSheetCanApply(state)).toBe(false);
+  });
+
+  test("a degraded sheet with no rows reads as degraded alone", () => {
+    const tester = opened("quietly made");
+    tester.send({ type: "rows-arrived", generation: 7, candidates: {}, complete: true });
+    tester.send({
+      type: "extraction-failed",
+      generation: 7,
+      manualFields: ["silhouette", "neckline"],
+    });
+
+    const state = tester.getState();
+    expect(state.rows).toEqual([]);
+    expect(state.manualFields).toEqual(["Silhouette", "Neckline"]);
+    // "Nothing to add" is reserved for an extraction that ran; the
+    // enter-by-hand line is the only line this sheet shows.
+    expect(reviewSheetHasNothingToAdd(state)).toBe(false);
+    expect(reviewSheetStage(state)).toBeNull();
+    expect(reviewSheetOffersApply(state)).toBe(false);
+    expect(reviewSheetCanApply(state)).toBe(false);
   });
 
   test("the transcript arrives beside the proposed fields", () => {
