@@ -284,7 +284,7 @@ export function dictationCaption(state: DictationState): string {
     case "activating":
       return "Starting…";
     case "listening":
-      return "Tap to stop";
+      return "Listening";
     case "finalizing":
       return "Transcribing…";
     case "error":
