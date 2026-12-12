@@ -283,10 +283,20 @@ function withBatchRows(state: ReviewSheetState, incoming: ReviewSheetRow[]): Rev
 }
 
 /**
+ * A sheet whose extraction settled with nothing to show: no row arrived and
+ * none is still on its way. Neither empty state — an extraction that ran and
+ * found nothing, or a failed one — reaches "Review" or offers Apply; a sheet
+ * whose rows are still arriving is not this state, so Apply stays offered,
+ * disabled, until they land.
+ */
+export function reviewSheetIsSettledEmpty(state: ReviewSheetState): boolean {
+  return state.phase === "review" && !state.pending && state.rows.length === 0;
+}
+
+/**
  * The stage line the sheet announces: Sorting into fields until the last row
- * lands, then Review. A sheet with no rows has nothing to review, so neither
- * empty state — an extraction that ran and found nothing, or a failed one —
- * reaches "Review" and the line is absent there.
+ * lands, then Review. A settled sheet with no rows has nothing to review, so
+ * neither empty state reaches "Review" and the line is absent there.
  */
 export function reviewSheetStage(state: ReviewSheetState): string | null {
   switch (state.phase) {
@@ -295,8 +305,8 @@ export function reviewSheetStage(state: ReviewSheetState): string | null {
     case "sorting":
       return "Sorting into fields";
     case "review":
-      if (state.pending) return "Sorting into fields";
-      return state.rows.length === 0 ? null : "Review";
+      if (reviewSheetIsSettledEmpty(state)) return null;
+      return state.pending ? "Sorting into fields" : "Review";
     case "closed":
     case "speech-error":
       return null;
@@ -317,13 +327,13 @@ export function reviewSheetAcceptedPatch(state: ReviewSheetState): DesignPatch {
 }
 
 /**
- * Whether the footer offers Apply at all. A speech failure and an empty
- * Review sheet offer none — their one line stands alone — while rows still
- * arriving keep Apply offered, disabled until they land.
+ * Whether the footer offers Apply at all. A speech failure and a settled
+ * empty Review sheet offer none — their one line stands alone — while rows
+ * still arriving keep Apply offered, disabled until they land.
  */
 export function reviewSheetOffersApply(state: ReviewSheetState): boolean {
   if (state.phase === "closed" || state.phase === "speech-error") return false;
-  return !(state.phase === "review" && state.rows.length === 0);
+  return !reviewSheetIsSettledEmpty(state);
 }
 
 /** Apply is offered only in Review, with no row pending and at least one row checked. */
@@ -341,12 +351,7 @@ export function reviewSheetCanApply(state: ReviewSheetState): boolean {
  * on an empty sheet, the enter-by-hand line stands alone instead.
  */
 export function reviewSheetHasNothingToAdd(state: ReviewSheetState): boolean {
-  return (
-    state.phase === "review" &&
-    !state.pending &&
-    state.rows.length === 0 &&
-    state.manualFields.length === 0
-  );
+  return reviewSheetIsSettledEmpty(state) && state.manualFields.length === 0;
 }
 
 export type ReviewSheetSectionView = {

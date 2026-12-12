@@ -463,6 +463,19 @@ describe("the review sheet reducer", () => {
     expect(reviewSheetCanApply(state)).toBe(false);
   });
 
+  test("a pending sheet with no rows keeps Apply offered and disabled while the stage reads Sorting into fields", () => {
+    const tester = opened("quietly made");
+    tester.send({ type: "rows-arrived", generation: 7, candidates: {}, complete: false });
+
+    const state = tester.getState();
+    expect(state.phase).toBe("review");
+    expect(state.pending).toBe(true);
+    expect(state.rows).toEqual([]);
+    expect(reviewSheetStage(state)).toBe("Sorting into fields");
+    expect(reviewSheetOffersApply(state)).toBe(true);
+    expect(reviewSheetCanApply(state)).toBe(false);
+  });
+
   test("a degraded sheet with no rows reads as degraded alone", () => {
     const tester = opened("quietly made");
     tester.send({ type: "rows-arrived", generation: 7, candidates: {}, complete: true });
