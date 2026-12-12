@@ -281,6 +281,12 @@ components:
     rounded: "{rounded.full}"
     height: "56px"
     width: "56px"
+  field-check:
+    backgroundColor: "{colors.selection}"
+    textColor: "{colors.selection-foreground}"
+    rounded: "{rounded.md}"
+    height: "40px"
+    width: "40px"
   sheet:
     backgroundColor: "{colors.sheet}"
     textColor: "{colors.foreground}"
@@ -296,6 +302,17 @@ components:
   image-detail:
     backgroundColor: "{colors.photography}"
     textColor: "{colors.photography-ink}"
+  dictation-footer:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.foreground}"
+    typography: "{typography.label-sm}"
+    height: "40px"
+  dictation-caption:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.foreground-secondary}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.full}"
+    padding: "4px 12px"
   dictation-control:
     backgroundColor: "{colors.selection}"
     textColor: "{colors.selection-foreground}"

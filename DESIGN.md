@@ -307,7 +307,6 @@ components:
     textColor: "{colors.foreground}"
     typography: "{typography.label-sm}"
     height: "40px"
-    peek: "28px"
   dictation-caption:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.foreground-secondary}"
@@ -378,6 +377,7 @@ Don't:
 - Don't fill an empty stage with illustration or icon decoration; the dashed frame is the empty state.
 - Don't place persistent paper chrome on a photograph; use the translucent-black pill.
 - Don't colour a missing Voice Feature, a denied microphone, a silent recording, or a failed engine run as an error; the caption slot keeps one muted voice.
+- Don't fold the flag build's diagnostics strip into the Owner's grammar, or imitate it on an Owner-facing screen; it is developer tooling in the mono voice and stays that way.
 - Don't announce a save with a toast or a banner; History is a screen the Owner opens.
 - Don't animate an entrance longer than 200ms, or with a spring that bounces.
 - Don't add a second pure white or a near-black fill to the paper world; Warm Paper is its one white.
@@ -385,7 +385,7 @@ Do:
 - Do resolve every color through the slot table in Colors — wood is `primary`, sage is `secondary`, Kraft is `muted`/`accent`.
 - Do name every section on one index line: a muted label, a Thread Line rule to the edge, and a mono count when the section can be counted.
 - Do read the Library's active filter back as one wrapping row of pills under the control band — one value named, several counted; the default four Statuses show none.
-- (+9 more)
+- (+10 more)
 Map: src/global.css
 Map: docs/design-token.md
 Map: GLOSSARY.md
