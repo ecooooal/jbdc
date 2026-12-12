@@ -477,7 +477,7 @@ export function EditDesignScreen({
                 gap: 24,
                 paddingHorizontal: 24,
                 paddingTop: 8,
-                paddingBottom: insets.bottom + DICTATION_SCROLL_CLEARANCE,
+                paddingBottom: insets.bottom + (DICTATION_ENABLED ? DICTATION_SCROLL_CLEARANCE : 0),
               }}
               keyboardShouldPersistTaps="handled"
             >
