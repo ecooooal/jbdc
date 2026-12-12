@@ -525,7 +525,7 @@ describe("the diagnostics settings", () => {
       drafts: false,
       maxSliceSeconds: 30,
       audioSource: 7,
-      minAvgLogprob: -0.8,
+      minAvgLogprob: null,
     });
 
     tester.send({ type: "drafts-toggled" });
@@ -555,7 +555,7 @@ describe("the diagnostics settings", () => {
           drafts: false,
           maxSliceSeconds: 30,
           audioSource: 7,
-          minAvgLogprob: -0.8,
+          minAvgLogprob: null,
         },
         path: null,
       },

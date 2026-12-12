@@ -25,6 +25,7 @@ import { SPEECH_MODEL_FILES } from "./model-manifest";
 import { ensureMicrophonePermission, type MicrophoneAnswer } from "./permission";
 import { buildTranscript, type TranscriptSlice } from "./transcript";
 import { voiceModelFile } from "./voice-model-files";
+import { buildWhisperTranscriberOptions } from "./whisper-transcriber-options";
 
 /** 16 kHz is 16 samples per millisecond. */
 const SAMPLES_PER_MS = 16;
@@ -35,7 +36,6 @@ const AUDIO_FAILED = "The microphone could not start.";
 const PERMISSION_DENIED = "Microphone off.";
 
 const [WHISPER_MODEL, VAD_MODEL] = SPEECH_MODEL_FILES;
-const THREADS = 4;
 
 /** whisper's slice reasons as the diagnostics row names them. */
 function sliceEndReason(reason: RealtimeSliceEndReason | undefined): SliceEndReason {
@@ -341,43 +341,7 @@ export function createWhisperSpeechEngine(): SpeechEngine {
           // writer then keeps the captured audio beside the transcript.
           fs: audioOutputPath === undefined ? undefined : createExpoWavFileWriterFs(),
         },
-        {
-          vadPreset: "default",
-          audioOutputPath,
-          vadOptions: { maxSpeechDurationS: activeSettings.maxSliceSeconds },
-          // 'auto' fits the encoder window to each slice. Without it every slice
-          // pays the model's full 30 s encode, so a 2 s tail costs as much as a
-          // 15 s one.
-          transcribeOptions: {
-            language: "en",
-            maxThreads: THREADS,
-            suppressNst: true,
-            audioCtx: "auto",
-          },
-          // Provisional text does not need a final's cost. whisper.rn's docs
-          // recommend this set; it keeps the drafts from taking the finals' CPU.
-          draftTranscribeOptions: {
-            language: "en",
-            maxThreads: 2,
-            audioCtx: "auto",
-            maxTokens: 64,
-            singleSegment: true,
-            temperatureInc: 0,
-          },
-          minAvgLogprob: activeSettings.minAvgLogprob ?? undefined,
-          realtimeProcessingPauseMs: 400,
-          promptPreviousSlices: true,
-          audioStreamConfig: {
-            sampleRate: 16_000,
-            channels: 1,
-            bitsPerSample: 16,
-            audioSource: activeSettings.audioSource,
-            // 100 ms at 16 kHz mono 16-bit. The stream drops its first two
-            // buffers to shed the click, so the 16 KB default lost 1.02 s of
-            // speech on every start; this bounds the loss to 200 ms.
-            bufferSize: 3_200,
-          },
-        },
+        buildWhisperTranscriberOptions({ settings: activeSettings, audioOutputPath }),
         {
           // Drafts off skips every provisional decode but keeps the finals.
           onBeginTranscribe: async ({ isFinal }) => activeSettings.drafts || isFinal,
