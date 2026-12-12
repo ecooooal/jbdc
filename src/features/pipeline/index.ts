@@ -5,7 +5,7 @@
  * extraction packages together. The extraction passes know nothing of the
  * Design form; the pipeline assembles the field list they are offered.
  */
-export type { BenchmarkRun, LlmExtractor } from "@/features/extraction";
+export type { BenchmarkRun, ExtractionRun, LlmExtractor } from "@/features/extraction";
 export { formatBenchmarkRun } from "@/features/extraction";
 export type { VoiceFeatureBenchmark } from "./lib/benchmark";
 export { assembleFieldList, type TaxonomyLiveNames } from "./lib/field-list";

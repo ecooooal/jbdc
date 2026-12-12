@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef } from "react";
-import type { ExtractionRun } from "@/features/extraction";
 import {
   assembleFieldList,
   createPipelineDriver,
+  type ExtractionRun,
   type LlmExtractor,
   type PipelineState,
   type TaxonomyLiveNames,

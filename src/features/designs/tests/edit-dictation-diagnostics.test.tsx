@@ -1,6 +1,5 @@
 import { screen, userEvent, waitFor } from "@testing-library/react-native";
-import type { ExtractionRun, LlmExtractor } from "@/features/extraction";
-import type { BenchmarkRun } from "@/features/pipeline";
+import type { BenchmarkRun, ExtractionRun, LlmExtractor } from "@/features/pipeline";
 import type { DictationRun, Transcript } from "@/features/speech";
 import { createFakeSpeech } from "@/features/speech/testing";
 import { newDesign, setupEditDesignFixtures } from "./edit-design-screen-fixtures";

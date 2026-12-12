@@ -11,10 +11,10 @@ import {
   KeyboardEvents,
 } from "react-native-keyboard-controller";
 import type { DesignEditableField } from "@/features/designs";
-import type { ExtractionRun } from "@/features/extraction";
 import { DESIGN_NAME_POLICY } from "../lib/records";
 import { taxonomyLabel } from "@/features/taxonomy";
 import { useTaxonomy } from "@/features/taxonomy/react";
+import type { ExtractionRun } from "@/features/pipeline";
 import { useVoiceFeatureBenchmark, useVoiceFeatureExtractor } from "@/features/pipeline/react";
 import { useSpeech } from "@/features/speech/react";
 import { FieldError } from "@/shared/components/field-error";

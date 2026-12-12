@@ -1,7 +1,6 @@
 import { ChevronDown, ChevronUp } from "lucide-react-native";
 import { Pressable, View } from "react-native";
-import type { ExtractionRun } from "@/features/extraction";
-import type { BenchmarkRun } from "@/features/pipeline";
+import type { BenchmarkRun, ExtractionRun } from "@/features/pipeline";
 import type { DictationRun, DictationSettings } from "@/features/speech";
 import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";

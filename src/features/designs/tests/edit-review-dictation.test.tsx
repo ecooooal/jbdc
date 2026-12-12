@@ -1,6 +1,6 @@
 import { act, screen, userEvent, waitFor, within } from "@testing-library/react-native";
 import { getDesign } from "@/features/designs";
-import type { ExtractionRun, LlmExtractor } from "@/features/extraction";
+import type { ExtractionRun, LlmExtractor } from "@/features/pipeline";
 import { listDesignEvents } from "@/features/history";
 import { SttError, type Transcript } from "@/features/speech";
 import { createStoredCategory } from "@/features/taxonomy/testing";

@@ -1,5 +1,4 @@
-import type { ExtractionRun } from "@/features/extraction";
-import type { BenchmarkRun } from "@/features/pipeline";
+import type { BenchmarkRun, ExtractionRun } from "@/features/pipeline";
 import {
   DEFAULT_DICTATION_SETTINGS,
   RECORDING_LIMIT_MS,
