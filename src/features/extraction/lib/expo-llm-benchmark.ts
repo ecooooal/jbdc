@@ -8,6 +8,7 @@ import {
   type LlmBenchmark,
 } from "./benchmark";
 import { DEFAULT_LLM_BUDGET } from "./llm-extractor";
+import { runtimeCompletionRequest } from "./llm-runtime-request";
 import { LLM_COMPLETION_SETTINGS, LLM_CONTEXT_SETTINGS } from "./llm-settings";
 
 /** The process's own status file; Android's `VmHWM` line is its peak RSS. */
@@ -24,8 +25,9 @@ async function peakRssBytes(): Promise<number | null> {
 
 /**
  * The app's LLM benchmark: one real llama.rn context per run, created with
- * the shipping settings over the downloaded model file, one completion under
- * the real schema, and the context released before the run answers. The
+ * the shipping settings over the downloaded model file, one completion whose
+ * schema travels in `response_format` — the field the runtime reads to build
+ * its grammar — and the context released before the run answers. The
  * timings are the runtime's own; the peak RSS is the process's absolute
  * high-water mark read once after the completion. Failures reject — the
  * diagnostics surface shows its one sentence. Device-only: Jest never imports
@@ -42,14 +44,15 @@ export function createExpoLlmBenchmark(modelPath: string): LlmBenchmark {
           n_predict: DEFAULT_LLM_BUDGET.generationCap,
         };
         const prompt = buildBenchmarkPrompt(fields);
-        const result = await context.completion({
+        const request = runtimeCompletionRequest({
+          ...completion,
           messages: [
             { role: "system", content: prompt.system },
             { role: "user", content: prompt.transcript },
           ],
           json_schema: JSON.stringify(buildExtractionSchema(fields)),
-          ...completion,
         });
+        const result = await context.completion(request);
         const peakRss = await peakRssBytes();
 
         return benchmarkRunFromTimings(
