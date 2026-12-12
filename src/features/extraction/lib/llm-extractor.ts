@@ -96,7 +96,7 @@ const MEASURED_PREFILL_MS = 6_000;
 
 /**
  * The measured decode the three short fields cost on the target device, in
- * milliseconds: the upper end of the table's two-and-a-half-to-five-second
+ * milliseconds: the middle of the table's two-and-a-half-to-five-second decode
  * range at its 12.9 tokens per second.
  */
 const MEASURED_DECODE_MS = 4_000;

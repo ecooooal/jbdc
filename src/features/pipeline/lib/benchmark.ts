@@ -52,12 +52,14 @@ export function initialLlmFields(): FieldDef[] {
 
 /**
  * The extraction budget the shipping extractor runs under: the one
- * `DEFAULT_LLM_BUDGET` the benchmark probe also measures under — the completion
- * deadline the target device's measured table affords, prefill included, and
- * the generation cap that deadline leaves after prefill at the measured decode
- * rate, so a completion that would outrun the deadline answers timeout and the
- * sheet degrades to the rule-owned rows. The five-second readable target
- * governs when the sheet reads, not the completion.
+ * `DEFAULT_LLM_BUDGET` the benchmark probe also measures under — the target
+ * device's measured completion deadline, prefill included, and the generation
+ * cap that deadline leaves after prefill at the measured decode rate. The
+ * deadline is the shipped constant; a benchmark run re-derives only the cap
+ * against it from its measured prefill and decode rate, so a completion that
+ * would outrun the deadline answers timeout and the sheet degrades to the
+ * rule-owned rows. The five-second readable target governs when the sheet
+ * reads, not the completion.
  */
 export const VOICE_FEATURE_EXTRACTION_BUDGET: LlmBudget = DEFAULT_LLM_BUDGET;
 

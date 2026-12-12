@@ -273,7 +273,7 @@ describe("completionTruncated", () => {
 
   const CLEAR: StopFlags = { truncated: false, stopped_limit: 0, context_full: false };
 
-  function extractorFor(result: StopFlags) {
+  function extractorFor(result: StopFlags, budget: LlmBudget = BUDGET) {
     const runtime: LlmRuntime = {
       complete: async () =>
         answering({
@@ -282,7 +282,7 @@ describe("completionTruncated", () => {
         }),
     };
 
-    return createLlmExtractor(runtime, BUDGET);
+    return createLlmExtractor(runtime, budget);
   }
 
   it.each([
@@ -309,6 +309,22 @@ describe("completionTruncated", () => {
       error: null,
     });
   });
+
+  it("answers a full run record under the shipped deadline when every stop flag is clear", async () => {
+    jest.useFakeTimers();
+
+    try {
+      const run = await extractorFor(CLEAR, DEFAULT_LLM_BUDGET).extract(TRANSCRIPT, FIELDS);
+
+      expect(run.candidates).toEqual({ silhouette: "Relaxed A-line" });
+      expect(run.promptMs).toBeGreaterThan(0);
+      expect(run.decodeTokensPerSecond).toBeGreaterThan(0);
+      expect(run.rawAnswer).toBe(JSON.stringify({ silhouette: "Relaxed A-line" }));
+      expect(run.error).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
 
 describe("DEFAULT_LLM_BUDGET", () => {
@@ -324,7 +340,7 @@ describe("DEFAULT_LLM_BUDGET", () => {
 
   it("keeps the generation cap under the deadline's post-prefill affordance", () => {
     // Six seconds of measured prefill leaves four seconds of decode, and four
-    // seconds at 12.9 tok/s affords 51 tokens; the shipped cap sits below it,
+    // seconds at 12.9 tok/s affords 51.6 tokens; the shipped cap sits below it,
     // so a slow run ends by the deadline and never at the cap.
     const postPrefillAffordance = ((COMPLETION_DEADLINE_MS - 6_000) / 1_000) * 12.9;
 

@@ -7,6 +7,6 @@ The budget is now what the measurement affords: an about-ten-second completion d
 ## Consequences
 
 - #174's line "never a longer budget" over the five-second readable target minus a speech share is superseded: the readable target governs the sheet, and a separate, measured deadline governs the completion.
-- The benchmark probe and the shipping extractor read one budget definition, `DEFAULT_LLM_BUDGET` in the extraction package; `llmBudgetFromBenchmark` re-derives the same deadline and cap from a run's measured prefill and decode rate.
+- The benchmark probe and the shipping extractor read one budget definition, `DEFAULT_LLM_BUDGET` in the extraction package; `llmBudgetFromBenchmark` returns that shipped deadline and re-derives the generation cap from a run's measured prefill and decode rate.
 - A completion that outruns the deadline still answers the all-or-nothing timeout run record with an empty candidate set, and hitting the cap is still a hard truncation error.
 - Prompt prose grows prefill and trades against the deadline, so prompt changes belong to the quality phase; this ADR changes no prompt.
