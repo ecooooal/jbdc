@@ -66,8 +66,9 @@ export function completionTruncated(result: {
  * The runtime port beneath the extractor: an optional load that happens before
  * the completion's deadline starts, then one completion, answered or rejected.
  * The Expo adapter loads the model in `load`, so the first dictation after
- * launch does not spend its budget on the model's own load; a suite may omit
- * it and answer completions alone.
+ * launch does not spend its budget on the model's own load; a warm asks the
+ * same port while the Dictation is still being spoken; a suite may omit it and
+ * answer completions alone.
  */
 export type LlmRuntime = {
   load?(): Promise<void>;
@@ -76,6 +77,14 @@ export type LlmRuntime = {
 
 /** The extractor the pipeline drives: a transcript and a field list in, one run record out. */
 export type LlmExtractor = {
+  /**
+   * Asks the runtime's load port ahead of a completion, so the first
+   * Dictation after launch spends its own duration on the model's load rather
+   * than its stop. It never rejects: a load that fails answers nothing here,
+   * and the extraction asks again at stop and records its own init-stage
+   * failure, so warming never blocks a recording.
+   */
+  warm(): Promise<void>;
   extract(transcript: string, fields: readonly FieldDef[]): Promise<ExtractionRun>;
 };
 
@@ -281,9 +290,15 @@ function runEvidence(
  * answers timeout without asking the runtime, and a completion that outruns
  * the budget answers the same — the caller's degradation path, never a
  * partial candidate set. Every answer is one run record, failure included.
+ * `warm` asks only the load port, so a Dictation's own duration can pay for
+ * the model's load; its failure is swallowed here and answers at stop.
  */
 export function createLlmExtractor(runtime: LlmRuntime, budget: LlmBudget): LlmExtractor {
   return {
+    async warm() {
+      await runtime.load?.().catch(() => {});
+    },
+
     async extract(transcript, fields) {
       if (budget.budgetMs <= 0 || budget.generationCap <= 0) {
         return runRecord({ error: { stage: "timeout", message: TIMEOUT_ERROR_MESSAGE } });

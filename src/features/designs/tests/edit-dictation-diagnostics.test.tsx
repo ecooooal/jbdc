@@ -51,7 +51,7 @@ function extractionRun(parts: Partial<ExtractionRun> = {}): ExtractionRun {
 }
 
 function fakeExtractor(run: ExtractionRun): LlmExtractor {
-  return { extract: async () => run };
+  return { warm: async () => {}, extract: async () => run };
 }
 
 function transcript(text: string): Transcript {

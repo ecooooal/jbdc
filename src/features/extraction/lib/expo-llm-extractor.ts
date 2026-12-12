@@ -19,12 +19,14 @@ export type ExpoLlmExtractor = LlmExtractor & {
 
 /**
  * The app's LLM extractor: one llama.rn context, created with the shipping
- * settings over the downloaded model file on first use and held until
+ * settings over the downloaded model file on its first load — a warm from the
+ * dictation sheet's open or an extraction's own load — and held until
  * `release()`, behind the pure core's runtime port. The completion carries
  * the core's request as-is — the real schema as `json_schema`, which the
  * runtime's converter turns into the grammar — and answers its text with the
  * truncation flag the hard error reads. A context that will not load answers
- * an init-stage ExtractError the core passes through. Device-only: Jest
+ * an init-stage ExtractError the core passes through; a failed warm resets the
+ * context promise, so the extraction at stop asks again. Device-only: Jest
  * never imports this file.
  */
 export function createExpoLlmExtractor(modelPath: string, budget: LlmBudget): ExpoLlmExtractor {
@@ -42,7 +44,8 @@ export function createExpoLlmExtractor(modelPath: string, budget: LlmBudget): Ex
 
   const runtime: LlmRuntime = {
     // The model's load runs before the completion deadline starts, so the
-    // first dictation after launch keeps its whole budget.
+    // first dictation after launch keeps its whole budget; the sheet's open
+    // asks the same port early so the load fits inside the Dictation itself.
     async load() {
       await ensureContext();
     },
@@ -66,6 +69,7 @@ export function createExpoLlmExtractor(modelPath: string, budget: LlmBudget): Ex
   const extractor = createLlmExtractor(runtime, budget);
 
   return {
+    warm: () => extractor.warm(),
     extract: (transcript, fields) => extractor.extract(transcript, fields),
     async release() {
       const pending = contextPromise;

@@ -53,6 +53,43 @@ describe("the LLM extractor contract over stored Transcript fixtures", () => {
     });
   });
 
+  it("warms the model's load without asking a completion", async () => {
+    const load = jest.fn(async () => {});
+    const complete = jest.fn(async () => ({
+      text: "{}",
+      truncated: false,
+      timings: TIMINGS,
+    }));
+    const extractor = createLlmExtractor({ load, complete }, BUDGET);
+
+    await extractor.warm();
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it("swallows a warm failure, and the extraction at stop names it", async () => {
+    let loads = 0;
+    const runtime: LlmRuntime = {
+      load: async () => {
+        loads += 1;
+
+        throw { stage: "init", message: "The extraction model could not load." };
+      },
+      complete: async () => ({ text: "{}", truncated: false, timings: TIMINGS }),
+    };
+    const extractor = createLlmExtractor(runtime, BUDGET);
+
+    await expect(extractor.warm()).resolves.toBeUndefined();
+    await expect(
+      extractor.extract("A relaxed A-line coat.", EXTRACTOR_CONTRACT_FIELDS),
+    ).resolves.toMatchObject({
+      candidates: {},
+      error: { stage: "init", message: "The extraction model could not load." },
+    });
+    expect(loads).toBe(2);
+  });
+
   it("names the failing stage on a run record with no candidate set", async () => {
     const runtime: LlmRuntime = {
       complete: async () => {

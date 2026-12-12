@@ -30,6 +30,7 @@ function fakeExtractor(
   seen: { transcript: string; fields: readonly FieldDef[] }[],
 ): LlmExtractor {
   return {
+    warm: async () => {},
     extract: async (transcript, offered) => {
       seen.push({ transcript, fields: offered });
 
