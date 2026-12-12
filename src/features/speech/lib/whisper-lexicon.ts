@@ -1,7 +1,7 @@
 /**
  * The whisper-lexicon: the design form's own field vocabulary, authored by
  * the Owner — the labels the form's fields use — as one table. The speech
- * engine renders it into one framed glossary for its Whisper prompt; the
+ * engine will render it into one framed glossary for its Whisper prompt; the
  * model follows the prompt's style, never instructions written in it. A
  * field's few common values stay recorded beside their term, out of the
  * render: common words need no prompt space. The Owner's rare invented
