@@ -63,12 +63,20 @@ export type DictationSettings = {
   minAvgLogprob: number | null;
 };
 
+/**
+ * The shipped average-log-probability floor: a segment whisper is less sure of
+ * than this is noise — silence, a pause to think — and is dropped before it can
+ * reach the Transcript. The diagnostics strip can turn the floor off until it
+ * is toggled back.
+ */
+const DICTATION_MIN_AVG_LOGPROB = -0.8;
+
 /** The settings a Dictation runs with until the diagnostics strip changes one. */
 export const DEFAULT_DICTATION_SETTINGS: DictationSettings = {
   drafts: true,
   maxSliceSeconds: 15,
   audioSource: 6,
-  minAvgLogprob: null,
+  minAvgLogprob: DICTATION_MIN_AVG_LOGPROB,
 };
 
 /** A forgotten recording stops at sixty seconds whatever it heard; it is the one automatic ending. */
