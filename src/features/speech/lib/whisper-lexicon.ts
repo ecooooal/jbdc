@@ -39,3 +39,47 @@ export const WHISPER_LEXICON: readonly WhisperLexiconEntry[] = [
   { term: "role", values: ["main", "secondary", "other"] },
   { term: "description" },
 ];
+
+/**
+ * The style-setting frame every render opens with, so the glossary is never
+ * a bare unframed list: the model reads the prompt as text and follows its
+ * style, and "Fashion design notes:" tells it what it is hearing.
+ */
+const PROMPT_FRAME = "Fashion design notes:";
+
+/**
+ * Whisper keeps only the last ~224 tokens of a prompt and silently drops all
+ * earlier ones, so the render must stay under with headroom — the suite's
+ * budget row holds it there as the form gains fields.
+ */
+export const WHISPER_PROMPT_TOKEN_BUDGET = 224;
+
+/**
+ * A conservative over-estimate of whisper's token count for English prose:
+ * characters over three. Whisper's BPE answers roughly four characters per
+ * token for ordinary English, so a render that passes this count has real
+ * headroom, never a silent truncation.
+ */
+export function estimateWhisperTokens(text: string): number {
+  return Math.ceil(text.length / 3);
+}
+
+/**
+ * Renders the lexicon's terms as one framed glossary — the terms joined into
+ * one flowing fragment, the last by "and" — with the entry's values left out:
+ * common words need no prompt space. Deterministic: the same table answers
+ * the same string. An empty table answers no prompt at all.
+ */
+export function renderWhisperLexiconPrompt(
+  entries: readonly WhisperLexiconEntry[] = WHISPER_LEXICON,
+): string {
+  const terms = entries.map((entry) => entry.term);
+  if (terms.length === 0) return "";
+  const list =
+    terms.length === 1
+      ? terms[0]
+      : terms.length === 2
+        ? `${terms[0]} and ${terms[1]}`
+        : `${terms.slice(0, -1).join(", ")}, and ${terms[terms.length - 1]}`;
+  return `${PROMPT_FRAME} ${list}.`;
+}
