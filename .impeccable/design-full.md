@@ -672,6 +672,10 @@ The search sheet is one focused field over one Search action: it opens holding t
 
 The filter sheet is the Library's decision surface. Its title and its Done row are pinned; between them sit the five Statuses as icon-led pills and two bounded lists. The four Statuses that move a Design on sit in a 2×2 index — Concept on Kraft, In Development on Muslin Sage, Approved on Sanded Wood, Produced on Deep Wood — and Rejected takes its own line below a leader rule, so the Separate Exit Rule reads at a glance. Every pill is a 44dp target carrying its Status's 16px icon and its 14px label; a chosen pill takes its own fill while its ink and glyph cross to that fill's ink. Collection and Material follow as two lists, each under its index line — the term's mark, then the name, then the mono count — with its rows drawn by the shared choice row: a chosen row takes the Deep Wood fill and a trailing check. A facet with nothing to offer reads one quiet line — "No collections yet." / "No materials yet." — rather than an empty box. A choice applies live behind the card; the card's own rows never scroll, only each facet list does. Clear filters stands at the footer's leading edge, disabled while every facet sits at its default, and resets the three facets while keeping the query; Done closes. On a short, wide window the Status pills sit in a leading column beside the two lists; at an accessibility text scale of 1.5 or more they stack one per row, so no label ever breaks inside a word.
 
+### Loading frames
+
+A slow first read holds the loaded layout's own shape in muted tone — bars where the values will be, the same gutters, blocks, trough, and rows. The frame stays still: no pulse, no shimmer, no loop, because the world's one loop is the drafting thread. It names the wait once and never offers a control. Edit's frame names it only to assistive technology, because a line of placeholder copy inside a block would read as that field's content; it holds the hero's blocks and Status pill, the section trough with neither segment filled, and one section's rows, so nothing moves when the Design lands. The dictation dock is not part of it and makes its own arrival after the fields are there.
+
 ### Empty states
 
 Two shapes, one voice. A page with nothing in it centres one quiet title in the subtitle face, the sentence that explains the absence beneath it, and the one primary action that fills it — the empty Library and the empty Trash read as the same kind of place, not as an error. Inside a list, an absence is one muted line that takes the row's gutter, with a Thread Line beneath it when another row follows — "No materials added", "No categories yet." The last row of an editable list is a muted plus and the words that add one, on the same row rhythm and press wash as the rows above. No illustration, no glyph beyond that plus, and no dashed frame where a sentence is enough.
@@ -698,6 +702,7 @@ One dashed frame for every missing Cover, drawn on a Kraft Layer mount and inset
 - **Do** bring the dictation dock in on a rise of one peek under the Quiet Turn's fade, and keep that fade while Reduce Motion drops the rise.
 - **Do** lay out inside safe-area insets and end every scroll in 48px of breathing room.
 - **Do** write empty and error states plainly, in sentence case, with one action — and name terminology from `GLOSSARY.md`.
+- **Do** hold a loading screen's own shape in muted tone with one busy label for assistive technology, and leave it still.
 
 ### Don't:
 
@@ -714,3 +719,4 @@ One dashed frame for every missing Cover, drawn on a Kraft Layer mount and inset
 - **Don't** announce a save with a toast or a banner; History is a screen the Owner opens.
 - **Don't** animate an entrance longer than 200ms, or with a spring that bounces.
 - **Don't** add a second pure white or a near-black fill to the paper world; Warm Paper is its one white. The near-black ground belongs to photography, and the scrim behind a sheet or dialog is the only black over paper.
+- **Don't** pulse or shimmer a loading frame; the world's one loop is the drafting thread.

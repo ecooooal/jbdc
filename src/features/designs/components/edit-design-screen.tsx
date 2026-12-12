@@ -42,6 +42,7 @@ import { DesignStatusBadge } from "./design-status-badge";
 import { DiagnosticsStrip } from "./diagnostics-strip";
 import { DictationControl, DICTATION_SCROLL_CLEARANCE } from "./dictation-control";
 import { DictationSheet } from "./dictation-sheet";
+import { EditLoading } from "./edit-loading";
 import { FieldCheck } from "./field-check";
 import { FieldRows } from "./field-rows";
 import { MaterialUseSheets } from "./material-use-sheets";
@@ -69,7 +70,8 @@ const FOCUSED_FIELD_OFFSET = 128;
  * button, toast, or confirmation: the owner changes a field, leaves it, and
  * the row is already stored. A tab change writes the draft it unmounts but
  * records nothing; Status is shown, not editable. Detail and the Library
- * follow through their live reads.
+ * follow through their live reads. The loading frame holds the fields' shape
+ * and the dock waits for the fields.
  *
  * The identity rows use one grammar: an outlined block or hairline group, the
  * value, and a trailing pencil, with the Kraft press wash on press. Status is
@@ -375,7 +377,8 @@ export function EditDesignScreen({
   const live = dictationIsLive(dictation);
   const sheetOpen =
     state.editing !== null || state.materialUsePanel !== null || state.confirmingTrash;
-  const dictationShown = DICTATION_ENABLED && state.isSeeded;
+  const formShown = !readError && readStatus !== "loading" && design !== null && state.isSeeded;
+  const dictationShown = DICTATION_ENABLED && formShown;
   // The mic is the pre-run surface: it disappears as soon as a run opens its
   // sheet, so a settle never brings it back; only the settled footer's Clear
   // does.
@@ -455,14 +458,18 @@ export function EditDesignScreen({
         <View className="px-6 pt-4">
           <ReadError message="This design could not be loaded." error={readError} />
         </View>
-      ) : readStatus === "loading" ? null : !design ? (
+      ) : readStatus === "loading" ? (
+        <EditLoading />
+      ) : !design ? (
         <View className="flex-1 items-center justify-center gap-2 px-6 pb-16">
           <Text variant="h4">Design not found</Text>
           <Text variant="muted" className="text-center">
             It may have been removed.
           </Text>
         </View>
-      ) : !state.isSeeded ? null : (
+      ) : !state.isSeeded ? (
+        <EditLoading />
+      ) : (
         <>
           <BlurTargetView ref={formBlurTarget} style={{ flex: 1 }}>
             <KeyboardAwareScrollView

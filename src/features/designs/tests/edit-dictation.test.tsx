@@ -132,6 +132,16 @@ describe("the unavailable captions", () => {
     expect(openSettings).toHaveBeenCalledTimes(1);
     expect(speech.engineCalls).not.toContain("start");
   });
+
+  test("the dock arrives with its entering animation once the form is there", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(speech, design.id);
+
+    expect(screen.getByTestId("dictation-dock").props.entering).toBeDefined();
+    expect(screen.queryByTestId("edit-loading")).toBeNull();
+  });
 });
 
 describe("the dictation control's press", () => {

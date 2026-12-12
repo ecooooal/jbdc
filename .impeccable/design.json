@@ -406,7 +406,8 @@
       "Do answer a press on press-in in 120ms — the 0.98 dip under its Kraft wash — and keep every arrival and exit inside 200ms.",
       "Do bring the dictation dock in on a rise of one peek under the Quiet Turn's fade, and keep that fade while Reduce Motion drops the rise.",
       "Do lay out inside safe-area insets and end every scroll in 48px of breathing room.",
-      "Do write empty and error states plainly, in sentence case, with one action — and name terminology from GLOSSARY.md."
+      "Do write empty and error states plainly, in sentence case, with one action — and name terminology from GLOSSARY.md.",
+      "Do hold a loading screen's own shape in muted tone with one busy label for assistive technology, and leave it still."
     ],
     "donts": [
       "Don't introduce any accent hue beyond wood, sage, and red.",
@@ -421,7 +422,8 @@
       "Don't fold the flag build's diagnostics strip into the Owner's grammar, or imitate it on an Owner-facing screen; it is developer tooling in the mono voice and stays that way.",
       "Don't announce a save with a toast or a banner; History is a screen the Owner opens.",
       "Don't animate an entrance longer than 200ms, or with a spring that bounces.",
-      "Don't add a second pure white or a near-black fill to the paper world; Warm Paper is its one white. The near-black ground belongs to photography, and the scrim behind a sheet or dialog is the only black over paper."
+      "Don't add a second pure white or a near-black fill to the paper world; Warm Paper is its one white. The near-black ground belongs to photography, and the scrim behind a sheet or dialog is the only black over paper.",
+      "Don't pulse or shimmer a loading frame; the world's one loop is the drafting thread."
     ]
   }
 }

@@ -137,6 +137,7 @@ export function DictationControl({
 
   return (
     <Animated.View
+      testID="dictation-dock"
       pointerEvents="box-none"
       entering={reduced ? DOCK_ARRIVAL_REDUCED : DOCK_ARRIVAL}
       className="w-full"
