@@ -4,10 +4,17 @@ import { Mic } from "lucide-react-native";
 import { type ComponentRef, type RefObject } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
 import { Icon } from "@/shared/components/ui/icon";
 import { Text } from "@/shared/components/ui/text";
 import { usePressFeedback } from "@/shared/hooks/use-press-feedback";
+import { EASE_OUT, QUIET_MOTION_DURATION_MS } from "@/shared/lib/motion";
 import { cn } from "@/shared/lib/utils";
 import { dictationCaption, type DictationState } from "../lib/dictation-reducer";
 
@@ -34,6 +41,18 @@ const BOUNCE_MOTION_MS = 120;
 const BOUNCE_DAMPING_RATIO = 0.6;
 
 /**
+ * The dock's arrival: one fade with a rise of one peek — the circle starts under
+ * the screen's own edge — inside the Quiet Turn. Reduced motion keeps the fade
+ * and drops the rise.
+ */
+const DOCK_ARRIVAL = FadeInDown.duration(QUIET_MOTION_DURATION_MS)
+  .easing(EASE_OUT)
+  .withInitialValues({ transform: [{ translateY: PEEK }] });
+
+/** Reduced motion keeps the arrival's fade and drops the rise. */
+const DOCK_ARRIVAL_REDUCED = FadeIn.duration(QUIET_MOTION_DURATION_MS).easing(EASE_OUT);
+
+/**
  * The form's clearance: the circle peeks 28 above a 40px bar, so the dock tops
  * out 68 above the safe-area line; a field's 16px gap sits above that.
  */
@@ -55,8 +74,11 @@ export const DICTATION_SCROLL_CLEARANCE = 84;
  *
  * Its press answers on press-in with the shared press beat — the 0.98 dip under
  * the chosen row's ink veil — one light haptic, and one small overshoot, all
- * unchanged. Reduced motion keeps every tonal change, the blur and veil
- * included, and drops the dip and the overshoot.
+ * unchanged. The dock arrives in the Quiet Turn on one fade with a rise of one
+ * peek, so every mount — the first seed, a closing sheet, the keyboard leaving —
+ * brings it up from the bottom rather than blinking it in. Reduced motion keeps
+ * every tonal change, the blur and veil included, and the arrival's fade; it
+ * drops the dip, the overshoot, and the rise.
  */
 export function DictationControl({
   state,
@@ -113,7 +135,11 @@ export function DictationControl({
   }
 
   return (
-    <View pointerEvents="box-none" className="w-full">
+    <Animated.View
+      pointerEvents="box-none"
+      entering={reduced ? DOCK_ARRIVAL_REDUCED : DOCK_ARRIVAL}
+      className="w-full"
+    >
       {showCaption ? (
         <View
           pointerEvents="box-none"
@@ -199,6 +225,6 @@ export function DictationControl({
           </Pressable>
         </View>
       </View>
-    </View>
+    </Animated.View>
   );
 }

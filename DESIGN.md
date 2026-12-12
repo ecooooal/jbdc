@@ -385,7 +385,7 @@ Do:
 - Do resolve every color through the slot table in Colors — wood is `primary`, sage is `secondary`, Kraft is `muted`/`accent`.
 - Do name every section on one index line: a muted label, a Thread Line rule to the edge, and a mono count when the section can be counted.
 - Do read the Library's active filter back as one wrapping row of pills under the control band — one value named, several counted; the default four Statuses show none.
-- (+10 more)
+- (+11 more)
 Map: src/global.css
 Map: docs/design-token.md
 Map: GLOSSARY.md

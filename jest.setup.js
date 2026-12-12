@@ -90,9 +90,14 @@ jest.mock("react-native-reanimated", () => {
     // stand-in resolves to its target; the curve itself never runs.
     Easing: { bezier: () => (t) => t },
     // The Detail section's arrival cross-fades within the quiet budget; the
-    // builder only needs to stay chainable without the worklets runtime.
+    // builder only needs to stay chainable without the worklets runtime. The
+    // dictation dock's reduced arrival names the world's ease-out, and that
+    // chain must stay callable too.
     FadeIn: {
       duration: () => ({
+        easing: () => ({
+          reduceMotion: () => ({}),
+        }),
         reduceMotion: () => ({}),
       }),
       reduceMotion: () => ({}),
@@ -105,9 +110,16 @@ jest.mock("react-native-reanimated", () => {
       }),
     },
     // The pager's stage word rises into place as it cross-fades; the builder
-    // only needs to stay chainable without the worklets runtime.
+    // only needs to stay chainable without the worklets runtime. The dictation
+    // dock's arrival names the world's ease-out before its rise, and that chain
+    // must stay callable too.
     FadeInDown: {
       duration: () => ({
+        easing: () => ({
+          withInitialValues: () => ({
+            reduceMotion: () => ({}),
+          }),
+        }),
         withInitialValues: () => ({
           reduceMotion: () => ({}),
         }),
