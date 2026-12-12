@@ -12,6 +12,7 @@ import { cn } from "@/shared/lib/utils";
 import {
   reviewSheetCanApply,
   reviewSheetHasNothingToAdd,
+  reviewSheetOffersApply,
   reviewSheetSections,
   reviewSheetStage,
   type ReviewSheetEvent,
@@ -115,6 +116,7 @@ export function ReviewSheet({
   const open = state.phase !== "closed";
   const stage = reviewSheetStage(state);
   const nothingToAdd = reviewSheetHasNothingToAdd(state);
+  const offersApply = reviewSheetOffersApply(state);
   const speechError = state.phase === "speech-error";
 
   function dismiss(): void {
@@ -135,7 +137,7 @@ export function ReviewSheet({
               <Button size="sm" variant="ghost" onPress={dismiss}>
                 <Text>Dismiss</Text>
               </Button>
-              {speechError || nothingToAdd ? null : (
+              {offersApply ? (
                 <Button
                   size="sm"
                   accessibilityLabel="Apply"
@@ -144,7 +146,7 @@ export function ReviewSheet({
                 >
                   <Text>Apply</Text>
                 </Button>
-              )}
+              ) : null}
             </SheetFooter>
           }
         >

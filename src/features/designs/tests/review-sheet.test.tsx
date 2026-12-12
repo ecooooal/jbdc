@@ -105,6 +105,15 @@ test("the degraded sheet names the fields to enter by hand", async () => {
   expect(sheet().getByText(/Enter by hand.*Silhouette, Neckline/)).toBeTruthy();
 });
 
+test("a degraded sheet with no rows shows the enter-by-hand line", async () => {
+  const { view } = renderSheet(
+    reviewSheetState({ rows: [], manualFields: ["Silhouette", "Neckline"] }),
+  );
+  await render(view);
+
+  expect(sheet().getByText(/Enter by hand.*Silhouette, Neckline/)).toBeTruthy();
+});
+
 test("a speech failure shows its one sentence and one recovery action", async () => {
   const { sent, view } = renderSheet(
     reviewSheetState({
