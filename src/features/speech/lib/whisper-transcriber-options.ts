@@ -57,7 +57,7 @@ export function buildWhisperTranscriberOptions({
     },
     // `null` leaves the floor unset; the shipped settings carry the default
     // floor, so a Dictation drops unsure segments unless the diagnostics strip
-    // turns it off for one run.
+    // turns the floor off, which lasts until it is toggled back.
     minAvgLogprob: settings.minAvgLogprob ?? undefined,
     realtimeProcessingPauseMs: 400,
     initialPrompt: renderWhisperLexiconPrompt(),

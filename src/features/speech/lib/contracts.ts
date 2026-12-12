@@ -66,8 +66,8 @@ export type DictationSettings = {
 /**
  * The shipped average-log-probability floor: a segment whisper is less sure of
  * than this is noise — silence, a pause to think — and is dropped before it can
- * reach the Transcript. The diagnostics strip can turn the floor off for one
- * run.
+ * reach the Transcript. The diagnostics strip can turn the floor off until it
+ * is toggled back.
  */
 const DICTATION_MIN_AVG_LOGPROB = -0.8;
 
