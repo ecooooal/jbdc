@@ -42,15 +42,19 @@ const BOUNCE_DAMPING_RATIO = 0.6;
 
 /**
  * The dock's arrival: one fade with a rise of one peek — the circle starts under
- * the screen's own edge — inside the Quiet Turn. Reduced motion keeps the fade
- * and drops the rise.
+ * the screen's own edge — inside the Quiet Turn, held one quiet beat at its
+ * initial values so it starts as the surface that was leaving clears, never
+ * under it. Reduced motion keeps the fade and drops the rise.
  */
 const DOCK_ARRIVAL = FadeInDown.duration(QUIET_MOTION_DURATION_MS)
   .easing(EASE_OUT)
-  .withInitialValues({ transform: [{ translateY: PEEK }] });
+  .withInitialValues({ transform: [{ translateY: PEEK }] })
+  .delay(QUIET_MOTION_DURATION_MS);
 
 /** Reduced motion keeps the arrival's fade and drops the rise. */
-const DOCK_ARRIVAL_REDUCED = FadeIn.duration(QUIET_MOTION_DURATION_MS).easing(EASE_OUT);
+const DOCK_ARRIVAL_REDUCED = FadeIn.duration(QUIET_MOTION_DURATION_MS)
+  .easing(EASE_OUT)
+  .delay(QUIET_MOTION_DURATION_MS);
 
 /**
  * The form's clearance: the circle peeks 28 above a 40px bar, so the dock tops
@@ -75,10 +79,12 @@ export const DICTATION_SCROLL_CLEARANCE = 84;
  * Its press answers on press-in with the shared press beat — the 0.98 dip under
  * the chosen row's ink veil — one light haptic, and one small overshoot, all
  * unchanged. The dock arrives in the Quiet Turn on one fade with a rise of one
- * peek, so every mount — the first seed, a closing sheet, the keyboard leaving —
- * brings it up from the bottom rather than blinking it in. Reduced motion keeps
- * every tonal change, the blur and veil included, and the arrival's fade; it
- * drops the dip, the overshoot, and the rise.
+ * peek, held one quiet beat so it starts as the surface that was leaving
+ * clears — the first seed, a closing sheet, the keyboard leaving — rather than
+ * being spent under it, and every mount brings it up from the bottom rather
+ * than blinking it in. Reduced motion keeps every tonal change, the blur and
+ * veil included, and the arrival's fade; it drops the dip, the overshoot, and
+ * the rise.
  */
 export function DictationControl({
   state,
@@ -138,6 +144,7 @@ export function DictationControl({
   return (
     <Animated.View
       testID="dictation-dock"
+      collapsable={false}
       pointerEvents="box-none"
       entering={reduced ? DOCK_ARRIVAL_REDUCED : DOCK_ARRIVAL}
       className="w-full"

@@ -96,8 +96,10 @@ jest.mock("react-native-reanimated", () => {
     FadeIn: {
       duration: () => ({
         easing: () => ({
+          delay: () => ({ reduceMotion: () => ({}) }),
           reduceMotion: () => ({}),
         }),
+        delay: () => ({ reduceMotion: () => ({}) }),
         reduceMotion: () => ({}),
       }),
       reduceMotion: () => ({}),
@@ -116,11 +118,14 @@ jest.mock("react-native-reanimated", () => {
     FadeInDown: {
       duration: () => ({
         easing: () => ({
+          delay: () => ({ reduceMotion: () => ({}) }),
           withInitialValues: () => ({
+            delay: () => ({ reduceMotion: () => ({}) }),
             reduceMotion: () => ({}),
           }),
         }),
         withInitialValues: () => ({
+          delay: () => ({ reduceMotion: () => ({}) }),
           reduceMotion: () => ({}),
         }),
       }),
