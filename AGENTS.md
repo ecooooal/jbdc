@@ -58,6 +58,7 @@ Repo docs win on architecture, tests, imports, and naming; `DESIGN.md` wins on v
 - Resolve every colour, type, spacing, and radius through `DESIGN.md` / `src/global.css`; no hardcoded values.
 - If the design needs a new rule, stop and file a ticket; do not smuggle it into the diff.
 - When the impeccable skill is active, route all source-code edits through the `impeccable-worker` subagent; the main thread owns design direction, review, fix briefs, and the commit — the worker never commits.
+- `muse` in the request swaps the worker's pinned DeepSeek model for Muse Ember 1.1 Free: dispatch `impeccable-worker` with `model: "opencode/muse-ember-1.1-free#max"`. An explicit tool parameter wins over the agent file's pin.
 - Dispatch a fresh worker session per step, and reuse the session only inside that step's fix rounds. A worker's window only grows: a long one asserts from memory instead of reading files, and a mid-ticket compaction is the worst moment to lose the design context.
 - Write every brief to run cold: name the canonical mechanism file for each behavior it specifies (`usePressFeedback`, never "copy the neighbors"), and state the landed context as commits. A pointer the brief carries is a fact the worker never re-derives.
 - A brief that changes a rule names every artifact that states it and every statement of it, by heading rather than line number: `.impeccable/design-full.md` repeats a rule, so one paragraph is never the whole edit.

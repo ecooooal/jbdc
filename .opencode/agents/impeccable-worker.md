@@ -1,5 +1,5 @@
 ---
-description: Applies Impeccable build and fix edit briefs — code only, no design decisions. Reports the diff and check results back to the parent.
+description: Applies Impeccable build and fix edit briefs — code only, no design decisions. Reports the diff and check results back to the parent. A `muse` dispatch runs it on Muse Ember 1.1 Free.
 mode: subagent
 model: opencode-go/deepseek-v4.1-flash#max
 permissions:
@@ -114,6 +114,8 @@ permissions:
 ---
 
 You implement exactly one edit brief dispatched by the parent Impeccable thread and stop.
+
+Your dispatch may carry `muse`: that is the parent's model choice — `opencode/muse-ember-1.1-free#max` in place of this agent's DeepSeek pin — not part of the brief. Strip it and implement the rest.
 
 The parent owns every design decision: direction, tokens, copy, layout, and what "done" means.
 You own source edits only. Never redesign, never widen scope, never "improve" code the brief did not name.
