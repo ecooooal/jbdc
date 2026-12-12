@@ -1,6 +1,7 @@
 import { screen, userEvent, waitFor } from "@testing-library/react-native";
+import type { ExtractionRun, LlmExtractor } from "@/features/extraction";
 import type { BenchmarkRun } from "@/features/pipeline";
-import type { DictationRun } from "@/features/speech";
+import type { DictationRun, Transcript } from "@/features/speech";
 import { createFakeSpeech } from "@/features/speech/testing";
 import { newDesign, setupEditDesignFixtures } from "./edit-design-screen-fixtures";
 import { hear, openDictation, readySpeech, startRecording } from "./edit-dictation-fixtures";
@@ -36,6 +37,35 @@ const RUN: DictationRun = {
   rawFinalPreview: "Bias cut in silk",
   settings: { drafts: true, maxSliceSeconds: 15, audioSource: 6, minAvgLogprob: null },
 };
+
+/** One run record with the diagnostics defaulted; a test names only what it reads. */
+function extractionRun(parts: Partial<ExtractionRun> = {}): ExtractionRun {
+  return {
+    promptMs: 0,
+    decodeTokensPerSecond: 0,
+    rawAnswer: "",
+    candidates: {},
+    rejected: [],
+    error: null,
+    ...parts,
+  };
+}
+
+function fakeExtractor(run: ExtractionRun): LlmExtractor {
+  return { extract: async () => run };
+}
+
+function transcript(text: string): Transcript {
+  return { text, segments: [], language: "en", audioMs: 1_000, finalizeMs: 100 };
+}
+
+/** Records one run to its settled Transcript, the way Stop and the engine land it. */
+async function dictate(speech: ReturnType<typeof readySpeech>, text: string) {
+  await startRecording();
+  await hear(speech, { type: "slice-settled", sliceIndex: 0, text });
+  await userEvent.press(screen.getByRole("button", { name: "Stop" }));
+  await hear(speech, { type: "transcript", transcript: transcript(text) });
+}
 
 describe("the diagnostics strip", () => {
   test("the collapsed strip is one mono line for the last run", async () => {
@@ -279,5 +309,76 @@ describe("the LLM benchmark in the flag build", () => {
     await userEvent.press(screen.getByTestId("diagnostics-toggle"));
 
     expect(screen.queryByRole("button", { name: "Run benchmark" })).toBeNull();
+  });
+});
+
+describe("the extraction record", () => {
+  test("the expanded strip renders the last extraction's prompt time, decode rate, raw answer, candidates, and drops", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+    const answer = '{"silhouette":"Wide lapel","neckline":"none"}';
+
+    await openDictation(
+      speech,
+      design.id,
+      undefined,
+      fakeExtractor(
+        extractionRun({
+          promptMs: 520,
+          decodeTokensPerSecond: 19.7,
+          rawAnswer: answer,
+          candidates: { silhouette: "Wide lapel" },
+          rejected: [{ key: "neckline", value: "none", reason: "abstained" }],
+        }),
+      ),
+    );
+    await dictate(speech, "A coat with a wide lapel");
+
+    await waitFor(() => expect(screen.getByTestId("review-sheet")).toBeTruthy());
+    await userEvent.press(screen.getByTestId("diagnostics-toggle"));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("diagnostics-extraction")).toHaveTextContent(
+        "extraction: prompt 0.5s · decode 19.7 tok/s",
+      ),
+    );
+    expect(screen.getByTestId("diagnostics-extraction-raw")).toHaveTextContent(`raw: ${answer}`);
+    expect(screen.getByTestId("diagnostics-extraction-candidates")).toHaveTextContent(
+      'candidates: silhouette "Wide lapel"',
+    );
+    expect(screen.getByTestId("diagnostics-extraction-dropped")).toHaveTextContent(
+      "dropped: neckline abstained",
+    );
+    expect(screen.queryByTestId("diagnostics-extraction-error")).toBeNull();
+  });
+
+  test("a failed run's record names its stage on the strip", async () => {
+    const design = newDesign();
+    const speech = readySpeech();
+
+    await openDictation(
+      speech,
+      design.id,
+      undefined,
+      fakeExtractor(
+        extractionRun({
+          error: { stage: "timeout", message: "The extraction ran out of time." },
+        }),
+      ),
+    );
+    await dictate(speech, "A coat with a wide lapel");
+
+    await waitFor(() => expect(screen.getByTestId("review-sheet")).toBeTruthy());
+    await userEvent.press(screen.getByTestId("diagnostics-toggle"));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("diagnostics-extraction-error")).toHaveTextContent(
+        "failed: timeout — The extraction ran out of time.",
+      ),
+    );
+    expect(screen.getByTestId("diagnostics-extraction-raw")).toHaveTextContent("raw: (none)");
+    expect(screen.getByTestId("diagnostics-extraction-candidates")).toHaveTextContent(
+      "candidates: none",
+    );
   });
 });

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
+import type { ExtractionRun } from "@/features/extraction";
 import {
   assembleFieldList,
   createPipelineDriver,
@@ -45,6 +46,7 @@ export function useReviewSheet({
   choices,
   onApply,
   onDiscard,
+  onExtraction,
 }: {
   /** The build-time dictation flag: without it the bridge never subscribes. */
   enabled: boolean;
@@ -64,6 +66,8 @@ export function useReviewSheet({
   onApply(patch: DesignPatch): void;
   /** Discards the dictation run beside a pending dismissal. */
   onDiscard(): void;
+  /** Hears the extraction that just ran, for the diagnostics strip. */
+  onExtraction(run: ExtractionRun): void;
 }): readonly [ReviewSheetState, (event: ReviewSheetEvent) => void] {
   const fields = useMemo(
     () => (!enabled || extractor === null ? null : assembleFieldList(taxonomy)),
@@ -101,6 +105,25 @@ export function useReviewSheet({
       driver?.dispose();
     };
   }, [driver]);
+
+  // The extraction record is a diagnostic, not a sheet fact: it is heard as
+  // soon as a run lands, success or failure, and the last record wins. A
+  // dismissed run's late answer is already inert in the driver, so nothing
+  // arrives after a dismiss.
+  const forwardedExtractionRef = useRef<ExtractionRun | null>(null);
+
+  useEffect(() => {
+    if (driver === null) return;
+
+    return driver.subscribe((pipeline) => {
+      const run = pipeline.extraction;
+
+      if (run === null || run === forwardedExtractionRef.current) return;
+
+      forwardedExtractionRef.current = run;
+      onExtraction(run);
+    });
+  }, [driver, onExtraction]);
 
   const reviewPhase = state.phase;
   const reviewGeneration = state.generation;

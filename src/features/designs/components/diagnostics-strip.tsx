@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronUp } from "lucide-react-native";
 import { Pressable, View } from "react-native";
+import type { ExtractionRun } from "@/features/extraction";
 import type { BenchmarkRun } from "@/features/pipeline";
 import type { DictationRun, DictationSettings } from "@/features/speech";
 import { Button } from "@/shared/components/ui/button";
@@ -60,6 +61,41 @@ function benchmarkLine(run: BenchmarkRun): string {
   )} tok/s · peak rss ${rss}`;
 }
 
+/** The last extraction's measured pace: its prefill time and decode rate. */
+function extractionSummaryLine(run: ExtractionRun): string {
+  return `extraction: prompt ${seconds(run.promptMs)} · decode ${run.decodeTokensPerSecond.toFixed(
+    1,
+  )} tok/s`;
+}
+
+/** The model's candidates that survived, as `key "value"`, or none. */
+function extractionCandidatesLine(run: ExtractionRun): string {
+  const entries = Object.entries(run.candidates);
+
+  if (entries.length === 0) return "candidates: none";
+
+  return `candidates: ${entries
+    .map(([key, value]) => `${key} ${JSON.stringify(value)}`)
+    .join(" · ")}`;
+}
+
+/** One reason per value the extractor dropped, or null when it dropped none. */
+function extractionDroppedLine(run: ExtractionRun): string | null {
+  if (run.rejected.length === 0) return null;
+
+  return `dropped: ${run.rejected.map((drop) => `${drop.key} ${drop.reason}`).join(" · ")}`;
+}
+
+/** The model's raw answer verbatim, even when unreadable or absent. */
+function extractionRawLine(run: ExtractionRun): string {
+  return `raw: ${run.rawAnswer === "" ? "(none)" : run.rawAnswer}`;
+}
+
+/** The stage and sentence of a failed run, or null when it succeeded. */
+function extractionErrorLine(run: ExtractionRun): string | null {
+  return run.error === null ? null : `failed: ${run.error.stage} — ${run.error.message}`;
+}
+
 /** The settings the run used, not the ones the strip is currently set to. */
 function settingsLine(settings: DictationSettings): string {
   const logprob = settings.minAvgLogprob === null ? "unset" : String(settings.minAvgLogprob);
@@ -103,9 +139,11 @@ function SettingRow({
  * Edit's flag-build diagnostics: a collapsible strip pinned under the header.
  * Collapsed, it is one mono line for the last Dictation; expanded, it shows
  * that run's times, counts, per-slice ends, raw final text, and the settings it
- * used. The run strip keeps the last run in memory and writes no file or
- * database row. Its corpus section picks the A7 export folder; once picked,
- * later runs write their WAVs and manifest lines there.
+ * used, plus the extraction that just ran — its prompt time, decode rate, raw
+ * answer, surviving candidates, every dropped value's reason, and a failed
+ * run's stage. The strip keeps the last run and extraction in memory and
+ * writes no file or database row. Its corpus section picks the A7 export
+ * folder; once picked, later runs write their WAVs and manifest lines there.
  */
 export function DiagnosticsStrip({
   state,
@@ -160,6 +198,35 @@ export function DiagnosticsStrip({
               No run yet
             </Text>
           )}
+
+          <View className="border-border mt-1 gap-1 border-t pt-2">
+            <Text testID="diagnostics-extraction" variant="monoSm">
+              {state.lastExtraction
+                ? extractionSummaryLine(state.lastExtraction)
+                : "extraction: none"}
+            </Text>
+
+            {state.lastExtraction ? (
+              <>
+                <Text testID="diagnostics-extraction-raw" variant="monoSm">
+                  {extractionRawLine(state.lastExtraction)}
+                </Text>
+                <Text testID="diagnostics-extraction-candidates" variant="monoSm">
+                  {extractionCandidatesLine(state.lastExtraction)}
+                </Text>
+                {extractionDroppedLine(state.lastExtraction) ? (
+                  <Text testID="diagnostics-extraction-dropped" variant="monoSm">
+                    {extractionDroppedLine(state.lastExtraction)}
+                  </Text>
+                ) : null}
+                {extractionErrorLine(state.lastExtraction) ? (
+                  <Text testID="diagnostics-extraction-error" variant="monoSm">
+                    {extractionErrorLine(state.lastExtraction)}
+                  </Text>
+                ) : null}
+              </>
+            ) : null}
+          </View>
 
           <View className="border-border mt-1 gap-1 border-t pt-2">
             <SettingRow
