@@ -83,21 +83,28 @@ export function createPipelineDriver({
 
       case "extract-llm":
         extractor.extract(effect.transcript, fields).then(
-          (outcome) => {
-            if ("error" in outcome) {
-              dispatch({ type: "llm-failed", error: outcome.error, runId: effect.runId });
-            } else {
+          (run) => {
+            if (run.error !== null) {
               dispatch({
-                type: "llm-succeeded",
-                candidates: outcome.candidates,
+                type: "llm-failed",
+                run: { ...run, error: run.error },
                 runId: effect.runId,
               });
+            } else {
+              dispatch({ type: "llm-succeeded", run, runId: effect.runId });
             }
           },
           () =>
             dispatch({
               type: "llm-failed",
-              error: { stage: "generate", message: EXTRACT_FAILED },
+              run: {
+                promptMs: 0,
+                decodeTokensPerSecond: 0,
+                rawAnswer: "",
+                candidates: {},
+                rejected: [],
+                error: { stage: "generate", message: EXTRACT_FAILED },
+              },
               runId: effect.runId,
             }),
         );

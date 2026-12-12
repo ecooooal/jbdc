@@ -14,6 +14,7 @@ import type { DesignEditableField } from "@/features/designs";
 import { DESIGN_NAME_POLICY } from "../lib/records";
 import { taxonomyLabel } from "@/features/taxonomy";
 import { useTaxonomy } from "@/features/taxonomy/react";
+import type { ExtractionRun } from "@/features/pipeline";
 import { useVoiceFeatureBenchmark, useVoiceFeatureExtractor } from "@/features/pipeline/react";
 import { useSpeech } from "@/features/speech/react";
 import { FieldError } from "@/shared/components/field-error";
@@ -284,6 +285,11 @@ export function EditDesignScreen({
     draft,
   ]);
 
+  const recordExtraction = useCallback(
+    (run: ExtractionRun) => sendDictation({ type: "extraction-run", run }),
+    [sendDictation],
+  );
+
   const [review, sendReview] = useReviewSheet({
     enabled: DICTATION_ENABLED && extractor !== null,
     engine: speech.engine,
@@ -294,6 +300,7 @@ export function EditDesignScreen({
     choices: reviewInputs.choices,
     onApply: (patch) => send({ type: "review-applied", patch }),
     onDiscard: () => sendDictation({ type: "review-dismissed" }),
+    onExtraction: recordExtraction,
   });
 
   function textRowLeft(field: DesignTextEditableField): void {

@@ -3,6 +3,7 @@ import {
   runDeterministicPass,
   type Candidates,
   type ExtractError,
+  type ExtractionRun,
   type FieldDef,
 } from "@/features/extraction";
 import {
@@ -48,6 +49,8 @@ export type PipelineState = {
   manualFields: string[];
   /** The extractor's failure, on the degraded exit. */
   llmError: ExtractError | null;
+  /** The last extraction's run record, success or failure; the diagnostics strip reads it. */
+  extraction: ExtractionRun | null;
   /** The speech failure, on the speech-error exit: one sentence a surface can show. */
   error: { stage: string; message: string } | null;
 };
@@ -60,8 +63,8 @@ export type PipelineEvent =
   | { type: "transcript-received"; transcript: Transcript; runId: number }
   | { type: "transcript-submitted"; transcript: Transcript }
   | { type: "speech-failed"; error: { stage: string; message: string }; runId: number }
-  | { type: "llm-succeeded"; candidates: Candidates; runId: number }
-  | { type: "llm-failed"; error: ExtractError; runId: number }
+  | { type: "llm-succeeded"; run: ExtractionRun; runId: number }
+  | { type: "llm-failed"; run: ExtractionRun & { error: ExtractError }; runId: number }
   | { type: "run-dismissed" };
 
 /** What the driver performs against the injected speech engine and extractor. */
@@ -86,6 +89,7 @@ export function createInitialPipelineState(): PipelineState {
     rejected: [],
     manualFields: [],
     llmError: null,
+    extraction: null,
     error: null,
   };
 }
@@ -109,7 +113,7 @@ export function createPipelineReducer(fields: readonly FieldDef[]) {
     .map((field) => field.key);
 
   /** Normalizes one merged set once, then validates it — the one order the pipeline judges in. */
-  function judged(state: PipelineState, merged: Candidates): PipelineResult {
+  function judged(state: PipelineState, merged: Candidates, run: ExtractionRun): PipelineResult {
     const validation = validateCandidates(normalizeCandidates(merged, fields), fields, merged);
     const settled = Object.keys(validation.accepted).length > 0 || validation.rejected.length > 0;
 
@@ -120,6 +124,7 @@ export function createPipelineReducer(fields: readonly FieldDef[]) {
       rejected: validation.rejected,
       manualFields: [],
       llmError: null,
+      extraction: run,
     });
   }
 
@@ -205,7 +210,11 @@ export function createPipelineReducer(fields: readonly FieldDef[]) {
       case "llm-succeeded":
         if (state.phase !== "sorting" || event.runId !== state.runId) return answer(state);
 
-        return judged(state, mergeCandidates(state.ruleCandidates, event.candidates));
+        return judged(
+          state,
+          mergeCandidates(state.ruleCandidates, event.run.candidates),
+          event.run,
+        );
 
       case "llm-failed": {
         if (state.phase !== "sorting" || event.runId !== state.runId) return answer(state);
@@ -222,7 +231,8 @@ export function createPipelineReducer(fields: readonly FieldDef[]) {
           candidates: validation.accepted,
           rejected: validation.rejected,
           manualFields,
-          llmError: event.error,
+          llmError: event.run.error,
+          extraction: event.run,
         });
       }
 

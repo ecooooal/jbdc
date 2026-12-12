@@ -1,4 +1,4 @@
-import type { BenchmarkRun } from "@/features/pipeline";
+import type { BenchmarkRun, ExtractionRun } from "@/features/pipeline";
 import {
   DEFAULT_DICTATION_SETTINGS,
   RECORDING_LIMIT_MS,
@@ -71,6 +71,8 @@ export type DictationState = {
   transcript: Transcript | null;
   /** The diagnostics strip's last run this visit; memory only, one at a time. */
   lastRun: DictationRun | null;
+  /** The last extraction's run record this visit; memory only, one at a time. */
+  lastExtraction: ExtractionRun | null;
   /** Whether the diagnostics strip shows its details. */
   diagnosticsExpanded: boolean;
   /** The settings the next recording starts with; the strip's four switches. */
@@ -124,6 +126,7 @@ export type DictationEvent =
   | { type: "stop-pressed" }
   | { type: "transcript"; transcript: Transcript; now: number }
   | { type: "run"; run: DictationRun }
+  | { type: "extraction-run"; run: ExtractionRun }
   | { type: "diagnostics-toggled" }
   | { type: "drafts-toggled" }
   | { type: "max-slice-toggled" }
@@ -188,6 +191,7 @@ export function createInitialDictationState(): DictationState {
     keptText: "",
     transcript: null,
     lastRun: null,
+    lastExtraction: null,
     diagnosticsExpanded: false,
     settings: DEFAULT_DICTATION_SETTINGS,
     notice: null,
@@ -603,6 +607,10 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
         state: { ...state, lastRun: event.run },
         effects: [{ type: "log-run", run: event.run }],
       };
+    case "extraction-run":
+      // The diagnostics strip reports the extraction that just ran; memory
+      // only, and a dismissed run's late answer never reaches the reducer.
+      return only({ ...state, lastExtraction: event.run });
     case "diagnostics-toggled":
       return only({ ...state, diagnosticsExpanded: !state.diagnosticsExpanded });
     case "drafts-toggled":

@@ -1,10 +1,17 @@
 import {
+  BENCHMARK_GENERATION_CAP,
   buildExtractionPrompt,
   buildExtractionSchema,
   llmOwnedFields,
   type BenchmarkRun,
 } from "./benchmark";
-import type { Candidates, ExtractError, FieldDef } from "./contracts";
+import type {
+  Candidates,
+  ExtractError,
+  ExtractionDrop,
+  ExtractionRun,
+  FieldDef,
+} from "./contracts";
 import { LLM_COMPLETION_SETTINGS } from "./llm-settings";
 import { normalizeText } from "./normalizer";
 
@@ -25,10 +32,21 @@ export type LlmCompletionRequest = typeof LLM_COMPLETION_SETTINGS & {
   n_predict: number;
 };
 
-/** One runtime answer: its raw text, and whether generation stopped at the cap. */
+/** The phases one runtime completion measured, as the runtime reported them. */
+export type LlmCompletionTimings = {
+  /** Prefill time, in milliseconds. */
+  promptMs: number;
+  /** Tokens the runtime decoded. */
+  predictedTokens: number;
+  /** Decode time, in milliseconds. */
+  predictedMs: number;
+};
+
+/** One runtime answer: its raw text, whether generation stopped at the cap, and its measured timings. */
 export type LlmCompletionResult = {
   text: string;
   truncated: boolean;
+  timings: LlmCompletionTimings;
 };
 
 /**
@@ -45,17 +63,21 @@ export function completionTruncated(result: {
   return result.truncated || Boolean(result.stopped_limit) || result.context_full;
 }
 
-/** The runtime port beneath the extractor: one completion, answered or rejected. */
+/**
+ * The runtime port beneath the extractor: an optional load that happens before
+ * the completion's deadline starts, then one completion, answered or rejected.
+ * The Expo adapter loads the model in `load`, so the first dictation after
+ * launch does not spend its budget on the model's own load; a suite may omit
+ * it and answer completions alone.
+ */
 export type LlmRuntime = {
+  load?(): Promise<void>;
   complete(request: LlmCompletionRequest): Promise<LlmCompletionResult>;
 };
 
-/** What one extraction answers: the candidate set, or the failure that replaced it. */
-export type ExtractOutcome = { candidates: Candidates } | { error: ExtractError };
-
-/** The extractor the pipeline drives: a transcript and a field list in, an outcome out. */
+/** The extractor the pipeline drives: a transcript and a field list in, one run record out. */
 export type LlmExtractor = {
-  extract(transcript: string, fields: readonly FieldDef[]): Promise<ExtractOutcome>;
+  extract(transcript: string, fields: readonly FieldDef[]): Promise<ExtractionRun>;
 };
 
 /** The time and token budget one extraction runs under, set from a benchmark run. */
@@ -74,6 +96,18 @@ const SPEECH_SHARE_MS = 2_500;
 
 /** The one completion deadline the readable target leaves: target minus speech share. */
 export const READABLE_COMPLETION_BUDGET_MS = READABLE_TARGET_MS - SPEECH_SHARE_MS;
+
+/**
+ * The one budget definition the benchmark probe and the shipping extractor
+ * read: the readable completion deadline and the benchmark's provisional
+ * generation cap. The benchmark measures its completion under this cap, and
+ * the pipeline composes the extractor with this same object, so the two never
+ * drift. The device gate's measured table replaces the cap from its own run.
+ */
+export const DEFAULT_LLM_BUDGET: LlmBudget = {
+  budgetMs: READABLE_COMPLETION_BUDGET_MS,
+  generationCap: BENCHMARK_GENERATION_CAP,
+};
 
 /**
  * The budget a benchmark run affords: the readable target minus the measured
@@ -103,6 +137,9 @@ const TRUNCATED_ERROR_MESSAGE = "The extraction ran out of room to finish.";
 /** The one sentence a runtime failure without a message of its own answers with. */
 const GENERATE_ERROR_MESSAGE = "The extraction could not finish.";
 
+/** The one sentence a model that will not load answers with when the runtime names nothing. */
+const LOAD_ERROR_MESSAGE = "The extraction model could not load.";
+
 /** The one sentence an over-budget run answers with. */
 const TIMEOUT_ERROR_MESSAGE = "The extraction ran out of time.";
 
@@ -125,12 +162,19 @@ function isExtractError(value: unknown): value is ExtractError {
 /** The explicit abstention the prompt asks for: dropped after generation, never stored. */
 const ABSTENTION = "none";
 
+/** One answer's reading: the candidates that survived, and every value dropped beside its reason. */
+type ParsedAnswer = {
+  candidates: Candidates;
+  rejected: ExtractionDrop[];
+};
+
 /**
  * The candidate set a raw answer names, or undefined when the text is not a
- * readable field object. An abstained field — `none`, null, or blank — is
- * dropped; a non-string value makes the whole answer unreadable.
+ * readable field object. An abstained field — `none`, null, or blank — and a
+ * key the rules pass owns are each dropped with their reason; a non-string
+ * value on an LLM-owned field makes the whole answer unreadable.
  */
-function candidatesFromText(text: string, fields: readonly FieldDef[]): Candidates | undefined {
+function candidatesFromText(text: string, fields: readonly FieldDef[]): ParsedAnswer | undefined {
   let parsed: unknown;
 
   try {
@@ -143,36 +187,97 @@ function candidatesFromText(text: string, fields: readonly FieldDef[]): Candidat
 
   const owned = new Set(llmOwnedFields(fields).map((field) => field.key));
   const candidates: Candidates = {};
+  const rejected: ExtractionDrop[] = [];
 
   for (const [key, value] of Object.entries(parsed)) {
-    if (!owned.has(key) || value === null) continue;
+    if (!owned.has(key)) {
+      rejected.push({
+        key,
+        value: typeof value === "string" ? value : "",
+        reason: "not-owned",
+      });
+      continue;
+    }
+
+    if (value === null) {
+      rejected.push({ key, value: "", reason: "abstained" });
+      continue;
+    }
+
     if (typeof value !== "string") return undefined;
 
     const normalized = normalizeText(value);
-    if (normalized === "" || normalized.toLowerCase() === ABSTENTION) continue;
+    if (normalized === "" || normalized.toLowerCase() === ABSTENTION) {
+      rejected.push({ key, value, reason: "abstained" });
+      continue;
+    }
 
     candidates[key] = value;
   }
 
-  return candidates;
+  return { candidates, rejected };
+}
+
+/** One run record with its diagnostics defaulted: a phase that never ran measured nothing. */
+function runRecord(parts: Partial<ExtractionRun> = {}): ExtractionRun {
+  return {
+    promptMs: 0,
+    decodeTokensPerSecond: 0,
+    rawAnswer: "",
+    candidates: {},
+    rejected: [],
+    error: null,
+    ...parts,
+  };
+}
+
+/** The record's diagnostic fields from one completion's timings and raw text. */
+function runEvidence(
+  result: LlmCompletionResult,
+): Pick<ExtractionRun, "promptMs" | "decodeTokensPerSecond" | "rawAnswer"> {
+  const { promptMs, predictedTokens, predictedMs } = result.timings;
+
+  return {
+    promptMs,
+    decodeTokensPerSecond: predictedMs > 0 ? (predictedTokens * 1_000) / predictedMs : 0,
+    rawAnswer: result.text,
+  };
 }
 
 /**
  * The extractor over one runtime, under one budget. Only LLM-owned fields
  * enter the schema and the prompt, so its candidate set and the rules pass's
  * stay disjoint by construction; a key the answer names outside that share
- * never emits. A budget that affords no tokens answers timeout without
- * asking the runtime, and a completion that outruns the budget answers the
- * same — the caller's degradation path, never a partial candidate set.
+ * never emits and is recorded as dropped. A budget that affords no tokens
+ * answers timeout without asking the runtime, and a completion that outruns
+ * the budget answers the same — the caller's degradation path, never a
+ * partial candidate set. Every answer is one run record, failure included.
  */
 export function createLlmExtractor(runtime: LlmRuntime, budget: LlmBudget): LlmExtractor {
   return {
     async extract(transcript, fields) {
       if (budget.budgetMs <= 0 || budget.generationCap <= 0) {
-        return { error: { stage: "timeout", message: TIMEOUT_ERROR_MESSAGE } };
+        return runRecord({ error: { stage: "timeout", message: TIMEOUT_ERROR_MESSAGE } });
       }
 
       const prompt = buildExtractionPrompt(fields, transcript);
+
+      // The load happens outside the deadline: the first dictation after
+      // launch keeps its whole completion budget instead of spending it on
+      // the model's own load. A load failure is an init-stage record.
+      try {
+        await runtime.load?.();
+      } catch (error) {
+        if (isExtractError(error)) return runRecord({ error });
+
+        return runRecord({
+          error: {
+            stage: "init",
+            message: error instanceof Error && error.message ? error.message : LOAD_ERROR_MESSAGE,
+          },
+        });
+      }
+
       let result;
       let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -197,28 +302,33 @@ export function createLlmExtractor(runtime: LlmRuntime, budget: LlmBudget): LlmE
           timedOut,
         ]);
       } catch (error) {
-        if (isExtractError(error)) return { error };
+        if (isExtractError(error)) return runRecord({ error });
 
-        return {
+        return runRecord({
           error: {
             stage: "generate",
             message:
               error instanceof Error && error.message ? error.message : GENERATE_ERROR_MESSAGE,
           },
-        };
+        });
       } finally {
         if (timer !== undefined) clearTimeout(timer);
       }
 
+      const evidence = runEvidence(result);
+
       if (result.truncated) {
-        return { error: { stage: "generate", message: TRUNCATED_ERROR_MESSAGE } };
+        return runRecord({
+          ...evidence,
+          error: { stage: "generate", message: TRUNCATED_ERROR_MESSAGE },
+        });
       }
 
-      const candidates = candidatesFromText(result.text, fields);
+      const parsed = candidatesFromText(result.text, fields);
 
-      return candidates === undefined
-        ? { error: { stage: "parse", message: PARSE_ERROR_MESSAGE } }
-        : { candidates };
+      return parsed === undefined
+        ? runRecord({ ...evidence, error: { stage: "parse", message: PARSE_ERROR_MESSAGE } })
+        : runRecord({ ...evidence, candidates: parsed.candidates, rejected: parsed.rejected });
     },
   };
 }

@@ -1,3 +1,4 @@
+import type { ExtractionRun } from "@/features/pipeline";
 import { DEFAULT_DICTATION_SETTINGS, type DictationRun } from "@/features/speech";
 import { dictationCaption, type DictationState } from "../lib/dictation-reducer";
 import {
@@ -28,6 +29,21 @@ const LATER_RUN: DictationRun = {
   draftCount: 7,
   sliceCount: 3,
   sliceEndReasons: ["max_speech", "silence", "end_of_stream"],
+};
+
+const EXTRACTION: ExtractionRun = {
+  promptMs: 520,
+  decodeTokensPerSecond: 19.7,
+  rawAnswer: '{"silhouette":"Wide lapel"}',
+  candidates: { silhouette: "Wide lapel" },
+  rejected: [],
+  error: null,
+};
+
+const LATER_EXTRACTION: ExtractionRun = {
+  ...EXTRACTION,
+  promptMs: 640,
+  rawAnswer: '{"neckline":"low"}',
 };
 
 function listening() {
@@ -426,6 +442,20 @@ describe("the diagnostics strip", () => {
     tester.send({ type: "run", run: LATER_RUN });
 
     expect(tester.getState()).toEqual({ ...INITIAL, lastRun: LATER_RUN });
+  });
+
+  test("an extraction lands as the strip's last record and asks for nothing", () => {
+    const tester = dictation();
+
+    tester.send({ type: "extraction-run", run: EXTRACTION });
+
+    expect(tester.getState()).toEqual({ ...INITIAL, lastExtraction: EXTRACTION });
+    expect(tester.getEffects()).toEqual([]);
+
+    tester.send({ type: "extraction-run", run: LATER_EXTRACTION });
+
+    expect(tester.getState()).toEqual({ ...INITIAL, lastExtraction: LATER_EXTRACTION });
+    expect(tester.getEffects()).toEqual([]);
   });
 
   test("every run asks for exactly one log line, even when the strip replaces it", () => {

@@ -40,6 +40,7 @@ export const INITIAL: DictationState = {
   keptText: "",
   transcript: null,
   lastRun: null,
+  lastExtraction: null,
   diagnosticsExpanded: false,
   settings: DEFAULT_DICTATION_SETTINGS,
   notice: null,
