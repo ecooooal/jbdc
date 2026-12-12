@@ -157,7 +157,7 @@ describe("dictation recording", () => {
     tester.send({ type: "engine-started", now: 1_000 });
 
     expect(tester.getState()).toEqual(LISTENING);
-    expect(dictationCaption(tester.getState())).toBe("Tap to stop");
+    expect(dictationCaption(tester.getState())).toBeNull();
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },

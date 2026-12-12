@@ -83,6 +83,33 @@ describe("runDeterministicPass", () => {
     expect(runDeterministicPass("made of linen", [fabric])).toEqual({ fabric: "Linen" });
   });
 
+  it("matches a Collection by its spoken name even when the Collection carries a year", () => {
+    // The taxonomy displays "Spring (2027)"; the field list offers only the name.
+    const spring = field({
+      key: "collectionId",
+      kind: "choice",
+      authority: "rule",
+      rule: "collection",
+      options: ["Spring"],
+    });
+
+    expect(runDeterministicPass("a coat from spring", [spring])).toEqual({
+      collectionId: "Spring",
+    });
+  });
+
+  it("matches a Collection without a year by its plain name", () => {
+    const resort = field({
+      key: "collectionId",
+      kind: "choice",
+      authority: "rule",
+      rule: "collection",
+      options: ["Resort"],
+    });
+
+    expect(runDeterministicPass("a resort dress", [resort])).toEqual({ collectionId: "Resort" });
+  });
+
   it("proposes nothing from an empty transcript", () => {
     expect(runDeterministicPass("   ", [category, collection])).toEqual({});
   });

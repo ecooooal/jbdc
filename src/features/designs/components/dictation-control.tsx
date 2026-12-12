@@ -103,8 +103,9 @@ export function DictationControl({
         : "Opens the microphone settings"
       : undefined;
   // The resting dock is the mic alone; the caption only speaks when the state
-  // has words beyond the resting invitation.
-  const showCaption = state.phase !== "idle" || state.notice !== null;
+  // has words beyond the resting invitation. Listening has none: the control is
+  // gone and the sheet's own strip speaks.
+  const showCaption = caption !== null && (state.phase !== "idle" || state.notice !== null);
   const bounce = useSharedValue(1);
 
   // Reduced motion declares no bounce at all: the style carries no transform
@@ -189,7 +190,7 @@ export function DictationControl({
           <Pressable
             testID="dictation-control"
             accessibilityRole="button"
-            accessibilityLabel={caption}
+            accessibilityLabel={caption ?? "Edit with voice"}
             accessibilityHint={hint}
             hitSlop={4}
             onPressIn={handlePressIn}

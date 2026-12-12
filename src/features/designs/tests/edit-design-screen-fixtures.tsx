@@ -47,6 +47,9 @@ const INITIAL_METRICS = {
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 
+/** The fixture's safe-area bottom inset, which the form's padding starts from. */
+export const BOTTOM_INSET = INITIAL_METRICS.insets.bottom;
+
 /** The Edit surface in the providers it reads through, with the route's trash write. */
 export async function renderEdit(
   designId: string,

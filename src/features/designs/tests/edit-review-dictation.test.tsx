@@ -3,7 +3,7 @@ import { getDesign } from "@/features/designs";
 import type { ExtractionRun, LlmExtractor } from "@/features/pipeline";
 import { listDesignEvents } from "@/features/history";
 import { SttError, type Transcript } from "@/features/speech";
-import { createStoredCategory } from "@/features/taxonomy/testing";
+import { createStoredCategory, createStoredCollection } from "@/features/taxonomy/testing";
 import { database, newDesign, setupEditDesignFixtures } from "./edit-design-screen-fixtures";
 import {
   hear,
@@ -139,6 +139,25 @@ describe("the stop hands the settled Transcript to the pipeline", () => {
       categoryId: category.id,
       silhouette: "Wide lapel",
     });
+  });
+
+  test("a year-bearing Collection is matched by its spoken name and its row reads the taxonomy label", async () => {
+    const design = newDesign();
+    const collection = createStoredCollection(database, { name: "Spring", year: 2027 });
+
+    const speech = await openWithExtractor(fakeExtractor(extractionRun()), design.id);
+
+    await dictate(speech, "A coat from spring");
+
+    await waitFor(() => expect(screen.getByTestId("review-sheet")).toBeTruthy());
+    expect(
+      reviewSheet().getByRole("checkbox", { name: /Collection/ }).props.accessibilityLabel,
+    ).toContain("Spring (2027)");
+
+    await userEvent.press(reviewSheet().getByRole("button", { name: "Apply" }));
+
+    await waitFor(() => expect(screen.queryByTestId("review-sheet")).toBeNull());
+    expect(getDesign(database, design.id)).toMatchObject({ collectionId: collection.id });
   });
 });
 

@@ -8,6 +8,7 @@ import { createStoredCategory, createStoredCollection } from "@/features/taxonom
 import { DESIGN_NAME_POLICY } from "../lib/records";
 import {
   addMaterialUse,
+  BOTTOM_INSET,
   database,
   live,
   newDesign,
@@ -348,6 +349,16 @@ describe("the production build", () => {
     await renderEdit(design.id);
 
     expect(screen.queryByTestId("diagnostics-strip")).toBeNull();
+  });
+
+  test("a build without dictation reserves no dock clearance under the form", async () => {
+    const design = newDesign();
+
+    await renderEdit(design.id);
+
+    expect(screen.getByTestId("edit-form").props.contentContainerStyle.paddingBottom).toBe(
+      BOTTOM_INSET,
+    );
   });
 });
 

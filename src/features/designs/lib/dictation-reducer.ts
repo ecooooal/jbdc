@@ -271,9 +271,10 @@ function corpusDiscard(state: DictationState): DictationEffect[] {
 /**
  * The speech engine's caption slot reads the latest fact that has one: an
  * unavailable feature names its two destinations, a transient notice outranks
- * the resting caption, and the phase names the rest.
+ * the resting caption, and the phase names the rest. Listening has no caption:
+ * the run's own sheet speaks for it, and the dock is gone.
  */
-export function dictationCaption(state: DictationState): string {
+export function dictationCaption(state: DictationState): string | null {
   if (state.phase === "unavailable") {
     return state.readiness === "missing" ? "Voice not ready" : "Microphone off";
   }
@@ -284,7 +285,7 @@ export function dictationCaption(state: DictationState): string {
     case "activating":
       return "Starting…";
     case "listening":
-      return "Tap to stop";
+      return null;
     case "finalizing":
       return "Transcribing…";
     case "error":

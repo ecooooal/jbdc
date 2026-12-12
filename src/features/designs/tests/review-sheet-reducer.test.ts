@@ -187,6 +187,29 @@ describe("the review sheet reducer", () => {
     });
   });
 
+  test("a matched year-bearing Collection's row shows the taxonomy label, not the spoken name", () => {
+    const tester = opened("a coat from spring");
+    tester.send({
+      type: "rows-arrived",
+      generation: 7,
+      candidates: { collectionId: "Spring" },
+      complete: true,
+    });
+
+    const [row] = tester.getState().rows;
+    expect(row).toMatchObject({
+      field: "collectionId",
+      from: null,
+      to: "Spring (2027)",
+      value: "collection-spring",
+      checked: true,
+      unreadable: false,
+    });
+    expect(reviewSheetAcceptedPatch(tester.getState())).toEqual({
+      collectionId: "collection-spring",
+    });
+  });
+
   test("a stored choice id that no longer resolves reads could not read and carries no checkbox", () => {
     const tester = sheet();
     tester.send({
