@@ -45,7 +45,15 @@ export function createExpoLlmExtractor(modelPath: string, budget: LlmBudget): Ex
       const context = await ensureContext();
       const result = await context.completion(request);
 
-      return { text: result.content, truncated: completionTruncated(result) };
+      return {
+        text: result.content,
+        truncated: completionTruncated(result),
+        timings: {
+          promptMs: result.timings.prompt_ms,
+          predictedTokens: result.timings.predicted_n,
+          predictedMs: result.timings.predicted_ms,
+        },
+      };
     },
   };
 

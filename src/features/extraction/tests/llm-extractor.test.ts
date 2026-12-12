@@ -33,7 +33,14 @@ const FIELDS: readonly FieldDef[] = [silhouette, category, neckline, sleeveType]
 const BUDGET: LlmBudget = { budgetMs: 2_000, generationCap: 40 };
 const TRANSCRIPT = "A relaxed A-line coat with a wide boat neckline and dropped shoulders.";
 
-function fakeRuntime(result: LlmCompletionResult): {
+const TIMINGS = { promptMs: 500, predictedTokens: 40, predictedMs: 2_000 };
+
+/** A runtime answer with the measured timings every record carries. */
+function answering(result: Omit<LlmCompletionResult, "timings">): LlmCompletionResult {
+  return { ...result, timings: TIMINGS };
+}
+
+function fakeRuntime(result: Omit<LlmCompletionResult, "timings">): {
   runtime: LlmRuntime;
   requests: LlmCompletionRequest[];
 } {
@@ -45,7 +52,7 @@ function fakeRuntime(result: LlmCompletionResult): {
       complete: async (request) => {
         requests.push(request);
 
-        return result;
+        return answering(result);
       },
     },
   };
@@ -59,8 +66,9 @@ describe("createLlmExtractor", () => {
     });
     const extractor = createLlmExtractor(runtime, BUDGET);
 
-    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
+    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toMatchObject({
       candidates: { silhouette: "Relaxed A-line", neckline: "Wide boat neck" },
+      error: null,
     });
   });
 
@@ -99,8 +107,9 @@ describe("createLlmExtractor", () => {
     });
     const extractor = createLlmExtractor(runtime, BUDGET);
 
-    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
+    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toMatchObject({
       candidates: { silhouette: "Relaxed A-line" },
+      error: null,
     });
   });
 
@@ -115,8 +124,9 @@ describe("createLlmExtractor", () => {
     });
     const extractor = createLlmExtractor(runtime, BUDGET);
 
-    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
+    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toMatchObject({
       candidates: { sleeveType: "Dropped shoulder" },
+      error: null,
     });
   });
 
@@ -127,7 +137,8 @@ describe("createLlmExtractor", () => {
     });
     const extractor = createLlmExtractor(runtime, BUDGET);
 
-    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
+    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toMatchObject({
+      candidates: {},
       error: { stage: "generate", message: expect.any(String) },
     });
   });
@@ -140,7 +151,8 @@ describe("createLlmExtractor", () => {
     };
     const extractor = createLlmExtractor(runtime, BUDGET);
 
-    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
+    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toMatchObject({
+      candidates: {},
       error: { stage: "generate", message: "The model stopped answering." },
     });
   });
@@ -152,7 +164,8 @@ describe("createLlmExtractor", () => {
     });
     const extractor = createLlmExtractor(runtime, BUDGET);
 
-    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
+    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toMatchObject({
+      candidates: {},
       error: { stage: "parse", message: expect.any(String) },
     });
   });
@@ -161,7 +174,8 @@ describe("createLlmExtractor", () => {
     const { runtime } = fakeRuntime({ text: "not json", truncated: false });
     const extractor = createLlmExtractor(runtime, BUDGET);
 
-    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
+    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toMatchObject({
+      candidates: {},
       error: { stage: "parse", message: expect.any(String) },
     });
   });
@@ -174,7 +188,8 @@ describe("createLlmExtractor", () => {
     };
     const extractor = createLlmExtractor(runtime, BUDGET);
 
-    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
+    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toMatchObject({
+      candidates: {},
       error: { stage: "init", message: "The extraction model could not load." },
     });
   });
@@ -189,7 +204,8 @@ describe("createLlmExtractor", () => {
       const pending = extractor.extract(TRANSCRIPT, FIELDS);
       await jest.advanceTimersByTimeAsync(BUDGET.budgetMs);
 
-      await expect(pending).resolves.toEqual({
+      await expect(pending).resolves.toMatchObject({
+        candidates: {},
         error: { stage: "timeout", message: expect.any(String) },
       });
     } finally {
@@ -201,7 +217,8 @@ describe("createLlmExtractor", () => {
     const { runtime, requests } = fakeRuntime({ text: "{}", truncated: false });
     const extractor = createLlmExtractor(runtime, { budgetMs: 2_000, generationCap: 0 });
 
-    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
+    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toMatchObject({
+      candidates: {},
       error: { stage: "timeout", message: expect.any(String) },
     });
     expect(requests).toEqual([]);
@@ -215,10 +232,11 @@ describe("completionTruncated", () => {
 
   function extractorFor(result: StopFlags) {
     const runtime: LlmRuntime = {
-      complete: async () => ({
-        text: JSON.stringify({ silhouette: "Relaxed A-line" }),
-        truncated: completionTruncated(result),
-      }),
+      complete: async () =>
+        answering({
+          text: JSON.stringify({ silhouette: "Relaxed A-line" }),
+          truncated: completionTruncated(result),
+        }),
     };
 
     return createLlmExtractor(runtime, BUDGET);
@@ -233,7 +251,8 @@ describe("completionTruncated", () => {
     async (_label, flags) => {
       expect(completionTruncated(flags)).toBe(true);
 
-      await expect(extractorFor(flags).extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
+      await expect(extractorFor(flags).extract(TRANSCRIPT, FIELDS)).resolves.toMatchObject({
+        candidates: {},
         error: { stage: "generate", message: expect.any(String) },
       });
     },
@@ -242,8 +261,9 @@ describe("completionTruncated", () => {
   it("answers candidates when every stop flag is clear", async () => {
     expect(completionTruncated(CLEAR)).toBe(false);
 
-    await expect(extractorFor(CLEAR).extract(TRANSCRIPT, FIELDS)).resolves.toEqual({
+    await expect(extractorFor(CLEAR).extract(TRANSCRIPT, FIELDS)).resolves.toMatchObject({
       candidates: { silhouette: "Relaxed A-line" },
+      error: null,
     });
   });
 });

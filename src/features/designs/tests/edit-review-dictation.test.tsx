@@ -1,6 +1,6 @@
 import { act, screen, userEvent, waitFor, within } from "@testing-library/react-native";
 import { getDesign } from "@/features/designs";
-import type { ExtractOutcome, LlmExtractor } from "@/features/extraction";
+import type { ExtractionRun, LlmExtractor } from "@/features/extraction";
 import { listDesignEvents } from "@/features/history";
 import { SttError, type Transcript } from "@/features/speech";
 import { createStoredCategory } from "@/features/taxonomy/testing";
@@ -70,7 +70,20 @@ afterEach(() => {
  * the mic tap to the review sheet and assert what reaches the sheet, the
  * Design, and History.
  */
-function fakeExtractor(answer: ExtractOutcome | Promise<ExtractOutcome>): LlmExtractor {
+/** One run record with the diagnostics defaulted; a test names only what it reads. */
+function extractionRun(parts: Partial<ExtractionRun> = {}): ExtractionRun {
+  return {
+    promptMs: 500,
+    decodeTokensPerSecond: 20,
+    rawAnswer: "",
+    candidates: {},
+    rejected: [],
+    error: null,
+    ...parts,
+  };
+}
+
+function fakeExtractor(answer: ExtractionRun | Promise<ExtractionRun>): LlmExtractor {
   return { extract: async () => answer };
 }
 
@@ -104,7 +117,7 @@ describe("the stop hands the settled Transcript to the pipeline", () => {
     const category = createStoredCategory(database, { name: "Coat" });
 
     const speech = await openWithExtractor(
-      fakeExtractor({ candidates: { silhouette: "Wide lapel" } }),
+      fakeExtractor(extractionRun({ candidates: { silhouette: "Wide lapel" } })),
       design.id,
     );
 
@@ -135,7 +148,11 @@ describe("the degradation paths", () => {
     createStoredCategory(database, { name: "Coat" });
 
     const speech = await openWithExtractor(
-      fakeExtractor({ error: { stage: "init", message: "The extraction model could not load." } }),
+      fakeExtractor(
+        extractionRun({
+          error: { stage: "init", message: "The extraction model could not load." },
+        }),
+      ),
       design.id,
     );
 
@@ -159,7 +176,9 @@ describe("the degradation paths", () => {
     createStoredCategory(database, { name: "Coat" });
 
     const speech = await openWithExtractor(
-      fakeExtractor({ error: { stage: "timeout", message: "The extraction ran out of time." } }),
+      fakeExtractor(
+        extractionRun({ error: { stage: "timeout", message: "The extraction ran out of time." } }),
+      ),
       design.id,
     );
 
@@ -181,7 +200,7 @@ describe("the degradation paths", () => {
   test("a sheet with nothing to add says so plainly and offers no Apply", async () => {
     const design = newDesign();
 
-    const speech = await openWithExtractor(fakeExtractor({ candidates: {} }), design.id);
+    const speech = await openWithExtractor(fakeExtractor(extractionRun()), design.id);
 
     await dictate(speech, "Quietly made");
 
@@ -193,7 +212,7 @@ describe("the degradation paths", () => {
   test("a speech failure shows one sentence and one recovery action", async () => {
     const design = newDesign();
 
-    const speech = await openWithExtractor(fakeExtractor({ candidates: {} }), design.id);
+    const speech = await openWithExtractor(fakeExtractor(extractionRun()), design.id);
     await startRecording();
     await hear(speech, {
       type: "error",
@@ -214,8 +233,8 @@ describe("dismissing discards the run", () => {
     const design = newDesign();
     createStoredCategory(database, { name: "Coat" });
 
-    let answer!: (outcome: ExtractOutcome) => void;
-    const held = new Promise<ExtractOutcome>((resolve) => {
+    let answer!: (run: ExtractionRun) => void;
+    const held = new Promise<ExtractionRun>((resolve) => {
       answer = resolve;
     });
 
@@ -234,7 +253,7 @@ describe("dismissing discards the run", () => {
     await waitFor(() => expect(screen.queryByTestId("review-sheet")).toBeNull());
 
     await act(async () => {
-      answer({ candidates: { silhouette: "Wide lapel" } });
+      answer(extractionRun({ candidates: { silhouette: "Wide lapel" } }));
     });
 
     // Nothing late lands: no sheet reopens, no field is written, and the

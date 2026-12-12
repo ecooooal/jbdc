@@ -1,4 +1,4 @@
-import type { ExtractOutcome, FieldDef, LlmExtractor } from "@/features/extraction";
+import type { ExtractionRun, FieldDef, LlmExtractor } from "@/features/extraction";
 import { SttError } from "@/features/speech";
 import { createFakeSpeech } from "@/features/speech/testing";
 import { assembleFieldList } from "../lib/field-list";
@@ -11,9 +11,22 @@ async function flush(): Promise<void> {
   for (let index = 0; index < 20; index += 1) await Promise.resolve();
 }
 
-/** A fake extractor answering one outcome (or the promise of one), recording what it was asked. */
+/** One run record with the diagnostics defaulted; a test names only what it reads. */
+function extractionRun(parts: Partial<ExtractionRun> = {}): ExtractionRun {
+  return {
+    promptMs: 500,
+    decodeTokensPerSecond: 20,
+    rawAnswer: "",
+    candidates: {},
+    rejected: [],
+    error: null,
+    ...parts,
+  };
+}
+
+/** A fake extractor answering one run record (or the promise of one), recording what it was asked. */
 function fakeExtractor(
-  answer: ExtractOutcome | Promise<ExtractOutcome>,
+  answer: ExtractionRun | Promise<ExtractionRun>,
   seen: { transcript: string; fields: readonly FieldDef[] }[],
 ): LlmExtractor {
   return {
@@ -31,7 +44,10 @@ describe("the pipeline state machine", () => {
     const seen: { transcript: string; fields: readonly FieldDef[] }[] = [];
     const driver = createPipelineDriver({
       engine: speech.engine,
-      extractor: fakeExtractor({ candidates: { silhouette: "  wide   lapel " } }, seen),
+      extractor: fakeExtractor(
+        extractionRun({ candidates: { silhouette: "  wide   lapel " } }),
+        seen,
+      ),
       fields,
     });
 
@@ -59,7 +75,7 @@ describe("the pipeline state machine", () => {
     const overLong = "s".repeat(121);
     const driver = createPipelineDriver({
       engine: speech.engine,
-      extractor: fakeExtractor({ candidates: { silhouette: overLong } }, []),
+      extractor: fakeExtractor(extractionRun({ candidates: { silhouette: overLong } }), []),
       fields,
     });
 
@@ -82,7 +98,7 @@ describe("the pipeline state machine", () => {
     const raw = `  ${"s".repeat(121)}  `;
     const driver = createPipelineDriver({
       engine: speech.engine,
-      extractor: fakeExtractor({ candidates: { silhouette: raw } }, []),
+      extractor: fakeExtractor(extractionRun({ candidates: { silhouette: raw } }), []),
       fields,
     });
 
@@ -103,7 +119,9 @@ describe("the pipeline state machine", () => {
     const driver = createPipelineDriver({
       engine: speech.engine,
       extractor: fakeExtractor(
-        { error: { stage: "init", message: "The extraction model could not load." } },
+        extractionRun({
+          error: { stage: "init", message: "The extraction model could not load." },
+        }),
         [],
       ),
       fields,
@@ -130,7 +148,7 @@ describe("the pipeline state machine", () => {
     const speech = createFakeSpeech();
     const driver = createPipelineDriver({
       engine: speech.engine,
-      extractor: fakeExtractor({ candidates: {} }, []),
+      extractor: fakeExtractor(extractionRun({ candidates: {} }), []),
       fields,
     });
 
@@ -150,7 +168,7 @@ describe("the pipeline state machine", () => {
     const speech = createFakeSpeech();
     const driver = createPipelineDriver({
       engine: speech.engine,
-      extractor: fakeExtractor({ candidates: {} }, []),
+      extractor: fakeExtractor(extractionRun({ candidates: {} }), []),
       fields,
     });
 
@@ -168,8 +186,8 @@ describe("the pipeline state machine", () => {
 
   it("makes a late extractor result inert once the run is dismissed", async () => {
     const speech = createFakeSpeech();
-    let answer!: (outcome: ExtractOutcome) => void;
-    const held = new Promise<ExtractOutcome>((resolve) => {
+    let answer!: (run: ExtractionRun) => void;
+    const held = new Promise<ExtractionRun>((resolve) => {
       answer = resolve;
     });
     const driver = createPipelineDriver({
@@ -189,7 +207,7 @@ describe("the pipeline state machine", () => {
     expect(driver.getState().ruleCandidates).toEqual({ categoryId: "Coat" });
 
     driver.dismiss();
-    answer({ candidates: { silhouette: "Wide lapel" } });
+    answer(extractionRun({ candidates: { silhouette: "Wide lapel" } }));
     await flush();
 
     expect(driver.getState().phase).toBe("idle");
@@ -201,7 +219,7 @@ describe("the pipeline state machine", () => {
     const speech = createFakeSpeech();
     const driver = createPipelineDriver({
       engine: speech.engine,
-      extractor: fakeExtractor({ candidates: {} }, []),
+      extractor: fakeExtractor(extractionRun({ candidates: {} }), []),
       fields,
     });
 
@@ -222,7 +240,7 @@ describe("the pipeline state machine", () => {
     const seen: { transcript: string; fields: readonly FieldDef[] }[] = [];
     const driver = createPipelineDriver({
       engine: speech.engine,
-      extractor: fakeExtractor({ candidates: {} }, seen),
+      extractor: fakeExtractor(extractionRun({ candidates: {} }), seen),
       fields,
     });
 
@@ -251,7 +269,7 @@ describe("the pipeline state machine", () => {
     const speech = createFakeSpeech();
     const driver = createPipelineDriver({
       engine: speech.engine,
-      extractor: fakeExtractor({ candidates: {} }, []),
+      extractor: fakeExtractor(extractionRun({ candidates: {} }), []),
       fields,
     });
     const heard: string[] = [];
@@ -274,7 +292,7 @@ describe("the pipeline state machine", () => {
     const seen: { transcript: string; fields: readonly FieldDef[] }[] = [];
     const driver = createPipelineDriver({
       engine: speech.engine,
-      extractor: fakeExtractor({ candidates: { silhouette: "Wide lapel" } }, seen),
+      extractor: fakeExtractor(extractionRun({ candidates: { silhouette: "Wide lapel" } }), seen),
       fields,
     });
 
@@ -305,8 +323,8 @@ describe("the pipeline state machine", () => {
 
   it("makes a late result from a dismissed submitted Transcript arrive nowhere", async () => {
     const speech = createFakeSpeech();
-    let answer!: (outcome: ExtractOutcome) => void;
-    const held = new Promise<ExtractOutcome>((resolve) => {
+    let answer!: (run: ExtractionRun) => void;
+    const held = new Promise<ExtractionRun>((resolve) => {
       answer = resolve;
     });
     const driver = createPipelineDriver({
@@ -323,7 +341,7 @@ describe("the pipeline state machine", () => {
       finalizeMs: 0,
     });
     driver.dismiss();
-    answer({ candidates: { silhouette: "Wide lapel" } });
+    answer(extractionRun({ candidates: { silhouette: "Wide lapel" } }));
     await flush();
 
     expect(driver.getState().phase).toBe("idle");
