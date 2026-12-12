@@ -1,4 +1,5 @@
 import {
+  DEFAULT_LLM_BUDGET,
   llmBudgetFromBenchmark,
   READABLE_COMPLETION_BUDGET_MS,
   type BenchmarkRun,
@@ -38,7 +39,7 @@ describe("initialLlmFields", () => {
 });
 
 describe("VOICE_FEATURE_EXTRACTION_BUDGET", () => {
-  it("reads the one readable completion deadline the benchmark budget also reads", () => {
+  it("is the one budget definition the benchmark probe and the shipping extractor read", () => {
     const run: BenchmarkRun = {
       promptTokens: 100,
       promptMs: 500,
@@ -52,6 +53,7 @@ describe("VOICE_FEATURE_EXTRACTION_BUDGET", () => {
       peakRssBytes: 612_000_000,
     };
 
+    expect(VOICE_FEATURE_EXTRACTION_BUDGET).toBe(DEFAULT_LLM_BUDGET);
     expect(VOICE_FEATURE_EXTRACTION_BUDGET.budgetMs).toBe(READABLE_COMPLETION_BUDGET_MS);
     expect(llmBudgetFromBenchmark(run).budgetMs).toBe(READABLE_COMPLETION_BUDGET_MS);
   });

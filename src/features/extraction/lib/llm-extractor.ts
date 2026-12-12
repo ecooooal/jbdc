@@ -1,4 +1,5 @@
 import {
+  BENCHMARK_GENERATION_CAP,
   buildExtractionPrompt,
   buildExtractionSchema,
   llmOwnedFields,
@@ -62,8 +63,15 @@ export function completionTruncated(result: {
   return result.truncated || Boolean(result.stopped_limit) || result.context_full;
 }
 
-/** The runtime port beneath the extractor: one completion, answered or rejected. */
+/**
+ * The runtime port beneath the extractor: an optional load that happens before
+ * the completion's deadline starts, then one completion, answered or rejected.
+ * The Expo adapter loads the model in `load`, so the first dictation after
+ * launch does not spend its budget on the model's own load; a suite may omit
+ * it and answer completions alone.
+ */
 export type LlmRuntime = {
+  load?(): Promise<void>;
   complete(request: LlmCompletionRequest): Promise<LlmCompletionResult>;
 };
 
@@ -88,6 +96,18 @@ const SPEECH_SHARE_MS = 2_500;
 
 /** The one completion deadline the readable target leaves: target minus speech share. */
 export const READABLE_COMPLETION_BUDGET_MS = READABLE_TARGET_MS - SPEECH_SHARE_MS;
+
+/**
+ * The one budget definition the benchmark probe and the shipping extractor
+ * read: the readable completion deadline and the benchmark's provisional
+ * generation cap. The benchmark measures its completion under this cap, and
+ * the pipeline composes the extractor with this same object, so the two never
+ * drift. The device gate's measured table replaces the cap from its own run.
+ */
+export const DEFAULT_LLM_BUDGET: LlmBudget = {
+  budgetMs: READABLE_COMPLETION_BUDGET_MS,
+  generationCap: BENCHMARK_GENERATION_CAP,
+};
 
 /**
  * The budget a benchmark run affords: the readable target minus the measured
@@ -116,6 +136,9 @@ const TRUNCATED_ERROR_MESSAGE = "The extraction ran out of room to finish.";
 
 /** The one sentence a runtime failure without a message of its own answers with. */
 const GENERATE_ERROR_MESSAGE = "The extraction could not finish.";
+
+/** The one sentence a model that will not load answers with when the runtime names nothing. */
+const LOAD_ERROR_MESSAGE = "The extraction model could not load.";
 
 /** The one sentence an over-budget run answers with. */
 const TIMEOUT_ERROR_MESSAGE = "The extraction ran out of time.";
@@ -238,6 +261,23 @@ export function createLlmExtractor(runtime: LlmRuntime, budget: LlmBudget): LlmE
       }
 
       const prompt = buildExtractionPrompt(fields, transcript);
+
+      // The load happens outside the deadline: the first dictation after
+      // launch keeps its whole completion budget instead of spending it on
+      // the model's own load. A load failure is an init-stage record.
+      try {
+        await runtime.load?.();
+      } catch (error) {
+        if (isExtractError(error)) return runRecord({ error });
+
+        return runRecord({
+          error: {
+            stage: "init",
+            message: error instanceof Error && error.message ? error.message : LOAD_ERROR_MESSAGE,
+          },
+        });
+      }
+
       let result;
       let timer: ReturnType<typeof setTimeout> | undefined;
 

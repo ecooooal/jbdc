@@ -41,6 +41,12 @@ export function createExpoLlmExtractor(modelPath: string, budget: LlmBudget): Ex
   };
 
   const runtime: LlmRuntime = {
+    // The model's load runs before the completion deadline starts, so the
+    // first dictation after launch keeps its whole budget.
+    async load() {
+      await ensureContext();
+    },
+
     async complete(request) {
       const context = await ensureContext();
       const result = await context.completion(request);

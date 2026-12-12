@@ -1,13 +1,13 @@
 import { File } from "expo-file-system";
 import { initLlama } from "llama.rn";
 import {
-  BENCHMARK_GENERATION_CAP,
   benchmarkRunFromTimings,
   buildBenchmarkPrompt,
   buildExtractionSchema,
   parsePeakRssBytes,
   type LlmBenchmark,
 } from "./benchmark";
+import { DEFAULT_LLM_BUDGET } from "./llm-extractor";
 import { LLM_COMPLETION_SETTINGS, LLM_CONTEXT_SETTINGS } from "./llm-settings";
 
 /** The process's own status file; Android's `VmHWM` line is its peak RSS. */
@@ -37,7 +37,10 @@ export function createExpoLlmBenchmark(modelPath: string): LlmBenchmark {
       const context = await initLlama({ model: modelPath, ...LLM_CONTEXT_SETTINGS });
 
       try {
-        const completion = { ...LLM_COMPLETION_SETTINGS, n_predict: BENCHMARK_GENERATION_CAP };
+        const completion = {
+          ...LLM_COMPLETION_SETTINGS,
+          n_predict: DEFAULT_LLM_BUDGET.generationCap,
+        };
         const prompt = buildBenchmarkPrompt(fields);
         const result = await context.completion({
           messages: [

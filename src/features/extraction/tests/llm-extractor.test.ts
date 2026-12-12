@@ -1,9 +1,15 @@
 import type { FieldDef } from "../lib/contracts";
-import { buildExtractionSchema, type BenchmarkRun } from "../lib/benchmark";
+import {
+  BENCHMARK_GENERATION_CAP,
+  buildExtractionSchema,
+  type BenchmarkRun,
+} from "../lib/benchmark";
 import {
   completionTruncated,
   createLlmExtractor,
+  DEFAULT_LLM_BUDGET,
   llmBudgetFromBenchmark,
+  READABLE_COMPLETION_BUDGET_MS,
   type LlmBudget,
   type LlmCompletionRequest,
   type LlmCompletionResult,
@@ -213,6 +219,47 @@ describe("createLlmExtractor", () => {
     }
   });
 
+  it("answers candidates when the runtime's load outlasts the completion budget", async () => {
+    jest.useFakeTimers();
+
+    try {
+      const runtime: LlmRuntime = {
+        load: () => new Promise<void>((resolve) => setTimeout(resolve, BUDGET.budgetMs * 2)),
+        complete: async () =>
+          answering({ text: JSON.stringify({ silhouette: "Relaxed A-line" }), truncated: false }),
+      };
+      const extractor = createLlmExtractor(runtime, BUDGET);
+      const pending = extractor.extract(TRANSCRIPT, FIELDS);
+
+      // The load takes twice the deadline; only then does the completion's
+      // clock start, and the completion itself lands inside it.
+      await jest.advanceTimersByTimeAsync(BUDGET.budgetMs * 2);
+
+      await expect(pending).resolves.toMatchObject({
+        promptMs: 500,
+        candidates: { silhouette: "Relaxed A-line" },
+        error: null,
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("names an init-stage failure when the load fails, without starting the deadline", async () => {
+    const runtime: LlmRuntime = {
+      load: async () => {
+        throw { stage: "init", message: "The extraction model could not load." };
+      },
+      complete: async () => answering({ text: "{}", truncated: false }),
+    };
+    const extractor = createLlmExtractor(runtime, BUDGET);
+
+    await expect(extractor.extract(TRANSCRIPT, FIELDS)).resolves.toMatchObject({
+      candidates: {},
+      error: { stage: "init", message: "The extraction model could not load." },
+    });
+  });
+
   it("never asks the runtime when the budget affords no tokens", async () => {
     const { runtime, requests } = fakeRuntime({ text: "{}", truncated: false });
     const extractor = createLlmExtractor(runtime, { budgetMs: 2_000, generationCap: 0 });
@@ -264,6 +311,15 @@ describe("completionTruncated", () => {
     await expect(extractorFor(CLEAR).extract(TRANSCRIPT, FIELDS)).resolves.toMatchObject({
       candidates: { silhouette: "Relaxed A-line" },
       error: null,
+    });
+  });
+});
+
+describe("DEFAULT_LLM_BUDGET", () => {
+  it("is the one definition the benchmark probe and the shipping extractor read", () => {
+    expect(DEFAULT_LLM_BUDGET).toEqual({
+      budgetMs: READABLE_COMPLETION_BUDGET_MS,
+      generationCap: BENCHMARK_GENERATION_CAP,
     });
   });
 });
