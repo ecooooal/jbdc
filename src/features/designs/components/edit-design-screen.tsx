@@ -96,7 +96,7 @@ export function EditDesignScreen({
   const speech = useSpeech();
   const benchmark = useVoiceFeatureBenchmark();
   const extractor = useVoiceFeatureExtractor();
-  const [dictation, sendDictation] = useDictation(speech, benchmark, DICTATION_ENABLED);
+  const [dictation, sendDictation] = useDictation(speech, benchmark, extractor, DICTATION_ENABLED);
   const nameInput = useRef<TextInputInstance | null>(null);
   const descriptionInput = useRef<TextInputInstance | null>(null);
   /** The form beneath the mic, so the control's backdrop can blur it. */

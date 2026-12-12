@@ -151,6 +151,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
+      { type: "warm-extractor" },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
     ]);
 
@@ -161,6 +162,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
+      { type: "warm-extractor" },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
     ]);
   });
@@ -176,6 +178,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
+      { type: "warm-extractor" },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
       { type: "stop" },
     ]);
@@ -219,6 +222,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
+      { type: "warm-extractor" },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
     ]);
 
@@ -243,6 +247,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
+      { type: "warm-extractor" },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
     ]);
   });
@@ -263,6 +268,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
+      { type: "warm-extractor" },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
       { type: "cancel" },
     ]);
@@ -278,6 +284,7 @@ describe("dictation recording", () => {
 
     expect(tester.getState()).toMatchObject({ phase: "activating", runId: 3 });
     expect(tester.getEffects().slice(before)).toEqual([
+      { type: "warm-extractor" },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
     ]);
   });
@@ -292,6 +299,7 @@ describe("dictation recording", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
+      { type: "warm-extractor" },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
       { type: "stop" },
     ]);
@@ -373,6 +381,7 @@ describe("dictation clearing", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
+      { type: "warm-extractor" },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
       { type: "stop" },
     ]);
@@ -395,6 +404,7 @@ describe("dictation clearing", () => {
     expect(live.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
+      { type: "warm-extractor" },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
       { type: "cancel" },
       { type: "release" },
@@ -409,6 +419,7 @@ describe("dictation clearing", () => {
     expect(settled.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
+      { type: "warm-extractor" },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
       { type: "release" },
     ]);
@@ -537,6 +548,7 @@ describe("the diagnostics settings", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
+      { type: "warm-extractor" },
       {
         type: "start",
         settings: {
@@ -547,6 +559,42 @@ describe("the diagnostics settings", () => {
         },
         path: null,
       },
+    ]);
+  });
+});
+
+describe("the extractor's warm", () => {
+  test("a start from the closed sheet warms once, and a close lets it again", () => {
+    const tester = readyToSpeak();
+    tester.send({ type: "start-pressed" });
+    expect(tester.getEffects().slice(2)).toEqual([
+      { type: "warm-extractor" },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
+    ]);
+
+    tester.send({ type: "stop-pressed" });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
+    tester.send({ type: "clear-pressed" });
+    const before = tester.getEffects().length;
+    tester.send({ type: "start-pressed" });
+
+    expect(tester.getEffects().slice(before)).toEqual([
+      { type: "warm-extractor" },
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
+    ]);
+  });
+
+  test("an open sheet's start and detent moves declare no warm", () => {
+    const tester = listening();
+    tester.send({ type: "stop-pressed" });
+    tester.send({ type: "transcript", transcript: TRANSCRIPT, now: 10_000 });
+    const before = tester.getEffects().length;
+    tester.send({ type: "start-pressed" });
+    tester.send({ type: "sheet-peeked" });
+    tester.send({ type: "sheet-expanded" });
+
+    expect(tester.getEffects().slice(before)).toEqual([
+      { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
     ]);
   });
 });

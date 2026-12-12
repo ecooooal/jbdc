@@ -70,6 +70,7 @@ describe("the A7 corpus", () => {
       { type: "request-permission" },
       { type: "prepare" },
       { type: "pick-corpus-folder" },
+      { type: "warm-extractor" },
       { type: "create-corpus-recording", folder: FOLDER, runId: 1 },
     ]);
 
@@ -79,6 +80,7 @@ describe("the A7 corpus", () => {
       { type: "request-permission" },
       { type: "prepare" },
       { type: "pick-corpus-folder" },
+      { type: "warm-extractor" },
       { type: "create-corpus-recording", folder: FOLDER, runId: 1 },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: RECORDING.path },
     ]);
@@ -115,6 +117,7 @@ describe("the A7 corpus", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
+      { type: "warm-extractor" },
       { type: "create-corpus-recording", folder: FOLDER, runId: 1 },
     ]);
   });
@@ -134,6 +137,7 @@ describe("the A7 corpus", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
+      { type: "warm-extractor" },
       { type: "create-corpus-recording", folder: FOLDER, runId: 1 },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: RECORDING.path },
       {
@@ -156,6 +160,7 @@ describe("the A7 corpus", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
+      { type: "warm-extractor" },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
     ]);
     expect(tester.getState().corpusRecording).toBeNull();
@@ -178,6 +183,7 @@ describe("the A7 corpus", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
+      { type: "warm-extractor" },
       { type: "create-corpus-recording", folder: FOLDER, runId: 1 },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: null },
     ]);
@@ -333,6 +339,7 @@ describe("the A7 corpus", () => {
     expect(tester.getEffects()).toEqual([
       { type: "request-permission" },
       { type: "prepare" },
+      { type: "warm-extractor" },
       { type: "create-corpus-recording", folder: FOLDER, runId: 1 },
       { type: "start", settings: DEFAULT_DICTATION_SETTINGS, path: RECORDING.path },
       { type: "cancel" },

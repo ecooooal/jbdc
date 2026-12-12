@@ -1,7 +1,11 @@
 import { router } from "expo-router";
 import { useEffect, useRef } from "react";
 import { Linking } from "react-native";
-import { formatBenchmarkRun, type VoiceFeatureBenchmark } from "@/features/pipeline";
+import {
+  formatBenchmarkRun,
+  type LlmExtractor,
+  type VoiceFeatureBenchmark,
+} from "@/features/pipeline";
 import { formatDictationRun, type Speech, type SpeechEngine } from "@/features/speech";
 import { useReducerRunner } from "@/shared/hooks/use-reducer-runner";
 import {
@@ -62,10 +66,13 @@ function engineFact(event: EngineEvent): DictationEvent | null {
  * reducer (hooks cannot be conditional) but never subscribes to the engine.
  * `benchmark` is the pipeline's composed LLM benchmark, or null where no
  * provider composed one; a run asked for without it fails into the strip.
+ * `extractor` is the pipeline's composed extractor, or null where no provider
+ * composed one; a start from the closed sheet asks its warm.
  */
 export function useDictation(
   speech: Speech,
   benchmark: VoiceFeatureBenchmark | null,
+  extractor: LlmExtractor | null,
   enabled: boolean,
 ): readonly [DictationState, (event: DictationEvent) => void] {
   const generation = useRef(0);
@@ -157,6 +164,12 @@ export function useDictation(
         );
         return;
       }
+
+      case "warm-extractor":
+        // The load runs under the Dictation's own duration; `warm` never
+        // rejects, so nothing dispatches back from it.
+        void extractor?.warm();
+        return;
 
       case "pick-corpus-folder":
         speech.corpus.pickFolder().then(

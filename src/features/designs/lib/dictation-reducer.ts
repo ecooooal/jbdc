@@ -162,6 +162,7 @@ export type DictationEffect =
   | { type: "release" }
   | { type: "log-run"; run: DictationRun }
   | { type: "pick-corpus-folder" }
+  | { type: "warm-extractor" }
   | {
       type: "corpus-record";
       recording: CorpusRecording;
@@ -426,6 +427,12 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
 
       const runId = state.runId + 1;
 
+      // A start that finds the sheet closed is the open the extractor's warm
+      // rides: the load runs under the Dictation's own duration, so Stop goes
+      // straight to the completion. A start that finds it open is the same
+      // open, and the runtime's load is the idempotent seam.
+      const warm: DictationEffect[] = state.sheet === "hidden" ? [{ type: "warm-extractor" }] : [];
+
       // A start at settled appends: the kept text stays and the new run's
       // pre-speech text arrives beneath it. Clear is the one wipe. The tap also
       // opens the sheet full at once, so the run's live indication is on screen
@@ -440,8 +447,8 @@ export function dictationReducer(state: DictationState, event: DictationEvent): 
         },
         effects:
           state.corpusFolder === null
-            ? [{ type: "start", settings: state.settings, path: null }]
-            : [{ type: "create-corpus-recording", folder: state.corpusFolder, runId }],
+            ? [...warm, { type: "start", settings: state.settings, path: null }]
+            : [...warm, { type: "create-corpus-recording", folder: state.corpusFolder, runId }],
       };
     }
     case "engine-started":

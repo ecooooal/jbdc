@@ -296,7 +296,12 @@ function runEvidence(
 export function createLlmExtractor(runtime: LlmRuntime, budget: LlmBudget): LlmExtractor {
   return {
     async warm() {
-      await runtime.load?.().catch(() => {});
+      try {
+        await runtime.load?.();
+      } catch {
+        // A warm that fails answers nothing: the extraction asks the load
+        // again at stop and records its own init-stage failure.
+      }
     },
 
     async extract(transcript, fields) {

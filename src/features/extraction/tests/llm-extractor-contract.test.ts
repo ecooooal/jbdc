@@ -90,6 +90,18 @@ describe("the LLM extractor contract over stored Transcript fixtures", () => {
     expect(loads).toBe(2);
   });
 
+  it("swallows a load port that throws synchronously", async () => {
+    const runtime: LlmRuntime = {
+      load: () => {
+        throw new Error("The load port threw.");
+      },
+      complete: async () => ({ text: "{}", truncated: false, timings: TIMINGS }),
+    };
+    const extractor = createLlmExtractor(runtime, BUDGET);
+
+    await expect(extractor.warm()).resolves.toBeUndefined();
+  });
+
   it("names the failing stage on a run record with no candidate set", async () => {
     const runtime: LlmRuntime = {
       complete: async () => {
