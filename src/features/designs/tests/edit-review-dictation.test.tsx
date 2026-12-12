@@ -111,6 +111,37 @@ async function openWithExtractor(extractor: LlmExtractor, designId: string) {
   return speech;
 }
 
+describe("opening the dictation sheet warms the extraction model", () => {
+  test("the mic's tap warms the composed extractor once per open", async () => {
+    const design = newDesign();
+    const warm = jest.fn(async () => {});
+
+    await openWithExtractor({ warm, extract: async () => extractionRun() }, design.id);
+
+    expect(warm).not.toHaveBeenCalled();
+
+    await startRecording();
+
+    expect(warm).toHaveBeenCalledTimes(1);
+
+    // A detent move is the same open: nothing asks the model's load a second
+    // time.
+    await userEvent.press(screen.getByRole("button", { name: "Peek dictation" }));
+    expect(warm).toHaveBeenCalledTimes(1);
+
+    await userEvent.press(screen.getByTestId("dictation-strip"));
+
+    // A run that hears nothing closes the sheet and returns the mic; the next
+    // tap opens it again and warms again.
+    await userEvent.press(screen.getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(screen.getByTestId("dictation-control")).toBeTruthy());
+
+    await startRecording();
+
+    expect(warm).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("the stop hands the settled Transcript to the pipeline", () => {
   test("the review sheet opens with the rule rows and the model's rows, and Apply writes them in one action", async () => {
     const design = newDesign();

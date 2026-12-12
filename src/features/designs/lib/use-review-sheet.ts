@@ -34,7 +34,9 @@ import {
  * sheet arrives nowhere. Apply's effect is handed to the Edit visit, which
  * stamps it as its own fact: the sheet never writes the Design. Dismissing
  * while rows are still pending dismisses the pipeline run and discards the
- * dictation run's kept text beside it, as `onDiscard`.
+ * dictation run's kept text beside it, as `onDiscard`. The dictation sheet's
+ * open warms the composed extractor's model once per open, so the Dictation's
+ * own duration pays for the load.
  */
 export function useReviewSheet({
   enabled,
@@ -105,6 +107,28 @@ export function useReviewSheet({
       driver?.dispose();
     };
   }, [driver]);
+
+  // The extraction model is warmed from the dictation sheet's open, so the
+  // Dictation's own duration absorbs its load and Stop goes straight to the
+  // completion. One warm per open: a final, a detent move, and every other
+  // state the run reports leave the open the sheet opened with alone; a
+  // reopened sheet asks again, and the runtime's load is the idempotent seam.
+  const sheetOpen = dictation.sheet !== "hidden";
+  const warmedRef = useRef(false);
+
+  useEffect(() => {
+    if (driver === null || extractor === null) return;
+
+    if (!sheetOpen) {
+      warmedRef.current = false;
+      return;
+    }
+
+    if (warmedRef.current) return;
+
+    warmedRef.current = true;
+    void extractor.warm();
+  }, [driver, extractor, sheetOpen]);
 
   // The extraction record is a diagnostic, not a sheet fact: it is heard as
   // soon as a run lands, success or failure, and the last record wins. A
