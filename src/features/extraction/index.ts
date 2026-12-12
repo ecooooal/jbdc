@@ -14,9 +14,9 @@ export { formatBenchmarkRun } from "./lib/benchmark";
 export type { Candidates, ExtractError, ExtractionRun, FieldDef } from "./lib/contracts";
 export { runDeterministicPass } from "./lib/deterministic-pass";
 export {
+  COMPLETION_DEADLINE_MS,
   DEFAULT_LLM_BUDGET,
   llmBudgetFromBenchmark,
-  READABLE_COMPLETION_BUDGET_MS,
 } from "./lib/llm-extractor";
 export type { LlmBudget, LlmExtractor } from "./lib/llm-extractor";
 export { normalizeCandidates } from "./lib/normalizer";

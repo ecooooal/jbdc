@@ -1,6 +1,5 @@
 import type { FieldDef } from "../lib/contracts";
 import {
-  BENCHMARK_GENERATION_CAP,
   benchmarkRunFromTimings,
   buildBenchmarkPrompt,
   buildExtractionSchema,
@@ -9,6 +8,7 @@ import {
   parsePeakRssBytes,
 } from "../lib/benchmark";
 import { LLM_COMPLETION_SETTINGS, LLM_CONTEXT_SETTINGS } from "../lib/llm-settings";
+import { DEFAULT_LLM_BUDGET } from "../lib/llm-extractor";
 
 const SETTINGS = { context: LLM_CONTEXT_SETTINGS, completion: LLM_COMPLETION_SETTINGS };
 const FIELD_KEYS = ["silhouette", "neckline", "sleeveType"];
@@ -100,7 +100,7 @@ describe("benchmarkRunFromTimings", () => {
   });
 
   it("records the completion settings it was given, generation cap included", () => {
-    const completion = { ...LLM_COMPLETION_SETTINGS, n_predict: BENCHMARK_GENERATION_CAP };
+    const completion = { ...LLM_COMPLETION_SETTINGS, n_predict: DEFAULT_LLM_BUDGET.generationCap };
     const run = benchmarkRunFromTimings(
       { promptTokens: 100, promptMs: 500, predictedTokens: 40, predictedMs: 2_000 },
       {
@@ -111,7 +111,7 @@ describe("benchmarkRunFromTimings", () => {
     );
 
     expect(run.completion).toEqual(completion);
-    expect(run.completion.n_predict).toBe(BENCHMARK_GENERATION_CAP);
+    expect(run.completion.n_predict).toBe(DEFAULT_LLM_BUDGET.generationCap);
   });
 
   it("answers zero rather than Infinity for a phase that took no time", () => {

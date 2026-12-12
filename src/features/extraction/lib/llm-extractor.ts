@@ -1,5 +1,4 @@
 import {
-  BENCHMARK_GENERATION_CAP,
   buildExtractionPrompt,
   buildExtractionSchema,
   llmOwnedFields,
@@ -80,7 +79,7 @@ export type LlmExtractor = {
   extract(transcript: string, fields: readonly FieldDef[]): Promise<ExtractionRun>;
 };
 
-/** The time and token budget one extraction runs under, set from a benchmark run. */
+/** The time and token budget one extraction runs under, derived from the measured table. */
 export type LlmBudget = {
   /** How long one completion may run, in milliseconds, prefill included. */
   budgetMs: number;
@@ -88,43 +87,73 @@ export type LlmBudget = {
   generationCap: number;
 };
 
-/** The readable-sheet target one dictation aims at, stop to review: about five seconds. */
-const READABLE_TARGET_MS = 5_000;
+/**
+ * The measured prefill the shipping prompt plus a dictation transcript costs
+ * on the target device, in milliseconds: the upper end of the benchmark
+ * table's four-to-six-second range at its 31.8 tokens per second.
+ */
+const MEASURED_PREFILL_MS = 6_000;
 
-/** The measured speech share of that target (A5, on the target device). */
-const SPEECH_SHARE_MS = 2_500;
+/**
+ * The measured decode the three short fields cost on the target device, in
+ * milliseconds: the upper end of the table's two-and-a-half-to-five-second
+ * range at its 12.9 tokens per second.
+ */
+const MEASURED_DECODE_MS = 4_000;
 
-/** The one completion deadline the readable target leaves: target minus speech share. */
-export const READABLE_COMPLETION_BUDGET_MS = READABLE_TARGET_MS - SPEECH_SHARE_MS;
+/** The target device's measured decode rate, in tokens per second (G0, the 6 GB Redmi Note 13 4G). */
+const MEASURED_DECODE_TOKENS_PER_SECOND = 12.9;
+
+/**
+ * The completion deadline the measured table affords, prefill included: six
+ * seconds of prefill plus four of decode is about ten seconds. The
+ * five-second readable target still governs when the review sheet reads; it
+ * no longer sets the completion's deadline (`docs/adr/0007`).
+ */
+export const COMPLETION_DEADLINE_MS = MEASURED_PREFILL_MS + MEASURED_DECODE_MS;
+
+/**
+ * How far below the deadline's post-prefill affordance the generation cap
+ * sits, so a slow run ends by the deadline and never at the cap's hard
+ * truncation.
+ */
+const GENERATION_CAP_MARGIN = 0.8;
+
+/**
+ * The generation cap: the tokens the deadline leaves after the measured
+ * prefill at the measured decode rate, held conservatively below that.
+ */
+const COMPLETION_GENERATION_CAP = Math.floor(
+  ((COMPLETION_DEADLINE_MS - MEASURED_PREFILL_MS) / 1_000) *
+    MEASURED_DECODE_TOKENS_PER_SECOND *
+    GENERATION_CAP_MARGIN,
+);
 
 /**
  * The one budget definition the benchmark probe and the shipping extractor
- * read: the readable completion deadline and the benchmark's provisional
- * generation cap. The benchmark measures its completion under this cap, and
- * the pipeline composes the extractor with this same object, so the two never
- * drift. The device gate's measured table replaces the cap from its own run.
+ * read: the measured completion deadline and the generation cap its
+ * post-prefill affordance buys. The benchmark measures its completion under
+ * this cap, and the pipeline composes the extractor with this same object, so
+ * the two never drift.
  */
 export const DEFAULT_LLM_BUDGET: LlmBudget = {
-  budgetMs: READABLE_COMPLETION_BUDGET_MS,
-  generationCap: BENCHMARK_GENERATION_CAP,
+  budgetMs: COMPLETION_DEADLINE_MS,
+  generationCap: COMPLETION_GENERATION_CAP,
 };
 
 /**
- * The budget a benchmark run affords: the readable target minus the measured
- * speech share is the whole completion deadline, prefill included, and the
- * token cap is what that deadline leaves after the run's measured prefill at
- * its measured decode rate. A shortfall shrinks the cap, never lengthens the
- * budget, and the cap clamps at zero.
+ * The budget a benchmark run affords: the measured completion deadline, and
+ * the token cap that deadline leaves after the run's measured prefill at its
+ * measured decode rate, held below the affordance. A shortfall shrinks the
+ * cap — fewer fields, never a longer deadline — and the cap clamps at zero.
  */
 export function llmBudgetFromBenchmark(run: BenchmarkRun): LlmBudget {
-  const budgetMs = Math.max(0, READABLE_COMPLETION_BUDGET_MS);
+  const decodeMs = Math.max(0, COMPLETION_DEADLINE_MS - run.promptMs);
+  const affordance = (decodeMs / 1_000) * run.decodeTokensPerSecond;
 
   return {
-    budgetMs,
-    generationCap: Math.max(
-      0,
-      Math.floor(((budgetMs - run.promptMs) / 1_000) * run.decodeTokensPerSecond),
-    ),
+    budgetMs: COMPLETION_DEADLINE_MS,
+    generationCap: Math.floor(affordance * GENERATION_CAP_MARGIN),
   };
 }
 

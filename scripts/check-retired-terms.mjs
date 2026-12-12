@@ -209,6 +209,10 @@ const RETIRED = [
     phrase: "voiceReadinessReducer",
     replacement: "createVoiceReadinessReducer(files)",
   },
+  {
+    phrase: "READABLE_COMPLETION_BUDGET_MS",
+    replacement: "COMPLETION_DEADLINE_MS",
+  },
 ];
 
 /** Where prose and code are scanned; root-level Markdown is added below. */

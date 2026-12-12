@@ -1,15 +1,11 @@
 import type { FieldDef } from "../lib/contracts";
+import { buildExtractionSchema, type BenchmarkRun } from "../lib/benchmark";
 import {
-  BENCHMARK_GENERATION_CAP,
-  buildExtractionSchema,
-  type BenchmarkRun,
-} from "../lib/benchmark";
-import {
+  COMPLETION_DEADLINE_MS,
   completionTruncated,
   createLlmExtractor,
   DEFAULT_LLM_BUDGET,
   llmBudgetFromBenchmark,
-  READABLE_COMPLETION_BUDGET_MS,
   type LlmBudget,
   type LlmCompletionRequest,
   type LlmCompletionResult,
@@ -316,43 +312,58 @@ describe("completionTruncated", () => {
 });
 
 describe("DEFAULT_LLM_BUDGET", () => {
-  it("is the one definition the benchmark probe and the shipping extractor read", () => {
-    expect(DEFAULT_LLM_BUDGET).toEqual({
-      budgetMs: READABLE_COMPLETION_BUDGET_MS,
-      generationCap: BENCHMARK_GENERATION_CAP,
-    });
+  it("pins the shipped completion deadline's measured derivation", () => {
+    // The target device's measured table — prefill 31.8 tok/s and decode
+    // 12.9 tok/s on the 6 GB Redmi Note 13 4G — affords an about-ten-second
+    // deadline: six seconds of prefill for the prompt plus the transcript and
+    // four of decode for the three short fields. The readable target no
+    // longer sets it.
+    expect(COMPLETION_DEADLINE_MS).toBe(10_000);
+    expect(DEFAULT_LLM_BUDGET.budgetMs).toBe(COMPLETION_DEADLINE_MS);
+  });
+
+  it("keeps the generation cap under the deadline's post-prefill affordance", () => {
+    // Six seconds of measured prefill leaves four seconds of decode, and four
+    // seconds at 12.9 tok/s affords 51 tokens; the shipped cap sits below it,
+    // so a slow run ends by the deadline and never at the cap.
+    const postPrefillAffordance = ((COMPLETION_DEADLINE_MS - 6_000) / 1_000) * 12.9;
+
+    expect(postPrefillAffordance).toBeCloseTo(51.6, 5);
+    expect(DEFAULT_LLM_BUDGET.generationCap).toBe(41);
+    expect(DEFAULT_LLM_BUDGET.generationCap).toBeLessThan(postPrefillAffordance);
   });
 });
 
 describe("llmBudgetFromBenchmark", () => {
   const RUN: BenchmarkRun = {
-    promptTokens: 100,
-    promptMs: 500,
-    prefillTokensPerSecond: 200,
-    predictedTokens: 40,
-    predictedMs: 2_000,
-    decodeTokensPerSecond: 20,
+    promptTokens: 190,
+    promptMs: 6_000,
+    prefillTokensPerSecond: 31.8,
+    predictedTokens: 41,
+    predictedMs: 3_178,
+    decodeTokensPerSecond: 12.9,
     context: { n_ctx: 2048, n_parallel: 1, n_gpu_layers: 0, n_threads: 4, use_mmap: true },
     completion: { enable_thinking: false, temperature: 0, top_k: 1, seed: 42 },
     fieldKeys: ["silhouette", "neckline", "sleeveType"],
     peakRssBytes: 612_000_000,
   };
 
-  it("sets the whole deadline from the readable target minus speech, and the cap from what prefill leaves", () => {
-    // 5 s target − 2.5 s speech leaves a 2.5 s allowance, and 500 ms of it prefill leaves 2 s of decode.
-    expect(llmBudgetFromBenchmark(RUN)).toEqual({ budgetMs: 2_500, generationCap: 40 });
+  it("re-derives the shipping budget from the table's measured prefill and decode rate", () => {
+    // The measured table's six seconds of prefill leaves four of decode; its
+    // 12.9 tok/s affords the same generation cap the shipping extractor runs.
+    expect(llmBudgetFromBenchmark(RUN)).toEqual(DEFAULT_LLM_BUDGET);
   });
 
-  it("shrinks the token cap at a slower measured decode rate, never the budget", () => {
+  it("shrinks the token cap at a slower measured decode rate, never the deadline", () => {
     expect(llmBudgetFromBenchmark({ ...RUN, decodeTokensPerSecond: 10 })).toEqual({
-      budgetMs: 2_500,
-      generationCap: 20,
+      budgetMs: COMPLETION_DEADLINE_MS,
+      generationCap: 32,
     });
   });
 
-  it("clamps the token cap at zero when prefill alone outruns the allowance", () => {
-    expect(llmBudgetFromBenchmark({ ...RUN, promptMs: 3_000 })).toEqual({
-      budgetMs: 2_500,
+  it("clamps the token cap at zero when prefill alone outruns the deadline", () => {
+    expect(llmBudgetFromBenchmark({ ...RUN, promptMs: 12_000 })).toEqual({
+      budgetMs: COMPLETION_DEADLINE_MS,
       generationCap: 0,
     });
   });

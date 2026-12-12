@@ -45,13 +45,6 @@ export type LlmBenchmark = {
   run(fields: readonly FieldDef[]): Promise<BenchmarkRun>;
 };
 
-/**
- * The generation cap one benchmark completion allows. The schema's JSON over
- * the short fields is a few dozen tokens; 256 leaves the model's answer room
- * to finish or abstain without the cap becoming the measurement.
- */
-export const BENCHMARK_GENERATION_CAP = 256;
-
 /** The transcript the benchmark prompt reads, standing in for a dictation. */
 export const BENCHMARK_TRANSCRIPT =
   "A cream wool coat with a wide lapel and dropped shoulders, a high round neckline and long set-in sleeves.";
