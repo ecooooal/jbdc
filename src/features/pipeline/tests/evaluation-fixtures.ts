@@ -4,10 +4,13 @@ import type { EvaluationRecord } from "../lib/evaluation";
 
 /**
  * Stored evaluation records: ten held-out fixture records, each a settled
- * Transcript beside the gold candidate set its words name. The held-out
- * split manifest (`held-out-split.ts`) pins each record's name and the
- * SHA-256 of its canonical Transcript JSON; the harness validates the
- * manifest against these records.
+ * Transcript beside the gold candidate set its words name, and four terse
+ * captures beside them. The held-out split manifest (`held-out-split.ts`)
+ * pins each of the ten's name and the SHA-256 of its canonical Transcript
+ * JSON; the harness validates the manifest against these records. The terse
+ * captures sit outside the frozen split: they join the corpus so the next
+ * measurement sees the fragment failures that started this work, and they are
+ * never part of the once-measured held-out ten.
  */
 export const EVALUATION_FIELDS: readonly FieldDef[] = [
   {
@@ -161,4 +164,25 @@ export const HELD_OUT_RECORDS: readonly EvaluationRecord[] = [
       categoryId: "Dress",
     },
   ),
+];
+
+/**
+ * The four terse, punctuated captures of the shape Whisper actually emits:
+ * fragments carrying a field's name and value as separate sentences. They are
+ * not in the held-out ten; they join the corpus so a measurement sees the
+ * fragment failures the review sheet's first defect reports came from.
+ */
+export const TERSE_RECORDS: readonly EvaluationRecord[] = [
+  record("corpus-011", "Sleeveless.", 900, 120, { sleeveType: "Sleeveless" }),
+  record("corpus-012", "Neckline. low", 1_000, 130, { neckline: "Low" }),
+  record("corpus-013", "Silhouette. wrap.", 1_100, 140, { silhouette: "Wrap" }),
+  record("corpus-014", "Sleeve type. three quarter.", 1_200, 150, {
+    sleeveType: "Three quarter",
+  }),
+];
+
+/** The whole stored corpus: the ten frozen held-out records with the terse captures beside them. */
+export const EVALUATION_CORPUS: readonly EvaluationRecord[] = [
+  ...HELD_OUT_RECORDS,
+  ...TERSE_RECORDS,
 ];

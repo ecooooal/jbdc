@@ -9,7 +9,12 @@ import {
   type EvaluationRecord,
   type PredictedExtraction,
 } from "../lib/evaluation";
-import { HELD_OUT_RECORDS, EVALUATION_FIELDS } from "./evaluation-fixtures";
+import {
+  EVALUATION_CORPUS,
+  EVALUATION_FIELDS,
+  HELD_OUT_RECORDS,
+  TERSE_RECORDS,
+} from "./evaluation-fixtures";
 import { HELD_OUT_SPLIT, heldOutNames, validateHeldOutSplit } from "../lib/held-out-split";
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -348,6 +353,44 @@ describe("runEvaluation", () => {
     ).rejects.toThrow("corpus-001's Transcript no longer matches its frozen pin.");
 
     expect(seen).toEqual([]);
+  });
+});
+
+describe("the terse corpus records", () => {
+  it("joins the corpus outside the frozen held-out split", () => {
+    expect(TERSE_RECORDS.map((record) => record.transcript.text)).toEqual([
+      "Sleeveless.",
+      "Neckline. low",
+      "Silhouette. wrap.",
+      "Sleeve type. three quarter.",
+    ]);
+    expect(EVALUATION_CORPUS).toHaveLength(HELD_OUT_RECORDS.length + TERSE_RECORDS.length);
+    expect(validateHeldOutSplit(HELD_OUT_SPLIT, EVALUATION_CORPUS, sha256)).toEqual([]);
+  });
+
+  it("replays the terse transcripts in the corpus with no native model and no extractor assertion", async () => {
+    const seen: string[] = [];
+
+    await runEvaluation(
+      EVALUATION_CORPUS,
+      EVALUATION_FIELDS,
+      async (transcriptText) => {
+        seen.push(transcriptText);
+
+        return { candidates: {}, abstainedFields: [], rejectedFields: [], error: null };
+      },
+      {
+        owner: "the Owner",
+        device: "Redmi Note 13 4G (6 GB)",
+        heldOutNames: heldOutNames(HELD_OUT_SPLIT),
+      },
+      sha256,
+    );
+
+    expect(seen).toEqual(EVALUATION_CORPUS.map((record) => record.transcript.text));
+    expect(seen).toEqual(
+      expect.arrayContaining(TERSE_RECORDS.map((record) => record.transcript.text)),
+    );
   });
 });
 
